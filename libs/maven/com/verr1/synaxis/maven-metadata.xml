@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<metadata>
+  <groupId>com.verr1</groupId>
+  <artifactId>synaxis</artifactId>
+  <versioning>
+    <latest>1.6.3</latest>
+    <release>1.6.3</release>
+    <versions>
+      <version>1.6.3</version>
+    </versions>
+  </versioning>
+</metadata>
