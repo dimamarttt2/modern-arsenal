@@ -1,8 +1,0 @@
-{
-  "groups": [
-    {"files": ["9.webp"], "zoom": 8.7, "interface": "mtc", "clean": true, "inks": ["#FFFFFF"], "states": [{"range": 132, "round": "AP", "thermal": true}]},
-    {"files": ["8.webp"], "zoom": 25.5, "interface": "mtc", "clean": true, "inks": ["#FFFFFF"], "states": [{"range": 132, "round": "AP", "loaded": true, "turret": 3, "thermal": true}]}
-  ],
-  "shows": {"range": [-137, 332], "round": [-137, 385], "loaded": [220, 330], "turret": [0, 386]},
-  "note": "Leclerc main battle tank, HL-60 gunner sight, thermal channel (as drawn in the game MTC). The thermal picture fills the whole screen (\"picture\": \"full\"). Step 1 is the wide field: only corners. Step 2 is the narrow field: a white cross with dots and a display at the bottom with the range, the kind of round (PC for APFSDS), the hull as a small house without its bottom side seen from the turret with a fixed arrow, the letter C, and a square filled while a round is loaded."
-}

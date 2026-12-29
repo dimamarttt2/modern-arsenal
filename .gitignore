@@ -58,9 +58,24 @@ docs/era-refs/
 docs/spike-refs/
 docs/ERA_REFERENCE.pdf
 blockbench/ref_t90m/
-tools/sight/jobs/**/*.jpg
-tools/sight/jobs/**/*.webp
 
 ### The author's own chat ###
 scripts/publish-telegram.ps1
-.claude/skills/publish-telegram/
+.claude/
+
+### Not a part of the mod: vehicle scripts, references, tools of the author's PC ###
+/CLAUDE.md
+/cc-scripts/
+/docs/AIR_WEAPONS_REFERENCE.md
+/docs/APS_REFERENCE.md
+/docs/ARMOR_T72B3M.md
+/docs/REFERENCE_CHECK.md
+/docs/SPIKE_REFERENCE.md
+/docs/T72B3M_ARMOR_REFERENCE.md
+/libs/maven/com/verr1/synaxis/1.6.3/
+/scripts/armor_rays.py
+/scripts/armor_zones.py
+/scripts/embed-lua.ps1
+/scripts/relaunch.ps1
+/scripts/render-schem.ps1
+/tools/sight/jobs/

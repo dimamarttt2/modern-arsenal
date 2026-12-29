@@ -18,7 +18,6 @@
 | [docs/FEATURES.md](docs/FEATURES.md) | новые механики с приоритетами |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | устройство кода, интеграции, данные, сеть |
 | [docs/ROADMAP.md](docs/ROADMAP.md) | этапы и порядок работ |
-| [CLAUDE.md](CLAUDE.md) | правила для работы с кодом (и для Claude) |
 
 ## Сборка
 
