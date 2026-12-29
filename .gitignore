@@ -46,6 +46,8 @@ _old/
 scripts/telegram.token
 
 ### Local work files ###
+local.properties
+pack-mods/
 __pycache__/
 logs/
 backup/

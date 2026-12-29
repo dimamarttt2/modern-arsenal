@@ -1,56 +1,63 @@
 # Aeronautics: Modern Arsenal
 
-Мод для NeoForge 1.21.1, построенный вокруг **Synaxis**. Synaxis встроен в наш jar и обязателен. Мод даёт шине, Luacuit и Cimulink доступ к остальным модам сборки: Create Big Cannons и его аддонам, Aeronautics, Tracks+, двигателям, CC:Tweaked. Поверх этого идёт военная техника, которой нет нигде: модули, СУО, динамическая и активная защита, проверка машины по правилам.
+Modern combat hardware for vehicles built from blocks on Sable physics, driven by **Synaxis**: sights and fire control, anti-tank missiles, machine guns and weapon stations, explosive reactive armour, weapon mounts. The Synaxis bus, Luacuit and Cimulink also get access to other mods: Create Big Cannons and its addons, Create Aeronautics, Tracks+, CC: Tweaked and more.
 
-- mod id: `modernarsenal`, пакет `dev.modernarsenal`
-- Minecraft 1.21.1, NeoForge 21.1.235 (на сервере Vestalis стоит 21.1.264), Java 21
-- обязательно: Synaxis 1.7.0+ (встроен, лежит в `libs/maven`), Create и Sable (их требует Synaxis)
-- остальные интеграции необязательные: каждая часть включается, только если её мод стоит
+> The mod is in active development. Balance and recipes may change.
 
-## Документы
+## Features
 
-| Файл | О чём |
-|---|---|
-| [docs/VISION.md](docs/VISION.md) | замысел, принципы, чем мод отличается от набора аддонов |
-| [docs/SYNAXIS.md](docs/SYNAXIS.md) | Synaxis 1.7.0: точки расширения, что нового, пробелы, встраивание |
-| [docs/OPTICS.md](docs/OPTICS.md) | модуль Optics: прицел по взгляду, виды MTC и WT, каналы провода контроллера, порт шины |
-| [docs/MODS.md](docs/MODS.md) | все моды сборки: какую роль играет каждый и как мы с ним связываемся |
-| [docs/FEATURES.md](docs/FEATURES.md) | новые механики с приоритетами |
-| [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | устройство кода, интеграции, данные, сеть |
-| [docs/ROADMAP.md](docs/ROADMAP.md) | этапы и порядок работ |
+- **Sights and fire control.** Gunner's and commander's sights with day, thermal and combined channels, a rangefinder and a ballistic computer. The turret and the gun follow where you look. Your own reticles load from a JSON file or a link.
+- **Anti-tank missiles.** Kornet, Konkurs-M, Invar, Ataka, TOW-2A and TOW-2B, Spike LR2 and ER2, with launch tubes, top attack and fire-and-forget.
+- **Machine guns and weapon stations.** 7.62 mm and 12.7 mm: coaxial, pintle, ring-mounted and remote-controlled.
+- **Reactive armour.** Modular tiles of any size with several element types, and a laser warning receiver.
+- **Mounts.** Two-axis and vertical weapon mounts that need no separate body, and a solid wheel mount.
+- **Scripting.** Sights, guns, launchers and suspension are on the Synaxis bus; CC: Tweaked connects through a bridge and a Luacuit cable.
 
-## Сборка
+## Requirements
 
-Моды сборки не копируются в проект: Gradle берёт их прямо из папки `mods` инстанса Vestalis (`pack_mods_dir` в `gradle.properties`) и распаковывает вложенные jar (Flywheel, Ponder, Registrate, offroad, simulated, Veil) в `build/packlibs`.
+- Minecraft 1.21.1, NeoForge, on both the client and the server
+- [Create](https://modrinth.com/mod/create) 6.0.10+
+- [Sable](https://modrinth.com/mod/sable) 2.0.0+
+- [Sable Photomancy](https://modrinth.com/mod/sable-schematic-tool) 0.4.1+
+- [LDLib2](https://modrinth.com/mod/ldlib) 2.2.23+
 
-```powershell
-.\gradlew.bat build
+Synaxis 1.7.0 is bundled. Remove any older separate Synaxis jar from `mods`: the game would load it instead, and the mod would not start. `synaxis_patchpack` 1.0.0 is incompatible.
+
+Every other integration is optional and turns on only when its mod is installed: Create Big Cannons and its addons, Create Aeronautics, CC: Tweaked, Tweaked Controllers, Tracks+, Bits 'n' Tracks, Drive-by-Wire, qModeling, Distant Horizons, Xaero's Minimap.
+
+## Building
+
+Java 21 is needed. The mods the code is compiled against are not in the repository. Put their jars into one folder and name it in `local.properties` next to `build.gradle`:
+
+```properties
+pack_mods_dir=C:/path/to/mods
+deploy_dir=C:/path/to/instance/mods
 ```
 
-Готовый jar: `build/libs/modernarsenal-<версия>.jar`, Synaxis лежит в нём в `META-INF/jarjar`. Рядом `-slim.jar` без Synaxis: он нужен только для отладки.
+The list of jars is `compatJars` in `build.gradle`. `deploy_dir` is only needed for `deploy`. The JDK path is `org.gradle.java.home` in `gradle.properties`.
 
 ```powershell
-.\gradlew.bat deploy
+.\gradlew.bat build    # build/libs/modernarsenal-<version>.jar
+.\gradlew.bat deploy   # builds and copies the jar into deploy_dir
 ```
 
-Собирает и кладёт jar в `mods2` MertShpiel (`deploy_dir`). При запуске Prism скопирует его в `mods`. В `mods3` класть нельзя: эта папка общая с Vestalis, и встроенный Synaxis 1.7.0 заменил бы там серверный 1.5.0.
+The `-slim.jar` next to it comes without Synaxis and is only for debugging. `runClient` does not start on its own, because Synaxis needs the mods listed above.
 
-`runClient` без модов сборки не запустится: Synaxis требует Create, Sable, ldlib2 и sable_schematic_api. Всё проверяется в MertShpiel.
-
-## Структура
+## Layout
 
 ```
 src/main/java/dev/modernarsenal/
-  ModernArsenal.java      главный класс @Mod
-  MAConfig.java           стартовый конфиг (отключение интеграций)
-  registry/               DeferredRegister'ы: блоки, предметы, BE, вкладки
-  synaxis/                слой над Synaxis: BlockPlantPort, PlantPorts (адаптеры шины)
-  compat/                 Integrations + по пакету на необязательный мод
-src/main/resources/
-  META-INF/neoforge.mods.toml
-  assets/modernarsenal/   модели, текстуры, lang
-  data/modernarsenal/     рецепты, теги, данные брони и боеприпасов
-libs/maven/               Synaxis 1.7.0 для jar-in-jar (локальный maven)
-docs/                     дизайн-документы
-_old/                     остатки qcollapse, из которого скопирован MDK; можно удалить
+  core/        ballistics and other logic without Minecraft mods
+  synaxis/     layer over Synaxis: bus port adapters
+  optics/      sights, fire control, missiles
+  weapons/     machine guns and weapon stations
+  armor/       reactive armour
+  mount/       weapon mounts
+  compat/      one package per optional mod
+src/main/resources/   models, textures, language files, recipes, profiles
+libs/maven/           Synaxis, bundled into the jar
+blockbench/           sources of the gun models
+scripts/              generators of models, textures, sounds and recipes
+tools/sight/          maker and checker of custom sights, see its GUIDE.md
+docs/                 design documents, in Russian
 ```

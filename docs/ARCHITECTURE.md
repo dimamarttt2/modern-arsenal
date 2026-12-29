@@ -217,7 +217,7 @@ Synaxis 1.7.0 даёт три точки расширения (подробно 
 
 - **Миксины в снаряды CBC уже ставят:** cbc-realistic-ballistics, cbc_aero_velocity_fix, cbcatfix, cbcmsmwcompat, MW. Перед 3b надо выписать их цели и точки инъекции и взять точку, которая не пересекается (скорее всего `@Inject` в HEAD с отменой только для наших блоков).
 - Попадания по Sable-телам идут другим путём (`ShellSubLevelImpactCallback`): ДЗ на машине должна срабатывать и там. **[сверить]**
-- Правила ивентов (прочность по полосам) — к нашей ДЗ они не относятся, мод на Vestalis не ставится.
+- Правила ивентов (прочность по полосам) — к нашей ДЗ они не относятся, это правила чужого сервера.
 
 ---
 
@@ -225,7 +225,7 @@ Synaxis 1.7.0 даёт три точки расширения (подробно 
 
 - `core/math`, решатели и таблицы ERA — JUnit (`src/test/java`).
 - Регистрации — GameTest в dev-окружении, когда там появятся моды сборки.
-- Всё, что связано с Synaxis, CBC и Sable, проверяется в MertShpiel (`gradlew deploy` → `mods2`). Признаки в логе: `Integrations on: [...]`, `Synaxis bus adapters registered: N`, `Modules on: [...]`.
+- Всё, что связано с Synaxis, CBC и Sable, проверяется в тестовой сборке (`gradlew deploy`). Признаки в логе: `Integrations on: [...]`, `Synaxis bus adapters registered: N`, `Modules on: [...]`.
 
 ## Коллизия деталей со смещением
 

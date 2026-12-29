@@ -1,6 +1,6 @@
 # Моды сборки и связи с ними
 
-Источник: `Vestalis/minecraft/mods` (Create Yans 6.9.4, 127 jar), прочитано 2026-11-25. Версии указаны по `neoforge.mods.toml`.
+Источник: jar сборки, прочитано 2026-11-25. Версии указаны по `neoforge.mods.toml`.
 
 Обозначения:
 
@@ -53,7 +53,7 @@
 | `sable` (коллизия по позиции) | Sable 2.0.5 | `RapierVoxelColliderBakery` печёт коллайдер один на `BlockState`, без block entity, и обрезает по клетке; `VoxelNeighborhoodState.isSolid` тоже помнит ответ на состояние. `RapierPhysicsPipeline.handleChunkSectionAddition` / `handleBlockChange` грузят клетки, `Rapier3D.changeBlock(scene, x, y, z, state \| (collider+1) << 16)` меняет одну; коллайдеры не освобождаются, поэтому одинаковые воксели делят один | Миксин (`RapierPhysicsPipelineMixin`) | |
 | `sable` (крутящиеся детали) | Sable 2.0.5 | `KinematicContraption` можно дать не только контрапшену: `RapierPhysicsPipeline.add` спрашивает блоки, границы и позу (на каждом подшаге, `partialTick` от −1 до 1). По исходнику `contraptions.rs`: коллайдер крепится к телу своего корпуса с плотностью 0, вне саблевела — к своему кинематическому телу; номер коллайдера 16-битный. `remove` падает, если сцена уже закрыта, поэтому тела снимаются на `ServerStoppingEvent` |
 | `sable` (масса блоков) | Sable 2.0.5 | масса из данных `data/<ns>/physics_block_properties/*.json`: `selector` (блок или тег), `properties."sable:mass"` (обычный блок 1.0, лёгкий 0.5, сверхлёгкий 0.25) | JSON (`era_collider.json`) | |
-| `smokelauncher` | WarBlock 2.0.450 (MIT, автор aboba; не в сборке, лежит в `Vestalis/mods2`) | источник моделей Корда (`scope1_kord_body`, `scope1_kord_elevating`, `scope1_kord_coax_elevating`) и звука `kord_fire`; ствол качается вокруг (8, 11.32, 10) px | Нет: ассеты скопированы к нам | |
+| `smokelauncher` | WarBlock 2.0.450 (MIT, автор aboba; не в сборке) | источник моделей Корда (`scope1_kord_body`, `scope1_kord_elevating`, `scope1_kord_coax_elevating`) и звука `kord_fire`; ствол качается вокруг (8, 11.32, 10) px | Нет: ассеты скопированы к нам | |
 
 ## Броня
 
@@ -182,9 +182,9 @@ Jade нужен как API: подсказка с бронёй блока (FEATU
   - `ShaolibProjectiles.activeProjectiles()` → `ProjectileInstance`, у него `position`, `velocity`, `type().id()`, `dimensionId()` (= `level.dimension().location().toString()`), `isAlive`, `isEmbedded`, `discard(String)`, `setVelocity`, `requestMotionSync`;
   - `ServerProjectileRuntime` шагает их в `ServerTickEvent.Post`, через `ProjectileMotionModel.integrate(p, 1.0)`. Значит, скорость в блоках за тик.
 
-### cbcmsmwcompat 2.1.3 (в паке Vestalis и MertShpiel): подрыв снарядов мианбао в полёте
+### cbcmsmwcompat 2.1.3 (в сборке): подрыв снарядов мианбао в полёте
 
-`ammorack.CookOffHandler.onExplosionStart`: любой взрыв радиусом до 24 подрывает в своём кубе (±радиус) все снаряды мианбао в полёте (`MianbaosCompatUtil.isMissile` = любой боевой снаряд мианбао, в том числе снаряды автопушки), если в `config/cbcmsmwcompat-server.toml` включено `mianbaosEnabled` (по умолчанию true). Подрыв (`cookOffMissile`) удаляет снаряд и делает свой взрыв (`missilePowerScale` 0.5), который подрывает следующие. Поэтому очередь ротари гаснет цепочкой у дула или на случайной дальности. Проверено стеком `discard` в логе MertShpiel. Отдельного ключа «только ракеты» нет: `mianbaosEnabled = false` выключает и подрыв пусковых мианбао.
+`ammorack.CookOffHandler.onExplosionStart`: любой взрыв радиусом до 24 подрывает в своём кубе (±радиус) все снаряды мианбао в полёте (`MianbaosCompatUtil.isMissile` = любой боевой снаряд мианбао, в том числе снаряды автопушки), если в `config/cbcmsmwcompat-server.toml` включено `mianbaosEnabled` (по умолчанию true). Подрыв (`cookOffMissile`) удаляет снаряд и делает свой взрыв (`missilePowerScale` 0.5), который подрывает следующие. Поэтому очередь ротари гаснет цепочкой у дула или на случайной дальности. Проверено стеком `discard` в логе. Отдельного ключа «только ракеты» нет: `mianbaosEnabled = false` выключает и подрыв пусковых мианбао.
 
 ### Xaero's Minimap 26.5.0 / World Map 1.46.0: свои метки на картах
 
@@ -196,7 +196,7 @@ Jade нужен как API: подсказка с бронёй блока (FEATU
 `DhApi.events.bind(DhApiBeforeGenericRenderSetupEvent.class, …)` вызывается в `GlGenericObjectRenderer.render` до привязки его шейдера, в цели DH, где уже нарисован рельеф LOD; туман DH (`LodRenderer`) идёт после. `DhApiRenderParam` даёт `dhProjectionMatrix`/`dhModelViewMatrix` (`DhApiMat4f`, проверяем порядок по -1 в нижней строке). Generic-проход идёт дважды за кадр (с SSAO и без). `IDhApiRenderableBoxGroup` — только осевые коробки.
 
 - **Контроллеры и бинокль** (сверено 2026-12-18 по create-1.21.1-6.0.10 и create_tweaked_controllers-1.21.1-1.2.7). Create `LinkedControllerClientHandler`: `MODE` (IDLE/ACTIVE/BIND) публичное статическое поле; в ACTIVE читает свои 6 клавиш (`ControlsUtil.getControls`: движение, прыжок, присед) через `ControlsUtil.isActuallyPressed` и гасит их; мышь не трогает. ПКМ по контроллеру в руке (`LinkedControllerItem.use`) его выключает. Tweaked Controllers `TweakedLinkedControllerClientHandler.MODE` такое же; ввод — `GamepadInputs` и сырые клавиши/мышь по профилю; `useLock` ждёт отпускания ПКМ после включения; выход — `ModKeyMappings.KEY_CONTROLLER_EXIT`. Предмет — `ModItems.TWEAKED_LINKED_CONTROLLER` (`ItemEntry.isIn`). Наш обход — `optics/client/BinocularsControllers`, `compat/tweakedcontrollers`.
-- **controllerpass** (отдельный клиентский мод, проект `C:\.ForFlash\ControllerPass`, jar в `mods2` MertShpiel; замена synaxpass 1.1.0). Один конфиг `controllerpass-client.toml` (клавиши, кнопки, колесо, режимы MINECRAFT_ONLY/BOTH) для трёх захватов: кресло Synaxis (как synaxpass: `ClientControlChairManager.isReservedKey`/`isInputCaptured`, `ControlChairClientInput.onCaptured*`, API одинаково в 1.5.0 и 1.6.3), Create `LinkedControllerClientHandler.tick` (redirect `ControlsUtil.isActuallyPressed`, возврат `setDown(true)`), Tweaked `KeyboardInput`/`MouseButtonInput.GetButtonValue` (`AllKeys.isKeyDown`/`isMouseButtonDown`), `ModClientEvents.onMouseScroll`, `ModInputEvents.onClickInput` (любой клик снимает с кафедры). Create гасит и Shift, поэтому бинокль читает Shift через `ControlsUtil.isActuallyPressed`.
+- **controllerpass** (отдельный клиентский мод; замена synaxpass 1.1.0). Один конфиг `controllerpass-client.toml` (клавиши, кнопки, колесо, режимы MINECRAFT_ONLY/BOTH) для трёх захватов: кресло Synaxis (как synaxpass: `ClientControlChairManager.isReservedKey`/`isInputCaptured`, `ControlChairClientInput.onCaptured*`, API одинаково в 1.5.0 и 1.6.3), Create `LinkedControllerClientHandler.tick` (redirect `ControlsUtil.isActuallyPressed`, возврат `setDown(true)`), Tweaked `KeyboardInput`/`MouseButtonInput.GetButtonValue` (`AllKeys.isKeyDown`/`isMouseButtonDown`), `ModClientEvents.onMouseScroll`, `ModInputEvents.onClickInput` (любой клик снимает с кафедры). Create гасит и Shift, поэтому бинокль читает Shift через `ControlsUtil.isActuallyPressed`.
 
 ### Ракеты для СУО (2026-12-18)
 

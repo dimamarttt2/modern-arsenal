@@ -4,13 +4,13 @@
 
 ## 0. Основа
 
-- [x] Gradle-проект, NeoForge 21.1.235, сборка против jar из Vestalis с распаковкой вложенных
+- [x] Gradle-проект, NeoForge 21.1.235, сборка против jar сборки с распаковкой вложенных
 - [x] Synaxis 1.7.0 встроен (jar-in-jar) и обязателен; база адаптеров шины `BlockPlantPort` + `PlantPorts`
 - [x] документы: замысел, моды, Synaxis, механики, архитектура по модулям
 - [x] git-репозиторий (локальный, `main`)
 - [ ] переложить пакеты по модулям: `core/module` (`MAModule`, `Modules`), `compat/` → `ecosystem/`, пустые `optics/` и `armor/` с их `init`
 - [ ] общий reload-listener данных с условиями `neoforge:mod_loaded`
-- [ ] проверить запуск в MertShpiel: игра стартует с Synaxis 1.7.0, машины пользователя работают; проверить synaxis_patchpack, synaxisplus, neoperipheral
+- [ ] проверить запуск в тестовой сборке: игра стартует с Synaxis 1.7.0, готовые машины работают; проверить synaxis_patchpack, synaxisplus, neoperipheral
 - [ ] поднять `neo_version` до 21.1.264, как на сервере
 
 ## 1. Optics
