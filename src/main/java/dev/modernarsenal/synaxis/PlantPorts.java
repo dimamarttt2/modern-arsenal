@@ -29,10 +29,13 @@ public final class PlantPorts {
 
     public static <T extends BlockEntity> void register(Supplier<? extends BlockEntityType<?>> type,
                                                         Class<T> blockEntityClass, Factory<T> factory) {
-        PENDING.add(() -> PlantPortProviders.register(type.get(), (be, id, name) ->
-                blockEntityClass.isInstance(be)
-                        ? Optional.of(factory.create(blockEntityClass.cast(be), id, name))
-                        : Optional.empty()));
+        PENDING.add(() -> PlantPortProviders.register(type.get(), (be, id, name) -> {
+            if (!blockEntityClass.isInstance(be)) return Optional.empty();
+            PlantPort port = factory.create(blockEntityClass.cast(be), id, name);
+            // a Plant Proxy makes its port anew every server tick: that is the tick our ports sync on
+            if (port instanceof BlockPlantPort<?> own) own.sync();
+            return Optional.ofNullable(port);
+        }));
     }
 
     public static void init(IEventBus modBus) {

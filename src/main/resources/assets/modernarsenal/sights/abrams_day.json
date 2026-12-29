@@ -1,0 +1,38 @@
+{
+  "vignette": "modernarsenal:textures/gui/optics/round_vignette.png",
+  "hud": "readout",
+  "readout": {
+    "y": 108,
+    "scale": 0.5,
+    "color": "#2CDC6D"
+  },
+  "angular": true,
+  "steps": [
+    {
+      "magnification": 3,
+      "reticle_from": 1
+    },
+    {
+      "magnification": 10,
+      "color": "#DC331C",
+      "rects": [
+        [-1, -32, 1, -21],
+        [-53, -11, -26, -10],
+        [26, -11, 53, -10],
+        [-27, -1, -5, 1],
+        [5, -1, 27, 1],
+        [-106, -1, -79, 1],
+        [79, -1, 106, 1],
+        [-1, -11, 1, -5],
+        [-1, 5, 1, 11],
+        [-53, 10, -26, 11],
+        [26, 10, 53, 11],
+        [-1, 21, 1, 32],
+        [-1, -1, 1, 1]
+      ],
+      "rings": [
+        [0, 0, 4.5, 1.5]
+      ]
+    }
+  ]
+}

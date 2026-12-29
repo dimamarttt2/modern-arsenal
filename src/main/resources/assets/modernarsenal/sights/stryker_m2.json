@@ -1,0 +1,96 @@
+{
+  "frame_aspect": 1.3333,
+  "continuous": true,
+  "steps": [
+    {
+      "magnification": 1.13,
+      "color": "#FF1010",
+      "lines": [
+        [-211, 0, -44, 0, 3],
+        [44, 0, 211, 0, 3],
+        [0, -210, 0, -43, 3],
+        [0, 43, 0, 210, 3],
+        [-44, 0, 44, 0, 1],
+        [0, -43, 0, 43, 1]
+      ],
+      "labels": [
+        {
+          "box": [-703.5, 157, -482.5, 193],
+          "text": "Ballistic:  {range}  m",
+          "size": 30,
+          "color": "#FF1010"
+        },
+        {
+          "box": [-703.5, 200, -576.5, 236],
+          "text": "FOV:   {fov}",
+          "size": 30,
+          "color": "#FF1010"
+        },
+        {
+          "box": [268.5, 142, 455.5, 178],
+          "text": "Battle Override",
+          "size": 30,
+          "color": "#FF1010"
+        },
+        {
+          "box": [274.5, 229, 449.5, 265],
+          "text": "Firing Enabled",
+          "size": 30,
+          "color": "#FF1010"
+        },
+        {
+          "box": [279.0, 273, 369.0, 309],
+          "text": "ARMED",
+          "size": 30,
+          "color": "#FF1010",
+          "ready": true
+        }
+      ]
+    },
+    {
+      "magnification": 16.19,
+      "color": "#FF1010",
+      "lines": [
+        [-211, 0, -44, 0, 3],
+        [44, 0, 211, 0, 3],
+        [0, -210, 0, -43, 3],
+        [0, 43, 0, 210, 3],
+        [-44, 0, 44, 0, 1],
+        [0, -43, 0, 43, 1]
+      ],
+      "labels": [
+        {
+          "box": [-703.5, 157, -482.5, 193],
+          "text": "Ballistic:  {range}  m",
+          "size": 30,
+          "color": "#FF1010"
+        },
+        {
+          "box": [-703.5, 200, -576.5, 236],
+          "text": "FOV:   {fov}",
+          "size": 30,
+          "color": "#FF1010"
+        },
+        {
+          "box": [268.5, 142, 455.5, 178],
+          "text": "Battle Override",
+          "size": 30,
+          "color": "#FF1010"
+        },
+        {
+          "box": [274.5, 229, 449.5, 265],
+          "text": "Firing Enabled",
+          "size": 30,
+          "color": "#FF1010"
+        },
+        {
+          "box": [279.0, 273, 369.0, 309],
+          "text": "ARMED",
+          "size": 30,
+          "color": "#FF1010",
+          "ready": true
+        }
+      ]
+    }
+  ]
+}

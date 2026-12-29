@@ -1,0 +1,66 @@
+[
+  {"id": "static", "title": "Strokes that never move: take them as measured", "elements": [
+    {"type": "use", "ids": "L1-L6 C1 A2"}]},
+  {"id": "readout", "title": "Number and text displays, a lamp, a plate that shows only sometimes", "elements": [
+    {"type": "text", "at": [40, 465], "size": 45, "text": "{or(range,0):0000}", "color": "#E01010", "place": "screen"},
+    {"type": "text", "at": [-100, 465], "size": 45, "text": "{round=='AP' ? 'SABOT' : round}", "color": "#E01010", "place": "screen"},
+    {"type": "box", "box": [-277, 445, -237, 485], "color": "#22C032", "place": "screen", "when": "ready"}]},
+  {"id": "range_scale_down", "title": "Range scale below the cross (spacing grows): the gunner puts the target on the mark of its range", "elements": [
+    {"type": "line", "repeat": {"r": {"ranges": "gun", "every": [400, 100], "last": 4000, "show": 0, "zero": false}}, "from": ["side(r)-5", "drop(r)"], "to": ["side(r)+10", "drop(r)"], "width": 1.5},
+    {"type": "line", "repeat": {"r": {"ranges": "gun", "every": [400, 100], "last": 4000, "show": 1}}, "from": ["side(r)-5", "drop(r)"], "to": ["side(r)+5", "drop(r)"], "width": 1.5},
+    {"type": "text", "repeat": {"r": {"ranges": "gun", "every": [400, 100], "last": 4000, "show": 0, "zero": false}}, "at": ["side(r)+22", "drop(r)"], "size": 11, "text": "{r/100}"}]},
+  {"id": "range_scale_up", "title": "Range scale above a base line, one per kind of round, with a level line that slides to the range set (1G42, TPD). This one leans: each mark stands further right", "elements": [
+    {"type": "line", "repeat": {"r": {"ranges": "AP", "every": [1000, 200], "last": 3000, "room": [20, 350], "zero": false}}, "from": ["-237+(r-200)*0.064", "-164-drop(r)"], "to": ["-226+(r-200)*0.064", "-164-drop(r)"], "when": "round=='AP'"},
+    {"type": "line", "repeat": {"r": {"ranges": "HE", "every": [1000, 200], "last": 4000, "room": [20, 350], "zero": false}}, "from": [70, "-164-drop(r)"], "to": [92, "-164-drop(r)"], "when": "round=='HE'"},
+    {"type": "line", "from": [-490, "-164-drop(or(range,0))"], "to": [490, "-164-drop(or(range,0))"], "width": 1.5}]},
+  {"id": "mg_scale", "title": "Scale of the coaxial machine gun", "elements": [
+    {"type": "line", "repeat": {"r": {"ranges": "mg", "every": [200, 100], "last": 1800, "zero": false}}, "from": ["mg_side(r)", "mg_drop(r)"], "to": ["mg_side(r)+(r%200==0 ? 22 : 11)", "mg_drop(r)"], "width": 1}]},
+  {"id": "range_mark", "title": "An aiming mark that sinks to where the round falls at the range set", "elements": [
+    {"type": "path", "points": [[-10, "drop(or(range,0))+14"], [0, "drop(or(range,0))"], [10, "drop(or(range,0))+14"]], "width": 2}]},
+  {"id": "lead_marks", "title": "Side marks for a crossing target, every 10 km/h both ways, every 20 a chevron", "elements": [
+    {"type": "line", "repeat": {"v": [10, 40, 10]}, "when": "v%20!=0", "from": ["lead(v, or(range,1000))", 0], "to": ["lead(v, or(range,1000))", 9], "mirror": "x"},
+    {"type": "path", "repeat": {"v": [20, 40, 20]}, "let": {"x": "lead(v, or(range,1000))"}, "points": [["x-6", 16], ["x", 0], ["x+6", 16]], "mirror": "x"},
+    {"type": "text", "repeat": {"v": [10, 40, 10]}, "at": ["lead(v, or(range,1000))", -8], "size": 9, "text": "{v}", "mirror": "x"}]},
+  {"id": "mil_scale", "title": "Even scale: marks every 5 mils, long every 10. If only the px step is known, write x as i*25", "elements": [
+    {"type": "line", "repeat": {"i": [-6, 6, 1]}, "when": "i!=0", "from": ["mil(i*5)", 0], "to": ["mil(i*5)", "i%2==0 ? 14 : 8"], "width": 1.5},
+    {"type": "text", "repeat": {"i": [-6, 6, 2]}, "when": "i!=0", "at": ["mil(i*5)", 24], "size": 10, "text": "{abs(i*5)}"}]},
+  {"id": "stadia", "title": "Rangefinder scale by the height of the target (spacing or step heights shrink with range): a 2.7 m tank between the base line and the step", "elements": [
+    {"type": "line", "from": [134, 217], "to": [294, 217], "width": 1.5},
+    {"type": "line", "repeat": {"i": [0, 9, 1]}, "let": {"r": "3000-i*200", "x": "140+i*16.4"}, "from": ["x-6", "217-tall(2.7,r)"], "to": ["x+6", "217-tall(2.7,r)"]},
+    {"type": "text", "repeat": {"i": [0, 9, 1]}, "let": {"r": "3000-i*200", "x": "140+i*16.4"}, "at": ["x", "202-tall(2.7,r)"], "size": 9, "text": "{r/100}"}]},
+  {"id": "range_dial", "title": "A disc that turns the range under a fixed index at the bottom: 6.8 degrees a kilometre, a mark every 200 m", "elements": [
+    {"type": "line", "repeat": {"r": [0, 4000, 200]}, "from": [0, -190], "to": [0, "r%1000==0 ? -170 : -180"], "turn": {"by": "(or(range,0)-r)*0.0068", "about": [0, -600]}, "place": "screen"},
+    {"type": "text", "repeat": {"k": [0, 4, 1]}, "at": [0, -160], "size": 14, "text": "{k}", "turn": {"by": "(or(range,0)-k*1000)*0.0068", "about": [0, -600]}, "place": "screen"},
+    {"type": "line", "from": [0, -200], "to": [0, -190], "width": 3, "place": "screen"}]},
+  {"id": "heading_tape", "title": "A tape that slides under an index: compass, 4 px a degree, inside a box 400 px wide", "elements": [
+    {"type": "line", "repeat": {"a": [0, 355, 5]}, "let": {"x": "wrap(a-heading)*4"}, "when": "abs(x)<200", "from": ["x", -480], "to": ["x", "a%10==0 ? -465 : -472"], "place": "screen"},
+    {"type": "text", "repeat": {"a": [0, 350, 10]}, "let": {"x": "wrap(a-heading)*4"}, "when": "abs(x)<190", "at": ["x", -455], "size": 14, "text": "{a/10:00}", "place": "screen"},
+    {"type": "box", "box": [-200, -490, 200, -445], "fill": false, "place": "screen"}]},
+  {"id": "turret_clock", "title": "Turret against the hull: the gun points up, the hull turns", "elements": [
+    {"type": "box", "box": [-14, -22, 14, 22], "fill": false, "turn": {"by": "-turret", "about": [0, 0]}, "place": "screen", "note": "move it: add the offset to every coordinate and to about"},
+    {"type": "line", "from": [0, 0], "to": [0, -34], "width": 3, "place": "screen"}]},
+  {"id": "horizon", "title": "Elevation ladder with a horizon, tilted with the vehicle", "elements": [
+    {"type": "line", "repeat": {"a": [-20, 20, 5]}, "let": {"y": "deg(elevation-a)"}, "when": "abs(y)<300", "from": [60, "y"], "to": ["a==0 ? 160 : 100", "y"], "turn": {"by": "-roll", "about": [0, 0]}, "mirror": "x", "place": "screen"}]},
+  {"id": "measured_scale", "title": "Measured range scales made live: the HE round, its furthest mark at 2000 m, and the loaded round, digits up to 15", "elements": [
+    {"type": "scale", "ids": "R7", "flight": "HE", "last": 2000},
+    {"type": "scale", "ids": "R9", "flight": "gun", "last": 1500}]},
+  {"id": "funnel", "title": "Rangefinder funnel: the width of a 6.4 m wide target against its range, the range growing evenly upwards by 0.05 px a metre from the base line at y -60. Points of it: half width = tall(width, r)/2 at height r", "elements": [
+    {"type": "line", "repeat": {"r": [400, 2950, 50]}, "from": ["tall(6.4,r)/2", "-60-r*0.05"], "to": ["tall(6.4,r+50)/2", "-60-(r+50)*0.05"], "width": 1, "mirror": "x", "turn": {"by": "-roll"}}]},
+  {"id": "level", "title": "A builder's level: a dome (an ellipse cut by its lower edge), a bubble that rolls about a point below it with the tilt of the hull and stops at the end of the glass", "elements": [
+    {"type": "circle", "at": [0, -400], "r": 90, "ry": 60, "fill": true, "color": "#343434", "clip": {"box": [-90, -470, 90, -410]}, "place": "screen"},
+    {"type": "circle", "at": [0, -468], "r": 45, "fill": true, "color": "#003C3A", "turn": {"by": "max(-50, min(50, -hull_roll))", "about": [0, -360]}, "clip": [{"ellipse": [0, -400, 90, 60]}, {"box": [-90, -470, 90, -410]}], "place": "screen"}]},
+  {"id": "bar", "title": "A bar that fills: loading of the gun", "elements": [
+    {"type": "box", "box": [300, 400, "300+120*reload", 410], "place": "screen", "when": "reload<1"},
+    {"type": "box", "box": [300, 400, 420, 410], "fill": false, "width": 1, "place": "screen"}]},
+  {"id": "blink", "title": "A blinking warning and a pointer to where the laser comes from", "elements": [
+    {"type": "text", "at": [0, -300], "size": 30, "text": "LASER", "color": "#FF2020", "place": "screen", "when": "laser and seconds%1<0.5"},
+    {"type": "path", "points": [[-10, -240], [0, -258], [10, -240]], "turn": {"by": "laser_bearing", "about": [0, 0]}, "color": "#FF2020", "place": "screen", "when": "laser"}]},
+  {"id": "target_box", "title": "A frame that follows the locked target, and the point to lead it", "elements": [
+    {"type": "line", "from": [-24, -16], "to": [-12, -16], "mirror": "xy", "place": "target"},
+    {"type": "line", "from": [-24, -16], "to": [-24, -6], "mirror": "xy", "place": "target"},
+    {"type": "text", "at": [0, 30], "size": 14, "text": "{target_range}", "place": "target"},
+    {"type": "circle", "at": [0, 0], "r": 6, "place": "lead"}]},
+  {"id": "next_field", "title": "Corners around what the next zoom step will show (here a 4:3 picture)", "elements": [
+    {"type": "line", "steps": [1], "from": ["-720*4/12", "-540*4/12"], "to": ["-720*4/12+45", "-540*4/12"], "mirror": "xy"},
+    {"type": "line", "steps": [1], "from": ["-720*4/12", "-540*4/12"], "to": ["-720*4/12", "-540*4/12+50"], "mirror": "xy"}]}
+]

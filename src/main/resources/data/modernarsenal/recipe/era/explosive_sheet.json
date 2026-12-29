@@ -1,0 +1,13 @@
+{
+  "type": "create:pressing",
+  "ingredients": [
+    {
+      "item": "modernarsenal:explosive_mix"
+    }
+  ],
+  "results": [
+    {
+      "id": "modernarsenal:explosive_sheet"
+    }
+  ]
+}

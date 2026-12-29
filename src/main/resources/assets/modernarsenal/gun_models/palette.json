@@ -1,0 +1,35 @@
+{
+  "scale": 2,
+  "material": [
+    "paint",
+    "olive"
+  ],
+  "colors": {
+    "blued": "#4A535B",
+    "cover": "#5E666C",
+    "barrel": "#3D4248",
+    "dark": "#303338",
+    "steel": "#858E96",
+    "olive": "#556036",
+    "wood": "#7A5532",
+    "paint": "#5A6440",
+    "lens": "#3E4C78",
+    "brass": "#8C6A3C",
+    "black": "#26282C",
+    "gunmetal": "#67675C"
+  },
+  "textures": {
+    "blued": "modernarsenal:block/gun/blued",
+    "cover": "modernarsenal:block/gun/cover",
+    "barrel": "modernarsenal:block/gun/barrel",
+    "steel": "modernarsenal:block/gun/steel",
+    "dark": "modernarsenal:block/gun/dark",
+    "olive": "modernarsenal:block/gun/olive",
+    "paint": "modernarsenal:block/gun/paint",
+    "wood": "modernarsenal:block/gun/wood",
+    "lens": "modernarsenal:block/gun/lens",
+    "brass": "modernarsenal:block/gun/brass",
+    "black": "modernarsenal:block/gun/black",
+    "gunmetal": "modernarsenal:block/gun/gunmetal"
+  }
+}

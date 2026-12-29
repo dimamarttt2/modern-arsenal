@@ -1,0 +1,25 @@
+{
+  "mount": "coax",
+  "model": "l94a1",
+  "caliber": "7_62",
+  "round": "createbigcannons:machine_gun_round",
+  "sound": "createbigcannons:fire_machine_gun",
+  "rpm": 550,
+  "speed": 32,
+  "spread": 0.1,
+  "heat_per_shot": 0.7,
+  "cooling": 10,
+  "damage": 7,
+  "block_breaking": {
+    "soft": 3,
+    "limit": 12,
+    "soft_speed": 1,
+    "hard_speed": 4
+  },
+  "pivot": [
+    8,
+    11.32,
+    10
+  ],
+  "muzzle": 1.625
+}

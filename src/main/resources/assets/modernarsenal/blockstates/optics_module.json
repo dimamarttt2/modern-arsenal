@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modernarsenal:block/optics_module"
+    },
+    "facing=east": {
+      "model": "modernarsenal:block/optics_module",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modernarsenal:block/optics_module",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modernarsenal:block/optics_module",
+      "y": 270
+    }
+  }
+}

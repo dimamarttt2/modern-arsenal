@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Просмотр прицелов</title>
+<style>
+:root { --bg: #14171a; --side: #1b1f23; --line: #2d343a; --text: #dfe4e8; --dim: #8d979f; --on: #e8a33d; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 320px; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, sans-serif; }
+main { display: grid; place-items: center; padding: 12px; min-width: 0; min-height: 0; }
+canvas { width: 100%; height: 100%; object-fit: contain; display: block; }
+[hidden] { display: none !important; }
+aside { background: var(--side); border-left: 1px solid var(--line); padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; }
+select, button, input[type=number] { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 5px; padding: 6px 8px; }
+select { width: 100%; }
+button { cursor: pointer; } button:hover { border-color: var(--dim); }
+button[aria-pressed=true] { border-color: var(--on); color: var(--on); }
+:focus-visible { outline: 2px solid var(--on); outline-offset: 1px; }
+.steps { display: flex; flex-wrap: wrap; gap: 6px; }
+.value { display: grid; grid-template-columns: 1fr 76px; gap: 2px 8px; align-items: center; }
+.value span { color: var(--dim); } .value input[type=range] { grid-column: 1 / -1; width: 100%; margin: 2px 0 0; accent-color: var(--on); }
+.value input[type=number] { padding: 3px 6px; text-align: right; width: 76px; font-variant-numeric: tabular-nums; }
+.value.off input[type=range] { opacity: .35; }
+label.check { display: flex; gap: 8px; align-items: center; cursor: pointer; } input[type=checkbox] { accent-color: var(--on); width: 16px; height: 16px; margin: 0; }
+.group { border-top: 1px solid var(--line); padding-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+.note { color: var(--dim); font-size: 13px; margin: 0; } .bad { color: #ff8f7a; font-size: 13px; margin: 0; white-space: pre-wrap; }
+@media (max-width: 800px) { body { grid-template-columns: 1fr; grid-template-rows: 56vw 1fr; } aside { border-left: 0; border-top: 1px solid var(--line); } }
+</style>
+<main><canvas id="view" width="1920" height="1080" aria-label="Вид в прицел"></canvas></main>
+<aside>
+  <select id="sight" aria-label="Прицел"></select>
+  <div class="steps" id="zoom"></div>
+  <div class="steps" id="round"></div>
+  <select id="gun" aria-label="Пушка"></select>
+  <div class="group" id="place"></div>
+  <div class="group" id="values"></div>
+  <div class="group" id="flags"></div>
+  <div class="group">
+    <div class="steps"><button id="open">Открыть JSON или zip</button><button id="back">Подложить картинку</button><button id="reset">Сбросить</button></div>
+    <p class="note">Файл прицела или скриншот можно просто бросить на страницу. Баллистика здесь примерная, в игре шкалы считаются от вашей пушки.</p>
+    <p class="bad" id="bad"></p>
+  </div>
+  <input type="file" id="file" hidden>
+</aside>
+<script>/*CORE*/</script>
+<script>/*STORE*/</script>
+<script>
+'use strict';
+const SIGHTS = /*SIGHTS*/{}, $ = id => document.getElementById(id), ctx = $('view').getContext('2d');
+// name: [title, from, to, step]
+const VALUES = {
+  range: ['Дальность, м', 0, 5000, 1], target_range: ['Дальность до цели, м', 0, 5000, 1], target_speed: ['Скорость цели, км/ч', 0, 90, 1],
+  roll: ['Крен башни, °', -45, 45, 0.5], hull_roll: ['Крен корпуса, °', -45, 45, 0.5], hull_pitch: ['Тангаж корпуса, °', -30, 30, 0.5], turret: ['Поворот башни, °', -180, 180, 1],
+  heading: ['Курс, °', 0, 359, 1], elevation: ['Угол места, °', -20, 60, 0.1], gun_elevation: ['Угол пушки, °', -10, 60, 0.1], hull_speed: ['Скорость, км/ч', 0, 90, 1],
+  reload: ['Перезарядка, 0–1', 0, 1, 0.01], ammo: ['Снарядов', 0, 60, 1], queue: ['Заказано снарядов', 0, 20, 1], pierce: ['Пробитие', 0, 900, 1], blast: ['Взрыв', 0, 30, 1], speed: ['Начальная скорость, м/с', 0, 1800, 10],
+  weapon: ['Номер орудия', 1, 4, 1], weapons: ['Всего орудий', 1, 4, 1], channel: ['Номер канала', 1, 4, 1], channels: ['Всего каналов', 1, 4, 1], laser_bearing: ['Направление на лазер, °', -180, 180, 1],
+  hour: ['Часы', 0, 23, 1], minute: ['Минуты', 0, 59, 1], second: ['Секунды', 0, 59, 1], day: ['День', 1, 31, 1], month: ['Месяц', 1, 12, 1], year: ['Год', 2000, 2050, 1]
+};
+const FLAGS = { ready: 'Пушка наведена', loaded: 'Заряжено', locked: 'Цель захвачена', laser: 'Нас облучает лазер', missile: 'Летит ракета', thermal: 'Тепловизор' };
+const MAY_MISS = ['range', 'target_range', 'target_speed', 'laser_bearing', 'ammo'];
+const NEEDS = { drop: [], lead: [], drop_of: [] };
+let spec, flights, state, picture = null, step = 1, round = 'AP', used = new Set(), sensors = {};
+
+// guns to try the scales with: speed m/s, drag and gravity a tick of AP, HEAT, HE and the machine gun
+const GUNS = {
+  'Пушка: как на снимке': null, 'Пушка: танк, 1500 м/с': [[1500, 0.0002, 0.0245], [1000, 0.0004, 0.0245], [800, 0.0004, 0.0245], [850, 0.002, 0.0245]],
+  'Пушка: CBC Realistic, 800 м/с': [[800, 0.002, 0.0245], [700, 0.002, 0.0245], [600, 0.002, 0.0245], [300, 0.01, 0.025]],
+  'Пушка: CBC, 16 зарядов': [[400, 0.01, 0.05], [320, 0.01, 0.05], [320, 0.01, 0.05], [200, 0.01, 0.025]],
+  'Пушка: CBC, 8 зарядов': [[240, 0.01, 0.05], [160, 0.01, 0.05], [160, 0.01, 0.05], [200, 0.01, 0.025]],
+  'Пушка: CBC, 4 заряда': [[160, 0.01, 0.05], [80, 0.01, 0.05], [80, 0.01, 0.05], [200, 0.01, 0.025]]
+};
+let gun = Object.keys(GUNS)[0], above = 0, beside = 0;
+function armed(env) { // the rounds of the gun chosen, seen from where the sight stands
+  const own = GUNS[gun]; let k = { ...env.kinds, mg: env.mg, ...flights };
+  if (own) ['AP', 'HEAT', 'HE', 'mg'].forEach((n, i) => { const [v, d, g] = own[i]; k[n] = Sight.flight(v, d, g, above, beside, v < 500 ? 100 : 60, v < 500 ? 10 : 100); });
+  else for (const n in k) { const f = k[n], by = f.step || 100; k[n] = { ...f, drops: f.drops.map((a, i) => Math.atan(Math.tan(a) + above / (i + 1) / by)), sides: f.sides.map((a, i) => Math.atan(Math.tan(a) - beside / (i + 1) / by)) }; }
+  const { mg, ...kinds } = k; return { ...env, kinds, mg, gun: kinds[round] };
+}
+function placed() {
+  const g = $('gun'); if (!g.options.length) { for (const n in GUNS) g.add(new Option(n)); g.onchange = () => { gun = g.value; draw(); }; }
+  $('place').textContent = ''; slider($('place'), 'Канал выше ствола, блоков', -10, 10, 0.5, () => above, v => above = v); slider($('place'), 'Канал правее ствола, блоков', -10, 10, 0.5, () => beside, v => beside = v);
+}
+function reads(node, out = new Set()) { // every value a sight looks at
+  if (typeof node === 'string') for (const f of [node, ...Sight.holes(node)]) try { for (const n of Sight.compile(f).names) out.add(n); (f.match(/sensor\('([^']+)'\)/g) || []).forEach(s => out.add('sensor:' + s.slice(8, -2))); } catch { /* plain words */ }
+  else if (node && typeof node === 'object') for (const v of Object.values(node)) reads(v, out);
+  return out;
+}
+function show(s) {
+  spec = s.spec; flights = s.flights; step = 1; used = reads({ vars: spec.vars, elements: spec.elements });
+  const places = new Set(spec.elements.map(e => e.place)); if (places.has('target') || places.has('lead')) used.add('locked');
+  $('bad').textContent = Sight.check(spec).slice(0, 12).map(p => `${p.path}: ${p.text}`).join('\n');
+  start(); panel();
+}
+function start() {
+  state = Sight.sample({}, round).data; Object.assign(state, { range: 1000, roll: 0, hull_roll: 0, hull_pitch: 0, turret: 30, reload: 1 }); sensors = {};
+  for (const n of used) if (n.startsWith('sensor:')) sensors[n.slice(7)] = 50;
+}
+function button(parent, text, on, act) { const b = document.createElement('button'); b.textContent = text; b.setAttribute('aria-pressed', on); b.onclick = act; parent.append(b); }
+function slider(parent, title, from, to, by, get, set, miss) {
+  const d = document.createElement('div'); d.className = 'value'; const t = document.createElement('span'), n = document.createElement('input'), r = document.createElement('input');
+  t.textContent = title; n.type = 'number'; r.type = 'range'; for (const i of [n, r]) { i.min = from; i.max = to; i.step = by; i.setAttribute('aria-label', title); }
+  const put = v => { const none = v === undefined; d.classList.toggle('off', none); n.value = none ? '' : v; if (!none) r.value = v; };
+  put(get()); r.oninput = () => { set(+r.value); put(+r.value); draw(); }; n.oninput = () => { const v = n.value === '' ? (miss ? undefined : get()) : +n.value; set(v); if (v !== undefined) r.value = v; d.classList.toggle('off', v === undefined); draw(); };
+  if (miss) n.placeholder = 'нет'; d.append(t, n, r); parent.append(d);
+}
+function panel() {
+  const z = $('zoom'), k = $('round'), v = $('values'), f = $('flags'); for (const e of [z, k, v, f]) e.textContent = '';
+  if (spec.zoom.length > 1) spec.zoom.forEach((q, i) => button(z, `${q}×`, i + 1 === step, () => { step = i + 1; panel(); }));
+  for (const [q, t] of [['AP', 'Бронебойный'], ['HEAT', 'Кумулятивный'], ['HE', 'Осколочный']]) button(k, t, q === round, () => { round = q; const d = Sight.sample({}, round).data; for (const n of ['round', 'round_local', 'round_name']) state[n] = d[n]; panel(); });
+  for (const [n, [t, a, b, s]] of Object.entries(VALUES)) if (used.has(n)) slider(v, t, a, b, s, () => state[n], q => state[n] = q, MAY_MISS.includes(n));
+  for (const n of Object.keys(sensors)) slider(v, `Датчик «${n}»`, 0, 100, 1, () => sensors[n], q => sensors[n] = q, true);
+  for (const [n, t] of Object.entries(FLAGS)) if (used.has(n)) { const l = document.createElement('label'), i = document.createElement('input'); l.className = 'check'; i.type = 'checkbox'; i.checked = !!state[n]; i.onchange = () => { state[n] = i.checked; draw(); }; l.append(i, t); f.append(l); }
+  placed(); $('gun').hidden = $('place').hidden = ![...JSON.stringify(spec.elements).matchAll(/drop|side|lead\(|time\(|"ranges"/g)].length;
+  v.hidden = !v.children.length; f.hidden = !f.children.length; draw();
+}
+function scenery(zoom) {
+  const heat = state.thermal && used.has('thermal') || /thermal|тепло/i.test(JSON.stringify(spec.name || '')), px = a => Math.tan(a * Math.PI / 180) * 540 * zoom / Math.tan(25 * Math.PI / 180);
+  ctx.save(); ctx.translate(960, 540); ctx.rotate(-(state.roll || 0) * Math.PI / 180);
+  const y = Math.max(-900, Math.min(900, px(Math.max(-60, Math.min(60, (used.has('elevation') ? state.elevation : 0.3))))));
+  ctx.fillStyle = heat ? '#4a4a4a' : '#b9c4c6'; ctx.fillRect(-1500, -1500, 3000, 1500 + y); ctx.fillStyle = heat ? '#2f2f2f' : '#8a8f72'; ctx.fillRect(-1500, y, 3000, 3000);
+  ctx.fillStyle = heat ? '#393939' : '#7b8166'; for (let i = 1; i < 9; i++) ctx.fillRect(-1500, y + 10 * i * i, 3000, 2 * i);
+  const r = state.range || state.target_range || 1000, w = px(6.5 / r * 57.3) / 2, h = px(2.3 / r * 57.3); // a tank at the range set
+  if (w < 700) { ctx.fillStyle = heat ? '#d8d8d8' : '#4c5340'; ctx.fillRect(-w, -h * 0.1, 2 * w, h * 0.6); ctx.fillRect(-w * 0.45, -h * 0.5, w * 0.9, h * 0.42); ctx.fillRect(w * 0.4, -h * 0.36, w * 0.95, h * 0.09); }
+  ctx.restore();
+}
+function field() { // what the eyepiece leaves
+  const p = spec.picture === undefined ? 'full' : spec.picture; if (p === 'full' || typeof p === 'string' && !['round', 'rounded'].includes(p)) return;
+  ctx.fillStyle = '#000'; ctx.beginPath(); ctx.rect(0, 0, 1920, 1080);
+  if (p === 'round') ctx.arc(960, 540, 540, 0, 7); else if (p === 'rounded') ctx.roundRect(240, 0, 1440, 1080, 120); else ctx.rect(960 - 540 * p, 0, 1080 * p, 1080);
+  ctx.fill('evenodd');
+}
+function draw() {
+  const zoom = spec.zoom[step - 1], env = Sight.sample(state, round); env.sensors = sensors; env.step = step; env.zoom = zoom; env.data.seconds = performance.now() / 1000;
+  Object.assign(env, armed(env));
+  ctx.clearRect(0, 0, 1920, 1080); if (picture) { const w = picture.width * 1080 / picture.height; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 1920, 1080); ctx.drawImage(picture, 960 - w / 2, 0, w, 1080); } else { scenery(zoom); field(); }
+  ctx.save(); ctx.translate(960, 540);
+  for (const p of Sight.scene(spec, env)) {
+    ctx.globalAlpha = p.opacity ?? 1; ctx.fillStyle = ctx.strokeStyle = p.color === 'palette' ? '#101010' : p.color; ctx.beginPath();
+    if (p.k === 'line') { ctx.lineWidth = p.w; ctx.moveTo(p.x0, p.y0); ctx.lineTo(p.x1, p.y1); ctx.stroke(); }
+    else if (p.k === 'box') ctx.fillRect(p.x0, p.y0, p.x1 - p.x0, p.y1 - p.y0);
+    else if (p.k === 'poly') { p.points.forEach((q, i) => i ? ctx.lineTo(...q) : ctx.moveTo(...q)); ctx.fill(); }
+    else if (p.k === 'ring') { ctx.lineWidth = p.w; ctx.arc(p.x, p.y, p.r, (p.a0 - 90) * Math.PI / 180, (p.a1 - 90) * Math.PI / 180); ctx.stroke(); }
+    else if (p.k === 'text') { ctx.font = `${p.h * 1.086}px Arial, sans-serif`; ctx.textAlign = p.align; ctx.textBaseline = 'alphabetic'; ctx.save(); ctx.translate(p.x, p.y); ctx.rotate((p.turn || 0) * Math.PI / 180); p.room ? ctx.fillText(p.s, 0, p.h * 7 / 18, p.room) : ctx.fillText(p.s, 0, p.h * 7 / 18); ctx.restore(); }
+  }
+  ctx.restore();
+}
+async function unpacked(file) { // a pack of sights joins the list
+  const inflate = async (b, most) => { const out = []; let n = 0; for await (const p of new Blob([b]).stream().pipeThrough(new DecompressionStream('deflate-raw'))) { if ((n += p.length) > most) throw Error('архив повреждён'); out.push(p); } return new Uint8Array(await new Blob(out).arrayBuffer()); };
+  const { pack, sights } = Store.look(await Store.unzip(new Uint8Array(await file.arrayBuffer()), inflate), Sight.check); let first;
+  for (const [n, s] of Object.entries(sights)) { const k = `${pack.id}/${n}`; if (!SIGHTS[k]) $('sight').add(new Option(`${(s.name && (s.name.ru || s.name.en)) || k} — из архива`, k)); SIGHTS[k] = { spec: s }; first = first || k; }
+  $('sight').value = first; show(SIGHTS[first]);
+}
+async function take(file) {
+  if (!file) return;
+  if (/\.zip$/i.test(file.name)) return unpacked(file).catch(e => { $('bad').textContent = `${file.name}: ${e.message}`; });
+  if (file.type.startsWith('image/')) { picture = await createImageBitmap(file); $('back').textContent = 'Убрать картинку'; return draw(); }
+  try { const s = JSON.parse((await file.text()).replace(/^\uFEFF/, '')); if (typeof s.zoom === 'number') s.zoom = [s.zoom]; if (!Array.isArray(s.elements) || !Array.isArray(s.zoom)) throw Error('в файле нет прицела: нужны "zoom" и "elements"'); $('sight').value = ''; show({ spec: s }); }
+  catch (e) { $('bad').textContent = `${file.name}: ${e.message}`; }
+}
+for (const [k, s] of Object.entries(SIGHTS)) $('sight').add(new Option((s.spec.name && (s.spec.name.ru || s.spec.name.en)) || k, k));
+$('sight').onchange = e => { location.hash = e.target.value; show(SIGHTS[e.target.value]); };
+$('open').onclick = () => { $('file').accept = '.json,.zip'; $('file').click(); };
+$('back').onclick = () => { if (picture) { picture = null; $('back').textContent = 'Подложить картинку'; draw(); } else { $('file').accept = 'image/*'; $('file').click(); } };
+$('file').onchange = e => { take(e.target.files[0]); e.target.value = ''; };
+$('reset').onclick = () => { start(); panel(); };
+$('view').onwheel = e => { e.preventDefault(); step = Math.max(1, Math.min(spec.zoom.length, step + (e.deltaY < 0 ? 1 : -1))); panel(); };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); take(e.dataTransfer.files[0]); });
+const first = decodeURIComponent(location.hash.slice(1)), key = SIGHTS[first] ? first : Object.keys(SIGHTS)[0]; $('sight').value = key; show(SIGHTS[key]);
+setInterval(() => used.has('seconds') && draw(), 100);
+</script>
+</html>

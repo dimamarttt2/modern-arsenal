@@ -1,0 +1,7 @@
+{
+  "parent": "modernarsenal:block/optics_module",
+  "textures": {
+    "0": "modernarsenal:block/commander_dual",
+    "particle": "modernarsenal:block/commander_dual"
+  }
+}

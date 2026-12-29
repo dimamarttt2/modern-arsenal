@@ -1,0 +1,21 @@
+{
+  "vignette": "modernarsenal:textures/gui/optics/round_vignette.png",
+  "hud": "ready_box",
+  "steps": [
+    {
+      "magnification": 3,
+      "color": "#DC331C",
+      "rings": [
+        [0, 0, 6.5, 2],
+        [0, 0, 166.5, 2]
+      ]
+    },
+    {
+      "magnification": 10,
+      "color": "#DC331C",
+      "rings": [
+        [0, 0, 17.5, 3]
+      ]
+    }
+  ]
+}

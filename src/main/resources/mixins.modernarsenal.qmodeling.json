@@ -1,0 +1,18 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.modernarsenal.compat.qmodeling.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "injectors": {
+    "defaultRequire": 1
+  },
+  "mixins": [
+    "WorkspaceBlockMixin",
+    "WorkspaceMenuMixin"
+  ],
+  "client": [
+    "FolderEntryMixin",
+    "WorkspaceRendererAccessor",
+    "WorkspaceScreenMixin"
+  ]
+}

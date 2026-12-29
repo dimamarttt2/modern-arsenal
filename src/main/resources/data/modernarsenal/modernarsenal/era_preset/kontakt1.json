@@ -1,0 +1,14 @@
+{
+  "element": {
+    "width": 277,
+    "height": 119,
+    "depth": 110,
+    "explosive": 0.55,
+    "cover": 2.5,
+    "fragile": true,
+    "threshold": 45,
+    "he_threshold": 20
+  },
+  "colour": "#4E5B3C",
+  "flange": 19
+}

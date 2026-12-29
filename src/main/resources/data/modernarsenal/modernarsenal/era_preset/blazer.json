@@ -1,0 +1,15 @@
+{
+  "element": {
+    "width": 250,
+    "height": 250,
+    "depth": 50,
+    "explosive": 0.25,
+    "cover": 2,
+    "fragile": true,
+    "threshold": 120,
+    "he_threshold": 30,
+    "best_angle": 70
+  },
+  "colour": "#7D7556",
+  "flange": 25
+}

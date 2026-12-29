@@ -1,0 +1,22 @@
+{
+  "name": {"en": "T-72B3, T-80BVM, T-90M — Sosna-U, thermal channel", "ru": "Т-72Б3, Т-80БВМ, Т-90М — «Сосна-У», тепловизионный канал"},
+  "zoom": [4, 12],
+  "picture": 1.333,
+  "color": "#FFFFFF",
+  "elements": [
+    {"type": "box", "box": [-258, -183.5, -215, -180.5], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "box", "box": [-258, -183.5, -255, -131.5], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "lines", "lines": [[-46.5, -45, -26.5, -45, 2], [-45.5, -46, -45.5, -26, 2], [-46.5, 45, -26.5, 45, 2], [-45.5, 26, -45.5, 46, 2], [26.5, -45, 46.5, -45, 2], [45.5, -46, 45.5, -26, 2], [26.5, 45, 46.5, 45, 2], [45.5, 26, 45.5, 46, 2]], "steps": [1]},
+    {"type": "lines", "lines": [[-192, 0, -138, 0, 2], [138, 0, 192, 0, 2], [-110, 0, 110, 0, 2], [0, -96, 0, -69, 2], [0, -55, 0, 55, 2], [0, 69, 0, 96, 2]], "steps": [2]},
+    {"type": "box", "box": [-570, 407, -325, 473], "color": "#000000", "place": "screen", "steps": [1]},
+    {"type": "text", "at": [-447.5, 440], "size": 49.5, "text": "ССУ ВКЛ", "max_width": 230.3, "place": "screen", "steps": [1]},
+    {"type": "box", "box": [-570, 407, -422, 473], "color": "#000000", "place": "screen", "steps": [2]},
+    {"type": "text", "at": [-496, 440], "size": 49.5, "text": "ГОТ", "max_width": 139.12, "place": "screen", "when": "ready", "steps": [2]},
+    {"type": "box", "box": [-192, 407, -134, 473], "color": "#000000", "place": "screen", "steps": [2]},
+    {"type": "text", "at": [-163, 440], "size": 49.5, "text": "{round_local}", "max_width": 54.52, "place": "screen", "steps": [2]},
+    {"type": "box", "box": [81, 407, 245, 473], "color": "#000000", "place": "screen", "steps": [2]},
+    {"type": "text", "at": [163, 440], "size": 49.5, "text": "{or(range,0):0000}", "max_width": 154.16, "place": "screen", "steps": [2]},
+    {"type": "box", "box": [415, 407, 562, 473], "color": "#000000", "place": "screen", "steps": [2]},
+    {"type": "text", "at": [488.5, 440], "size": 49.5, "text": "ОСН", "max_width": 138.18, "place": "screen", "steps": [2]}
+  ]
+}

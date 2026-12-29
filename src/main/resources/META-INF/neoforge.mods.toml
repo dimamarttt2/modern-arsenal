@@ -7,10 +7,42 @@ modId = "${mod_id}"
 version = "${mod_version}"
 displayName = "${mod_name}"
 authors = "dimamarttt"
+logoFile = "modernarsenal_logo.png"
 description = '''Экосистема Synaxis: шина, Luacuit и Cimulink получают доступ к Create Big Cannons, Aeronautics, CC:Tweaked и другим модам, плюс новая военная техника. Synaxis встроен.'''
 
 [[mixins]]
 config = "mixins.modernarsenal.json"
+
+[[mixins]]
+config = "mixins.modernarsenal.sable.json"
+
+[[mixins]]
+config = "mixins.modernarsenal.synaxis.json"
+requiredMods = ["synaxis"]
+
+[[mixins]]
+config = "mixins.modernarsenal.cbc.json"
+requiredMods = ["createbigcannons"]
+
+[[mixins]]
+config = "mixins.modernarsenal.cbc_realistic.json"
+requiredMods = ["createbigcannons", "cbc_realistic_ballistics"]
+
+[[mixins]]
+config = "mixins.modernarsenal.bnt.json"
+requiredMods = ["bits_n_tracks"]
+
+[[mixins]]
+config = "mixins.modernarsenal.qmodeling.json"
+requiredMods = ["qmodeling"]
+
+[[mixins]]
+config = "mixins.modernarsenal.offroad.json"
+requiredMods = ["offroad"]
+
+[[mixins]]
+config = "mixins.modernarsenal.cbcms.json"
+requiredMods = ["cbcmoreshells"]
 
 [[dependencies.${mod_id}]]
 modId = "neoforge"

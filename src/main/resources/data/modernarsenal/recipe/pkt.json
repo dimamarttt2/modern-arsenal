@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "modernarsenal:gun_barrel"
+    },
+    "R": {
+      "item": "modernarsenal:gun_receiver"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    }
+  },
+  "pattern": [
+    "BR",
+    " I"
+  ],
+  "result": {
+    "id": "modernarsenal:pkt",
+    "count": 1
+  }
+}

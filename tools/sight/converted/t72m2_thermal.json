@@ -1,0 +1,21 @@
+{
+  "name": {"en": "T-72M2 Moderna — gunner's thermal sight", "ru": "Т-72М2 «Модерна» — тепловизионный прицел наводчика"},
+  "zoom": [4, 10],
+  "color": "#FFFFFF",
+  "elements": [
+    {"type": "box", "box": [-456, -216, -404, -213], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "box", "box": [-456, -216, -453, -189], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "lines", "lines": [[0, -37, 0, -18, 4], [-55, 0, -18, 0, 4], [-1.5, 0, 1.5, 0, 3], [18, 0, 55, 0, 4], [0, 18, 0, 37, 4]], "steps": [2]},
+    {"type": "box", "box": [-207, 201, -177, 231], "fill": false, "width": 2, "place": "screen"},
+    {"type": "box", "box": [-208, 200, -176, 232], "when": "ready", "place": "screen"},
+    {"type": "box", "box": [-3000, 494, 3000, 540], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [-763, 515], "size": 23, "text": "{year:0000}/{month:00}/{day:00}", "place": "screen"},
+    {"type": "text", "at": [-572, 515], "size": 23, "text": "{hour:00}:{minute:00}:{second:00}", "place": "screen"},
+    {"type": "text", "at": [623.0, 515], "size": 23, "text": "1", "place": "screen"},
+    {"type": "box", "box": [619.0, 410, 627.0, 467], "place": "screen"},
+    {"type": "text", "at": [696.5, 515], "size": 23, "text": "2", "place": "screen"},
+    {"type": "box", "box": [692.5, 444, 700.5, 467], "place": "screen"},
+    {"type": "text", "at": [770.0, 515], "size": 23, "text": "3", "place": "screen"},
+    {"type": "box", "box": [766.0, 459, 774.0, 467], "place": "screen"}
+  ]
+}

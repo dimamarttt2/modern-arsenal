@@ -1,0 +1,17 @@
+{
+  "ammo": "modernarsenal:atgm_bgm71f",
+  "launch_speed": 2,
+  "boost_ticks": 3,
+  "boost_accel": 1.5,
+  "sustain_ticks": 346,
+  "sustain_accel": 0.3,
+  "max_speed": 11,
+  "life_ticks": 346,
+  "max_g": 10,
+  "penetration_mm": 600,
+  "tandem": false,
+  "wire": true,
+  "overfly": 1.5,
+  "arm_distance": 40,
+  "blast": 2.5
+}

@@ -1,0 +1,13 @@
+{
+  "name": {"en": "T-80U — Agava-2 (TO1-PO2T)", "ru": "Т-80У — «Агава-2» (ТО1-ПО2Т)"},
+  "zoom": [4, 12],
+  "picture": 1.272,
+  "color": "#000000",
+  "elements": [
+    {"type": "box", "box": [-233, -184, -181, -182], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "box", "box": [-233, -184, -231, -132], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "lines", "lines": [[-31, 31, 0, 0, 3], [0, 0, 31, 31, 3]], "steps": [2]},
+    {"type": "box", "box": [-207, 201, -177, 231], "fill": false, "width": 2, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [-208, 200, -176, 232], "when": "ready", "color": "#FFFFFF", "place": "screen"}
+  ]
+}

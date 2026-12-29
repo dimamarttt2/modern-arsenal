@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "item": "modernarsenal:gun_barrel"
+    },
+    "R": {
+      "item": "modernarsenal:gun_receiver"
+    },
+    "A": {
+      "tag": "modernarsenal:era/armor_plate"
+    }
+  },
+  "pattern": [
+    "BBR",
+    " AA"
+  ],
+  "result": {
+    "id": "modernarsenal:coax_machine_gun_12_7",
+    "count": 1
+  }
+}

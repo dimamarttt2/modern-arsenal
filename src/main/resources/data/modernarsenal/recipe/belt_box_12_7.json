@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "N": {
+      "tag": "c:nuggets/iron"
+    },
+    "S": {
+      "tag": "c:strings"
+    }
+  },
+  "pattern": [
+    "INI",
+    "ISI",
+    "III"
+  ],
+  "result": {
+    "id": "modernarsenal:belt_box_12_7",
+    "count": 1,
+    "components": {
+      "minecraft:damage": 50
+    }
+  }
+}

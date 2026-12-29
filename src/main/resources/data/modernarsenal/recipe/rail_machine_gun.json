@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "modernarsenal:pkt"
+    },
+    "T": {
+      "item": "create:turntable"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    }
+  },
+  "pattern": [
+    " G ",
+    " T ",
+    "III"
+  ],
+  "result": {
+    "id": "modernarsenal:rail_machine_gun",
+    "count": 1
+  }
+}

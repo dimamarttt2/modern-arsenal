@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modernarsenal:block/commander_optics"
+    },
+    "facing=east": {
+      "model": "modernarsenal:block/commander_optics",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modernarsenal:block/commander_optics",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modernarsenal:block/commander_optics",
+      "y": 270
+    }
+  }
+}

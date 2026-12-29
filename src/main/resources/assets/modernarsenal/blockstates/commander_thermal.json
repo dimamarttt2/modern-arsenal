@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modernarsenal:block/commander_thermal"
+    },
+    "facing=east": {
+      "model": "modernarsenal:block/commander_thermal",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modernarsenal:block/commander_thermal",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modernarsenal:block/commander_thermal",
+      "y": 270
+    }
+  }
+}

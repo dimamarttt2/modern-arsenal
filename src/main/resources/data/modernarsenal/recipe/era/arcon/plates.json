@@ -1,0 +1,19 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "arcon"
+    }
+  ],
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "arcon:dynamic_protection_element_snow"
+    }
+  ],
+  "result": {
+    "id": "modernarsenal:era_cell_plates",
+    "count": 8
+  }
+}

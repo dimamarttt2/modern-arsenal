@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modernarsenal:block/thermal_module"
+    },
+    "facing=east": {
+      "model": "modernarsenal:block/thermal_module",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modernarsenal:block/thermal_module",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modernarsenal:block/thermal_module",
+      "y": 270
+    }
+  }
+}

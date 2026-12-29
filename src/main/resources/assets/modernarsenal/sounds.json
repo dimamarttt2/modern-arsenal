@@ -1,0 +1,43 @@
+{
+  "kord_fire": {
+    "subtitle": "subtitles.modernarsenal.kord_fire",
+    "sounds": [
+      {
+        "name": "modernarsenal:kord_fire",
+        "volume": 1.0
+      }
+    ]
+  },
+  "atgm_launch": {
+    "subtitle": "subtitles.modernarsenal.atgm_launch",
+    "sounds": [
+      {
+        "name": "modernarsenal:atgm_launch"
+      }
+    ]
+  },
+  "atgm_motor": {
+    "subtitle": "subtitles.modernarsenal.atgm_motor",
+    "sounds": [
+      {
+        "name": "modernarsenal:atgm_motor"
+      }
+    ]
+  },
+  "atgm_hit": {
+    "subtitle": "subtitles.modernarsenal.atgm_hit",
+    "sounds": [
+      {
+        "name": "modernarsenal:atgm_hit"
+      }
+    ]
+  },
+  "era_blast": {
+    "subtitle": "subtitles.modernarsenal.era_blast",
+    "sounds": [
+      {
+        "name": "modernarsenal:era_blast"
+      }
+    ]
+  }
+}

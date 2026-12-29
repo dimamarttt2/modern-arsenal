@@ -1,0 +1,7 @@
+{
+  "selector": "modernarsenal:part_collider",
+
+  "properties": {
+    "sable:mass": 0.25
+  }
+}

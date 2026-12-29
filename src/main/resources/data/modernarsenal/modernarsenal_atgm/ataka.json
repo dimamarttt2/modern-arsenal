@@ -1,0 +1,14 @@
+{
+  "ammo": "modernarsenal:atgm_9m120",
+  "launch_speed": 2.5,
+  "boost_ticks": 5,
+  "boost_accel": 1.8,
+  "sustain_ticks": 305,
+  "sustain_accel": 0.4,
+  "max_speed": 20,
+  "life_ticks": 305,
+  "max_g": 10,
+  "penetration_mm": 1050,
+  "tandem": true,
+  "blast": 3.0
+}

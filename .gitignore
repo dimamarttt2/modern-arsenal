@@ -41,3 +41,26 @@ repo/
 
 ### Project ###
 _old/
+
+### Secrets ###
+scripts/telegram.token
+
+### Local work files ###
+__pycache__/
+logs/
+backup/
+renders/
+src/*.zip
+src/changes.diff
+
+### Other people's pictures: references only ###
+docs/era-refs/
+docs/spike-refs/
+docs/ERA_REFERENCE.pdf
+blockbench/ref_t90m/
+tools/sight/jobs/**/*.jpg
+tools/sight/jobs/**/*.webp
+
+### The author's own chat ###
+scripts/publish-telegram.ps1
+.claude/skills/publish-telegram/

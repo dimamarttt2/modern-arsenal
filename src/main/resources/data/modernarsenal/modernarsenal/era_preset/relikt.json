@@ -1,0 +1,14 @@
+{
+  "element": {
+    "width": 520,
+    "height": 260,
+    "depth": 120,
+    "columns": 2,
+    "explosive": 0.35,
+    "plates": 2,
+    "cover": 15,
+    "threshold": 20,
+    "he_threshold": 25
+  },
+  "colour": "#56603F"
+}

@@ -1,0 +1,19 @@
+{
+  "frame_aspect": 1.272,
+  "hud": "ready_box",
+  "steps": [
+    {
+      "magnification": 4,
+      "color": "#000000",
+      "brackets": [233, 184, 52, 52, 2]
+    },
+    {
+      "magnification": 12,
+      "color": "#000000",
+      "lines": [
+        [-31, 31, 0, 0, 3],
+        [0, 0, 31, 31, 3]
+      ]
+    }
+  ]
+}

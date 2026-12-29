@@ -1,0 +1,41 @@
+{
+  "type": "create:mechanical_crafting",
+  "category": "misc",
+  "accept_mirrored": true,
+  "show_notification": false,
+  "key": {
+    "W": {
+      "item": "modernarsenal:atgm_warhead"
+    },
+    "M": {
+      "item": "modernarsenal:atgm_motor"
+    },
+    "G": {
+      "item": "modernarsenal:atgm_guidance"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "H": {
+      "item": "modernarsenal:thermal_matrix"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    }
+  },
+  "pattern": [
+    " H ",
+    "IPI",
+    "IWI",
+    "IWI",
+    "IMI",
+    "CGC"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_spike",
+    "count": 4
+  }
+}

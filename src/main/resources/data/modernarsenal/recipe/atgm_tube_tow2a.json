@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "B": {
+      "tag": "c:plates/brass"
+    }
+  },
+  "pattern": [
+    "IBI",
+    "C T",
+    "IBI"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_tube_tow2a",
+    "count": 1
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "name": {"en": "T-14 Armata, Object 148 — gunner's sight, day and thermal", "ru": "Т-14 «Армата», Объект 148 — прицел наводчика, дневной и тепловизионный канал"},
+  "zoom": [4, 7, 20.5],
+  "grows": true,
+  "tv": true,
+  "picture": 1.333,
+  "color": "#FFFFFF",
+  "elements": [
+    {"type": "box", "box": [-413, -310, -367, -308], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "box", "box": [-413, -310, -411, -288], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "box", "box": [-245, -184, -163, -182], "mirror": "xy", "place": "screen", "steps": [2]},
+    {"type": "box", "box": [-245, -184, -243, -143], "mirror": "xy", "place": "screen", "steps": [2]},
+    {"type": "lines", "lines": [[-37, 0, -26, 0, 2], [26, 0, 37, 0, 2], [0, -19, 0, -13, 2], [0, 13, 0, 19, 2]], "steps": [1]},
+    {"type": "circle", "at": [0, 0], "r": 5, "width": 1, "steps": [1]},
+    {"type": "lines", "lines": [[-110, 0, 110, 0, 2], [0, -55, 0, 55, 2], [-192, 0, -138, 0, 2], [138, 0, 192, 0, 2], [0, -96, 0, -69, 2], [0, 69, 0, 96, 2]], "drawn_at": 20.5, "steps": [2, 3]},
+    {"type": "box", "box": [-682, 478, -490, 560], "place": "screen", "when": "ready"},
+    {"type": "box", "box": [-678, 482, -494, 542], "color": "#000000", "place": "screen", "when": "ready"},
+    {"type": "text", "at": [-586, 512], "size": 51, "text": "ГОТ", "max_width": 172.96, "place": "screen", "when": "ready"},
+    {"type": "box", "box": [-389, 478, -197, 560], "place": "screen"},
+    {"type": "box", "box": [-385, 482, -201, 542], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [-293, 512], "size": 51, "text": "{round_local}", "max_width": 172.96, "place": "screen"},
+    {"type": "box", "box": [-96, 478, 96, 560], "place": "screen"},
+    {"type": "box", "box": [-92, 482, 92, 542], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [0, 512], "size": 51, "text": "{or(range,0):0000}", "max_width": 172.96, "place": "screen"},
+    {"type": "box", "box": [198, 478, 390, 560], "place": "screen"},
+    {"type": "box", "box": [202, 482, 386, 542], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [294, 512], "size": 51, "text": "ОСН", "max_width": 172.96, "place": "screen"}
+  ]
+}

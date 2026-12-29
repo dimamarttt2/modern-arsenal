@@ -1,0 +1,16 @@
+{
+  "element": {
+    "width": 500,
+    "height": 260,
+    "depth": 110,
+    "rows": 4,
+    "explosive": 0.12,
+    "plates": 2,
+    "cover": 8,
+    "cutting": true,
+    "threshold": 15,
+    "he_threshold": 20,
+    "best_angle": 45
+  },
+  "colour": "#4F563A"
+}

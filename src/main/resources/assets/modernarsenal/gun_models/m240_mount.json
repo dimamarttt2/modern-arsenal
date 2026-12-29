@@ -1,0 +1,11 @@
+{
+  "parent": "m240_stock",
+  "cradle": [
+    {"from":[-46,-75,-60],"to":[-32,0,60],"color":"paint"},
+    {"from":[25.75,-75,-60],"to":[46,6.25,60],"color":"paint"},
+    {"from":[-46,-90,-60],"to":[46,-75,60],"color":"paint"}
+  ],
+  "base": [
+    {"from":[0,-90,0],"to":[0,-135,0],"color":"paint","sides":8,"r":16,"role":"post"}
+  ]
+}

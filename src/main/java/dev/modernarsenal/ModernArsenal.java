@@ -1,7 +1,12 @@
 package dev.modernarsenal;
 
 import com.mojang.logging.LogUtils;
+import dev.modernarsenal.fx.Blast;
 import dev.modernarsenal.compat.Integrations;
+import dev.modernarsenal.optics.ballistics.FarShells;
+import dev.modernarsenal.weapons.atgm.Atgm;
+import dev.modernarsenal.core.module.Modules;
+import dev.modernarsenal.offset.OffsetFeature;
 import dev.modernarsenal.registry.MARegistries;
 import dev.modernarsenal.synaxis.PlantPorts;
 import net.minecraft.resources.ResourceLocation;
@@ -19,8 +24,14 @@ public final class ModernArsenal {
 
     public ModernArsenal(IEventBus modBus, ModContainer container) {
         container.registerConfig(ModConfig.Type.STARTUP, MAConfig.SPEC);
+        container.registerConfig(ModConfig.Type.SERVER, MAConfig.SERVER_SPEC);
         MARegistries.register(modBus);
         PlantPorts.init(modBus);
+        OffsetFeature.init(modBus);
+        Modules.init(modBus);
+        FarShells.init(modBus);
+        Atgm.init(modBus);
+        Blast.init(modBus);
         Integrations.load(modBus);
     }
 

@@ -1,0 +1,11 @@
+{
+  "parent": "mg3_stock",
+  "cradle": [
+    {"from":[-44,-70,-66.25],"to":[-30,0,60],"color":"paint"},
+    {"from":[30,-70,-66.25],"to":[44,0,60],"color":"paint"},
+    {"from":[-44,-85,-60],"to":[44,-70,60],"color":"paint"}
+  ],
+  "base": [
+    {"from":[0,-85,0],"to":[0,-130,0],"color":"paint","sides":8,"r":15,"role":"post"}
+  ]
+}

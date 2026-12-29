@@ -1,0 +1,17 @@
+{
+  "name": {"en": "M1 Abrams — GPS, TIS thermal", "ru": "M1 «Абрамс» — GPS, тепловизор TIS"},
+  "zoom": [3, 10],
+  "picture": "rounded",
+  "color": "#D7FFCD",
+  "elements": [
+    {"type": "lines", "lines": [[-8, -7, 8, -7, 2], [-8, 7, 8, 7, 2], [-7, -8, -7, 8, 2], [7, -8, 7, 8, 2], [-168, 0, -132, 0, 2], [-112, 0, -76, 0, 2], [-56, 0, -20, 0, 2], [20, 0, 56, 0, 2], [76, 0, 112, 0, 2], [132, 0, 168, 0, 2], [0, -44, 0, -18, 2], [0, 20, 0, 60, 2]]},
+    {"type": "box", "box": [-225.15, -414.65, 225.15, -363.35], "fill": false, "width": 2.7, "place": "screen"},
+    {"type": "line", "repeat": {"a": [0, 355, 5]}, "let": {"x": "wrap(a-heading)*7.55"}, "when": "abs(x)<=226.5", "from": ["x", "-362-(a%10==0 ? 24.3 : 13.5)"], "to": ["x", -362], "width": 2.7, "place": "screen"},
+    {"type": "text", "repeat": {"a": [0, 350, 10]}, "let": {"x": "wrap(a-heading)*7.55"}, "when": "abs(x)<=226.5", "at": ["x", -399.8], "size": 20.8, "text": "{a/10}", "place": "screen"},
+    {"type": "line", "from": [0, -362], "to": [0, -340], "width": 5.4, "place": "screen"},
+    {"type": "text", "at": [-334.5, -389], "size": 26, "align": "left", "text": "{zoom>=6.5 ? 'NFOV' : 'WFOV'}", "place": "screen"},
+    {"type": "text", "at": [0, 389], "size": 76, "text": "{range:0000}", "place": "screen"},
+    {"type": "text", "at": [-670, 335], "size": 26, "align": "left", "text": "{round=='AP' ? 'SABOT' : round}", "place": "screen"},
+    {"type": "text", "at": [475, 335], "size": 26, "align": "left", "text": "READY", "when": "ready", "place": "screen"}
+  ]
+}

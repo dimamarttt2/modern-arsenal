@@ -1,0 +1,22 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "modernarsenal:optics_module"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "H": {
+      "item": "modernarsenal:thermal_module"
+    }
+  },
+  "pattern": [
+    "DTH"
+  ],
+  "result": {
+    "id": "modernarsenal:dual_module",
+    "count": 1
+  }
+}

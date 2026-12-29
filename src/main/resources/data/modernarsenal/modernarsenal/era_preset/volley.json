@@ -1,0 +1,21 @@
+{
+  "element": {
+    "width": 250,
+    "height": 150,
+    "depth": 240,
+    "explosive": 0.3,
+    "cover": 6,
+    "cutting": true,
+    "threshold": 20,
+    "he_threshold": 20,
+    "best_angle": 45,
+    "tiers": 3,
+    "limit": 0.9,
+    "tandem_limit": 0.9
+  },
+  "colour": "#525A3A",
+  "cell": {
+    "width": 250,
+    "height": 150
+  }
+}

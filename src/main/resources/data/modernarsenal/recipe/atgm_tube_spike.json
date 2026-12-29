@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "G": {
+      "item": "modernarsenal:atgm_guidance"
+    }
+  },
+  "pattern": [
+    "III",
+    "CG ",
+    "III"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_tube_spike",
+    "count": 1
+  }
+}

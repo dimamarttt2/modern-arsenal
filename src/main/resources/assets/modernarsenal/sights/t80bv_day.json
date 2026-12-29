@@ -1,0 +1,333 @@
+{
+  "vignette": "modernarsenal:textures/gui/optics/round_vignette.png",
+  "continuous": true,
+  "range_line": {
+    "y": -164.4,
+    "x0": -490,
+    "x1": 490,
+    "width": 1.2
+  },
+  "lead": {
+    "y": 0,
+    "step": 5,
+    "count": 8,
+    "chevron_every": 4,
+    "long_every": 2,
+    "chevron": [
+      5.6,
+      16.2
+    ],
+    "tick": [
+      4.2,
+      9.2
+    ],
+    "width": 1.0,
+    "label_every": 2,
+    "label_dy": -8,
+    "size": 9,
+    "unit": "км/ч"
+  },
+  "stadia": {
+    "x": 140.5,
+    "y": 162.5,
+    "dx": 16.33,
+    "height": 2.7,
+    "from": 30,
+    "to": 12,
+    "every": 2,
+    "foot": 6,
+    "stem": 7,
+    "width": 1.2,
+    "size": 10
+  },
+  "ladders": [
+    {
+      "weapon": "gun",
+      "kind": "Б",
+      "on_reticle": true,
+      "x": -231.5,
+      "y": -164.4,
+      "up": true,
+      "dx": 6.4,
+      "from": 2,
+      "to": 30,
+      "every": 2,
+      "tick": [
+        -5.5,
+        5.5
+      ],
+      "tick_width": 1.4,
+      "label_x": 0,
+      "label_dy": -9,
+      "label_from": 2,
+      "label_every": 4,
+      "size": 11
+    },
+    {
+      "weapon": "gun",
+      "kind": "О",
+      "on_reticle": true,
+      "x": 81,
+      "y": -164.4,
+      "up": true,
+      "from": 0,
+      "to": 40,
+      "label_dy": 0,
+      "label_every": 8,
+      "size": 11,
+      "tick": [
+        -11,
+        11
+      ],
+      "minor_tick": [
+        -5.5,
+        5.5
+      ],
+      "major_every": 2,
+      "tick_width": 1.2,
+      "label_x": -27.5,
+      "label_from": 0
+    },
+    {
+      "weapon": "gun",
+      "kind": "О",
+      "on_reticle": true,
+      "x": 81,
+      "y": -164.4,
+      "up": true,
+      "from": 0,
+      "to": 40,
+      "label_dy": 0,
+      "label_every": 8,
+      "size": 11,
+      "tick": [
+        0,
+        0
+      ],
+      "label_x": 28,
+      "label_from": 4
+    },
+    {
+      "weapon": "gun",
+      "kind": "К",
+      "on_reticle": true,
+      "x": 162.5,
+      "y": -164.4,
+      "up": true,
+      "from": 0,
+      "to": 40,
+      "label_dy": 0,
+      "label_every": 8,
+      "size": 11,
+      "tick": [
+        -10.5,
+        10.5
+      ],
+      "minor_tick": [
+        -5.5,
+        5.5
+      ],
+      "major_every": 2,
+      "tick_width": 1.2,
+      "label_x": -26.5,
+      "label_from": 0
+    },
+    {
+      "weapon": "gun",
+      "kind": "К",
+      "on_reticle": true,
+      "x": 162.5,
+      "y": -164.4,
+      "up": true,
+      "from": 0,
+      "to": 40,
+      "label_dy": 0,
+      "label_every": 8,
+      "size": 11,
+      "tick": [
+        0,
+        0
+      ],
+      "label_x": 27.5,
+      "label_from": 4
+    },
+    {
+      "weapon": "mg",
+      "on_reticle": true,
+      "x": 0,
+      "y": 0,
+      "from": 1,
+      "to": 20,
+      "tick": [
+        0,
+        22.4
+      ],
+      "minor_tick": [
+        0,
+        11.2
+      ],
+      "major_every": 2,
+      "tick_width": 1.1,
+      "label_x": 33,
+      "label_dy": 0.8,
+      "label_from": 2,
+      "label_every": 2,
+      "size": 9
+    }
+  ],
+  "angular": true,
+  "steps": [
+    {
+      "magnification": 3.6,
+      "color": "#000000",
+      "rects": [
+        [
+          -11.2,
+          0,
+          11.2,
+          1.1
+        ],
+        [
+          -0.6,
+          0,
+          0.6,
+          520
+        ]
+      ],
+      "lines": [
+        [
+          0,
+          0,
+          -10.6,
+          21.3,
+          0.6
+        ],
+        [
+          0,
+          0,
+          10.6,
+          21.3,
+          0.6
+        ]
+      ],
+      "texts": [
+        {
+          "x": -245,
+          "y": -136.5,
+          "size": 15,
+          "text": "Б"
+        },
+        {
+          "x": 81.5,
+          "y": -136.5,
+          "size": 15,
+          "text": "О"
+        },
+        {
+          "x": 162.5,
+          "y": -136.5,
+          "size": 15,
+          "text": "Н"
+        },
+        {
+          "x": -27.5,
+          "y": 162,
+          "size": 13,
+          "text": "П"
+        }
+      ],
+      "labels": [
+        {
+          "box": [
+            -520,
+            425,
+            520,
+            540
+          ]
+        },
+        {
+          "box": [
+            -277,
+            445,
+            -237,
+            485
+          ],
+          "fill": "#22C032",
+          "ready": true
+        },
+        {
+          "box": [
+            -134,
+            440,
+            -74,
+            490
+          ],
+          "text": "{round}",
+          "color": "#E01010",
+          "fill": "none",
+          "size": 49
+        },
+        {
+          "box": [
+            -47,
+            440,
+            133,
+            490
+          ],
+          "text": "{range}",
+          "color": "#E01010",
+          "fill": "none",
+          "size": 49
+        }
+      ]
+    },
+    {
+      "magnification": 12,
+      "reticle_from": 0,
+      "labels": [
+        {
+          "box": [
+            -520,
+            425,
+            520,
+            540
+          ]
+        },
+        {
+          "box": [
+            -277,
+            445,
+            -237,
+            485
+          ],
+          "fill": "#22C032",
+          "ready": true
+        },
+        {
+          "box": [
+            -134,
+            440,
+            -74,
+            490
+          ],
+          "text": "{round}",
+          "color": "#E01010",
+          "fill": "none",
+          "size": 49
+        },
+        {
+          "box": [
+            -47,
+            440,
+            133,
+            490
+          ],
+          "text": "{range}",
+          "color": "#E01010",
+          "fill": "none",
+          "size": 49
+        }
+      ]
+    }
+  ]
+}

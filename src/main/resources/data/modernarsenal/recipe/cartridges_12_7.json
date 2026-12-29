@@ -1,0 +1,79 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "tag": "c:plates/brass"
+  },
+  "transitional_item": {
+    "id": "modernarsenal:incomplete_cartridges"
+  },
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_cartridges"
+        },
+        {
+          "tag": "c:nuggets/iron"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_cartridges"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_cartridges"
+        },
+        {
+          "tag": "c:gunpowders"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_cartridges"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_cartridges"
+        },
+        {
+          "tag": "c:gunpowders"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_cartridges"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_cartridges"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_cartridges"
+        }
+      ]
+    }
+  ],
+  "loops": 1,
+  "results": [
+    {
+      "id": "modernarsenal:cartridges_12_7",
+      "count": 4
+    }
+  ]
+}

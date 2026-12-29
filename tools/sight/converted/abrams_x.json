@@ -1,0 +1,12 @@
+{
+  "name": {"en": "AbramsX — gunner's sight, day and thermal", "ru": "AbramsX — прицел наводчика, дневной и тепловизионный канал"},
+  "zoom": [4.7, 36.6],
+  "smooth_zoom": true,
+  "color": "#FF0000",
+  "elements": [
+    {"type": "lines", "lines": [[-61, 0, -8, 0, 4], [8, 0, 61, 0, 4], [0, -61, 0, -8, 4], [0, 8, 0, 61, 4]]},
+    {"type": "circle", "at": [0, 0], "r": 1, "width": 2},
+    {"type": "box", "box": [-207, 201, -177, 231], "fill": false, "width": 2, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [-208, 200, -176, 232], "when": "ready", "color": "#FFFFFF", "place": "screen"}
+  ]
+}

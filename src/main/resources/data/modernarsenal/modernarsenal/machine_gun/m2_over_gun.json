@@ -1,0 +1,25 @@
+{
+  "mount": "coax",
+  "model": "m2_over_gun",
+  "caliber": "12_7",
+  "round": "createbigcannons:machine_gun_round",
+  "sound": "modernarsenal:kord_fire",
+  "rpm": 500,
+  "speed": 34,
+  "spread": 0.08,
+  "heat_per_shot": 1.5,
+  "cooling": 6,
+  "damage": 18,
+  "block_breaking": {
+    "soft": 5,
+    "limit": 20,
+    "soft_speed": 2,
+    "hard_speed": 6
+  },
+  "pivot": [
+    8,
+    11.32,
+    10
+  ],
+  "muzzle": 2.5
+}

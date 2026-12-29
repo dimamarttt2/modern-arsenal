@@ -1,0 +1,16 @@
+{
+  "neoforge:conditions": [{ "type": "neoforge:mod_loaded", "modid": "createbigcannons" }],
+  "ammo": "modernarsenal:atgm_9m119m",
+  "launch_speed": 8,
+  "boost_ticks": 6,
+  "boost_accel": 1.2,
+  "sustain_ticks": 290,
+  "sustain_accel": 0.3,
+  "max_speed": 17.5,
+  "life_ticks": 290,
+  "max_g": 8,
+  "penetration_mm": 1100,
+  "tandem": true,
+  "laser": true,
+  "blast": 2.5
+}

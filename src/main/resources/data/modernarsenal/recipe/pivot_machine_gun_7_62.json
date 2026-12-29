@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "modernarsenal:pkt"
+    },
+    "T": {
+      "item": "create:turntable"
+    }
+  },
+  "pattern": [
+    "G",
+    "T"
+  ],
+  "result": {
+    "id": "modernarsenal:pivot_machine_gun_7_62",
+    "count": 1
+  }
+}

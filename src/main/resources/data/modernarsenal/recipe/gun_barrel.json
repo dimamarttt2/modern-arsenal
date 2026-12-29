@@ -1,0 +1,58 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "tag": "modernarsenal:era/armor_plate"
+  },
+  "transitional_item": {
+    "id": "modernarsenal:incomplete_gun_barrel"
+  },
+  "sequence": [
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_gun_barrel"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_gun_barrel"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_gun_barrel"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_gun_barrel"
+        }
+      ]
+    },
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_gun_barrel"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_gun_barrel"
+        }
+      ],
+      "processing_time": 80
+    }
+  ],
+  "loops": 1,
+  "results": [
+    {
+      "id": "modernarsenal:gun_barrel",
+      "count": 1
+    }
+  ]
+}

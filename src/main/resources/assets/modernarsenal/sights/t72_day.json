@@ -1,0 +1,116 @@
+{
+  "vignette": "modernarsenal:textures/gui/optics/t72_day_vignette.png",
+  "hud": "ready_box",
+  "dial": {
+    "center": [
+      0,
+      -971
+    ],
+    "degrees_per_km": 6.765,
+    "km": 4,
+    "minor": 5,
+    "tick": [
+      595,
+      607,
+      586,
+      608
+    ],
+    "label": [
+      583,
+      0.9,
+      12
+    ],
+    "width": 2,
+    "clip": 538
+  },
+  "ladders": [
+    {
+      "weapon": "mg",
+      "x": -7,
+      "label_x": -22,
+      "from": 2,
+      "to": 18,
+      "every": 1,
+      "label_every": 2
+    },
+    {
+      "weapon": "gun",
+      "x": 10,
+      "label_x": 27,
+      "from": 2,
+      "to": 40,
+      "every": 2,
+      "label_every": 10
+    }
+  ],
+  "lead": {
+    "y": 0,
+    "step": 5,
+    "count": 8,
+    "chevron_every": 4,
+    "long_every": 2,
+    "chevron": [
+      5,
+      20
+    ],
+    "tick": [
+      8,
+      16
+    ],
+    "width": 1.5,
+    "label_every": 2,
+    "label_dy": -10,
+    "size": 10,
+    "unit": "км/ч"
+  },
+  "stadia": {
+    "x": 255,
+    "y": 258.5,
+    "dx": 26,
+    "height": 2.7,
+    "from": 40,
+    "to": 5,
+    "every": 5,
+    "foot": 7,
+    "stem": 10,
+    "width": 1.5,
+    "size": 11
+  },
+  "steps": [
+    {
+      "magnification": 8,
+      "texture": "modernarsenal:textures/gui/optics/t72_day_reticle.png",
+      "color": "#000000",
+      "lines": [
+        [
+          0,
+          0,
+          -27,
+          52,
+          1.5
+        ],
+        [
+          0,
+          0,
+          27,
+          52,
+          1.5
+        ]
+      ],
+      "texts": [
+        {
+          "x": 58,
+          "y": 59,
+          "size": 10,
+          "text": "1"
+        },
+        {
+          "x": 148,
+          "y": 91,
+          "size": 10,
+          "text": "0.5"
+        }
+      ]
+    }
+  ]
+}

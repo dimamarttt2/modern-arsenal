@@ -1,0 +1,82 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "ammo": "0"
+      },
+      "apply": {
+        "model": "modernarsenal:block/atgm_tube_ataka"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "ammo": "0"
+      },
+      "apply": {
+        "model": "modernarsenal:block/atgm_tube_ataka",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "ammo": "0"
+      },
+      "apply": {
+        "model": "modernarsenal:block/atgm_tube_ataka",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "ammo": "0"
+      },
+      "apply": {
+        "model": "modernarsenal:block/atgm_tube_ataka",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "ammo": "1"
+      },
+      "apply": {
+        "model": "modernarsenal:block/atgm_tube_ataka_loaded"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "ammo": "1"
+      },
+      "apply": {
+        "model": "modernarsenal:block/atgm_tube_ataka_loaded",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "ammo": "1"
+      },
+      "apply": {
+        "model": "modernarsenal:block/atgm_tube_ataka_loaded",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "ammo": "1"
+      },
+      "apply": {
+        "model": "modernarsenal:block/atgm_tube_ataka_loaded",
+        "y": 270
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "tag": "c:plates/iron"
+  },
+  "transitional_item": {
+    "id": "modernarsenal:incomplete_era_cell"
+  },
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_era_cell"
+        },
+        {
+          "tag": "modernarsenal:era/explosive_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_era_cell"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_era_cell"
+        },
+        {
+          "tag": "c:plates/iron"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_era_cell"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_era_cell"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_era_cell"
+        }
+      ]
+    }
+  ],
+  "loops": 1,
+  "results": [
+    {
+      "id": "modernarsenal:era_cell_plates",
+      "count": 8
+    }
+  ]
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    }
+  },
+  "pattern": [
+    "III",
+    "C T",
+    "III"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_tube_konkurs",
+    "count": 1
+  }
+}

@@ -1,0 +1,34 @@
+{
+  "mount": "station",
+  "model": "t90m_kord",
+  "caliber": "12_7",
+  "round": "createbigcannons:machine_gun_round",
+  "sound": "modernarsenal:kord_fire",
+  "rpm": 650,
+  "speed": 34,
+  "spread": 0.08,
+  "heat_per_shot": 1.6,
+  "cooling": 6,
+  "damage": 18,
+  "block_breaking": {
+    "soft": 5,
+    "limit": 20,
+    "soft_speed": 2,
+    "hard_speed": 6
+  },
+  "yaw": {
+    "min": -180,
+    "max": 180,
+    "rate": 60,
+    "accel": 120
+  },
+  "pitch": {
+    "min": -10,
+    "max": 40,
+    "rate": 45,
+    "accel": 90
+  },
+  "pivot": [-0.83, 15.9, 9.38],
+  "muzzle": 1.6,
+  "sight": [0.2, 0, -0.68]
+}

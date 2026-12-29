@@ -1,0 +1,96 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "tag": "c:plates/copper"
+  },
+  "transitional_item": {
+    "id": "modernarsenal:incomplete_era_cell"
+  },
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_era_cell"
+        },
+        {
+          "tag": "modernarsenal:era/explosive_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_era_cell"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_era_cell"
+        },
+        {
+          "tag": "modernarsenal:era/explosive_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_era_cell"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_era_cell"
+        },
+        {
+          "tag": "modernarsenal:era/explosive_sheet"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_era_cell"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_era_cell"
+        },
+        {
+          "tag": "c:plates/copper"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_era_cell"
+        }
+      ]
+    },
+    {
+      "type": "create:cutting",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_era_cell"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_era_cell"
+        }
+      ],
+      "processing_time": 80
+    }
+  ],
+  "loops": 1,
+  "results": [
+    {
+      "id": "modernarsenal:era_cell_cutter",
+      "count": 2
+    }
+  ]
+}

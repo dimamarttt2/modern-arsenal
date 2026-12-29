@@ -1,0 +1,15 @@
+{
+  "element": {
+    "width": 255,
+    "height": 560,
+    "depth": 180,
+    "explosive": 0.28,
+    "plates": 2,
+    "cover": 3,
+    "fragile": true,
+    "threshold": 30,
+    "he_threshold": 15
+  },
+  "colour": "#7C8470",
+  "straps": true
+}

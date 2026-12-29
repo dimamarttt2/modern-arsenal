@@ -17,8 +17,23 @@ public final class Integrations {
     private static final String PKG = "dev.modernarsenal.compat.";
     private static final List<Entry> ENTRIES = List.of(
             new Entry("aeronautics", PKG + "aeronautics.AeronauticsCompat"),
+            new Entry("bits_n_tracks", PKG + "bnt.BntCompat"),
             new Entry("createbigcannons", PKG + "cbc.CbcCompat"),
-            new Entry("computercraft", PKG + "computercraft.ComputerCraftCompat")
+            new Entry("cbc_at", PKG + "cbcat.CbcatCompat"),
+            new Entry("cbcatfix", PKG + "cbcatfix.CbcatfixCompat"),
+            new Entry("create_tweaked_controllers", PKG + "tweakedcontrollers.TweakedControllersCompat"),
+            new Entry("cbcmoreshells", PKG + "cbcms.CbcmsCompat"),
+            new Entry("computercraft", PKG + "computercraft.ComputerCraftCompat"),
+            new Entry("distanthorizons", PKG + "distanthorizons.DhCompat"),
+            new Entry("drivebywire", PKG + "drivebywire.DriveByWireCompat"),
+            new Entry("mianbaos_modernwarfare", PKG + "mianbao.MianbaoCompat"),
+            new Entry("offroad", PKG + "offroad.OffroadCompat"),
+            new Entry("qmodeling", PKG + "qmodeling.QModelingCompat"),
+            new Entry("ritchiesprojectilelib", PKG + "rpl.RplCompat"),
+            new Entry("sable_schematic_api", PKG + "sableschematic.SchematicCompat"),
+            new Entry("shaolib", PKG + "shaolib.ShaolibCompat"),
+            new Entry("tracks", PKG + "tracks.TracksCompat"),
+            new Entry("xaerominimap", PKG + "xaero.XaeroCompat")
     );
 
     private static final Set<String> ACTIVE = new LinkedHashSet<>();

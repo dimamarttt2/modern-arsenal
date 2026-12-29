@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "item": "modernarsenal:dual_module"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    },
+    "T": {
+      "item": "create:turntable"
+    }
+  },
+  "pattern": [
+    "C",
+    "P",
+    "T"
+  ],
+  "result": {
+    "id": "modernarsenal:commander_dual",
+    "count": 1
+  }
+}

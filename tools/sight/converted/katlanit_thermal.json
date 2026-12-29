@@ -1,0 +1,21 @@
+{
+  "name": {"en": "Namer APC — Katlanit (Samson Mini) 12.7 mm weapon station, night", "ru": "«Намер» БТР — боевой модуль 12,7 мм «Катланит» (Samson Mini), ночной"},
+  "crew": "station",
+  "zoom": [4.4, 13],
+  "grows": true,
+  "fixed_width": true,
+  "picture": 1.333,
+  "color": "#B00000",
+  "elements": [
+    {"type": "lines", "lines": [[-187, 0, -24, 0, 2], [24, 0, 187, 0, 2], [0, -187, 0, -24, 2], [0, 24, 0, 187, 2]], "drawn_at": 13},
+    {"type": "circle", "at": [0, 0], "r": 23, "width": 3, "drawn_at": 13},
+    {"type": "box", "box": [-356, -522, -89, -467], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [-222.5, -494.5], "size": 46, "text": "{day:00}/{month:00}/{year:0000}", "max_width": 250.98, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [111, -522, 333, -467], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [222, -494.5], "size": 46, "text": "{hour:00}:{minute:00}:{second:00}", "max_width": 208.68, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [-134, -411, 134, -356], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [0, -383.5], "size": 46, "text": "הליל תינלטק", "max_width": 251.92, "color": "#22FF22", "place": "screen"},
+    {"type": "box", "box": [-207, 201, -177, 231], "fill": false, "width": 2, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [-208, 200, -176, 232], "when": "ready", "color": "#FFFFFF", "place": "screen"}
+  ]
+}

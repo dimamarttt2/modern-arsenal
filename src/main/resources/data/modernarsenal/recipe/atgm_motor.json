@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "P": {
+      "tag": "c:gunpowders"
+    },
+    "B": {
+      "item": "minecraft:blaze_powder"
+    }
+  },
+  "pattern": [
+    "IPI",
+    "IPI",
+    "IBI"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_motor",
+    "count": 2
+  }
+}

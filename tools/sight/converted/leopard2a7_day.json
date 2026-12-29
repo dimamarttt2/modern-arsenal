@@ -1,0 +1,14 @@
+{
+  "name": {"en": "Leopard 2A7V — EMES 15, day channel", "ru": "«Леопард» 2A7V — EMES 15, дневной канал"},
+  "zoom": [3.2, 12],
+  "grows": true,
+  "fixed_width": true,
+  "picture": "round",
+  "color": "#000000",
+  "elements": [
+    {"type": "lines", "lines": [[32, 26, 97, 26, 2], [-32, 26, -97, 26, 2], [32, -26, 97, -26, 2], [-32, -26, -97, -26, 2], [0, 26, 0, 59, 2], [0, -26, 0, -59, 2], [2, 0, 13, 0, 2], [-2, 0, -13, 0, 2], [0, 2, 0, 13, 2], [0, -2, 0, -13, 2], [32, 0, 65, 0, 2], [-32, 0, -65, 0, 2], [93, 0, 95, 0, 2], [-93, 0, -95, 0, 2]], "drawn_at": 12},
+    {"type": "circle", "at": [0, 0], "r": 3, "width": 1.5, "drawn_at": 12},
+    {"type": "box", "box": [-207, 201, -177, 231], "fill": false, "width": 2, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [-208, 200, -176, 232], "when": "ready", "color": "#FFFFFF", "place": "screen"}
+  ]
+}

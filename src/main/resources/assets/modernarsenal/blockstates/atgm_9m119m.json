@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modernarsenal:block/atgm_9m119m"
+    },
+    "facing=south": {
+      "model": "modernarsenal:block/atgm_9m119m",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "modernarsenal:block/atgm_9m119m",
+      "y": 90
+    },
+    "facing=west": {
+      "model": "modernarsenal:block/atgm_9m119m",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "modernarsenal:block/atgm_9m119m",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "modernarsenal:block/atgm_9m119m",
+      "x": 90
+    }
+  }
+}

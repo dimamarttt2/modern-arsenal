@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "E": {
+      "tag": "modernarsenal:era/explosive_sheet"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    }
+  },
+  "pattern": [
+    " C ",
+    "CEC",
+    "IEI"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_warhead",
+    "count": 2
+  }
+}

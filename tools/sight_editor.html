@@ -1,0 +1,673 @@
+<title>Редактор прицелов</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: the view through the sight takes the space; one quiet panel on the right does one thing at a time. */
+:root {
+  --bg: #121614;
+  --panel: #1a201d;
+  --raise: #232b27;
+  --line: #2f3833;
+  --fg: #e4e9e5;
+  --muted: #919c95;
+  --accent: #e0a83e;
+  --danger: #d86a52;
+  --body: "Inter", "Segoe UI", sans-serif;
+  --mono: "JetBrains Mono", Consolas, monospace;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--body); }
+.app { padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 14px 28px; display: grid; gap: 14px; max-width: 1500px; margin: 0 auto; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+header h1 { font-size: 17px; font-weight: 600; margin: 0 8px 0 0; }
+header .spacer { flex: 1; }
+input, select, textarea, button { font: inherit; font-size: 13.5px; color: var(--fg); background: var(--raise); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; }
+input[type=number] { font-family: var(--mono); }
+input[type=color] { padding: 2px; width: 52px; height: 34px; }
+input[type=checkbox] { accent-color: var(--accent); width: 16px; height: 16px; }
+textarea { width: 100%; box-sizing: border-box; font-family: var(--mono); font-size: 12px; resize: vertical; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+.primary { background: var(--accent); color: #1d1607; border-color: var(--accent); font-weight: 600; }
+.primary:hover { filter: brightness(1.08); }
+.ghost { background: transparent; }
+.danger:hover { border-color: var(--danger); color: var(--danger); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 14px; align-items: start; }
+@media (max-width: 960px) { .work { grid-template-columns: minmax(0, 1fr); } }
+.view { position: relative; width: 100%; aspect-ratio: 16 / 9; max-width: 100%; background: #000; border-radius: 8px; overflow: hidden; }
+.view.drop { outline: 2px dashed var(--accent); outline-offset: -6px; }
+canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+.under { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-top: 10px; font-size: 13px; color: var(--muted); }
+.under label { display: flex; align-items: center; gap: 6px; }
+.under input[type=range] { width: 160px; padding: 0; accent-color: var(--accent); }
+.under b { color: var(--fg); font-weight: 500; font-family: var(--mono); }
+aside { background: var(--panel); border-radius: 8px; padding: 14px; min-width: 0; display: grid; gap: 12px; }
+aside h2 { font-size: 13px; font-weight: 600; margin: 0; }
+.hint { font-size: 12.5px; color: var(--muted); line-height: 1.5; margin: 0; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tile { display: grid; gap: 2px; text-align: left; padding: 10px; border-radius: 8px; }
+.tile b { font-weight: 600; font-size: 13.5px; }
+.tile span { font-size: 12px; color: var(--muted); }
+.fields { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px 10px; align-items: center; font-size: 13px; }
+.fields > span { color: var(--muted); }
+.fields input:not([type=checkbox]):not([type=color]), .fields select { width: 100%; box-sizing: border-box; }
+.fields .wide { grid-column: 1 / -1; }
+.card-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.card-head h2 { font-size: 15px; }
+details { border-top: 1px solid var(--line); padding-top: 10px; }
+summary { cursor: pointer; font-size: 13px; color: var(--muted); }
+summary:hover { color: var(--fg); }
+details[open] > summary { margin-bottom: 10px; color: var(--fg); }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.mono { font-family: var(--mono); }
+.msg { font-size: 12.5px; color: var(--accent); min-height: 1em; margin: 0; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="app">
+  <header>
+    <h1>Редактор прицелов</h1>
+    <input id="f-name" type="text" aria-label="Название прицела" style="width: 220px">
+    <button id="b-png" class="primary">Загрузить сетку PNG</button>
+    <input id="f-png" type="file" accept="image/png,image/webp,image/jpeg" hidden>
+    <select id="f-view" aria-label="Вид прицела">
+      <option value="moving_mark">Марка ходит по дальности (Т-72)</option>
+      <option value="fixed">Сетка стоит, насечки по дальностям</option>
+      <option value="impact">Центр всегда в точке падения</option>
+    </select>
+    <span class="spacer"></span>
+    <button id="b-export">Экспорт JSON</button>
+  </header>
+
+  <main class="work">
+    <section>
+      <div class="view" id="view"><canvas id="cv"></canvas></div>
+      <div class="under">
+        <label>Дальность <input id="p-range" type="range" min="0" max="1500" step="10"> <b id="p-range-v"></b></label>
+        <label>Кратность <input id="p-zoom" type="range" min="1" max="16" step="0.5"> <b id="p-zoom-v"></b></label>
+        <label><input id="p-ready" type="checkbox"> Готов</label>
+        <label><input id="p-scene" type="checkbox"> Местность</label>
+        <label><input id="p-vig" type="checkbox"> Виньетка</label>
+      </div>
+    </section>
+    <aside id="panel"></aside>
+  </main>
+</div>
+
+<script>
+const MONO = '"JetBrains Mono", Consolas, monospace';
+const U = { mil: 2 * Math.PI / 6000, mil_nato: 2 * Math.PI / 6400, deg: Math.PI / 180, moa: Math.PI / 10800 };
+const SOURCES = { range: 'Дальность (замер)', range_set: 'Установленная дальность', ammo: 'Снаряд (буква)', ready: 'Готов к выстрелу',
+  reload: 'Перезарядка, %', zoom: 'Кратность', turret_yaw: 'Башня от корпуса, °', gun_pitch: 'Угол пушки, °', hull_speed: 'Скорость', custom: 'Шина Synaxis или CC…' };
+const SHOWS = { text: 'Число / текст', lamp: 'Лампа', bar: 'Полоса', needle: 'Стрелка', frames: 'Кадры из картинки', tape: 'Бегущая шкала' };
+const AMMO = { loaded: 'Снаряд в стволе', coax: 'Спаренный пулемёт', 'createbigcannons:he_shell': 'ОФ', 'createbigcannons:ap_shot': 'Бронебойный', 'createbigcannons:shot': 'Болванка' };
+const MARK_STYLES = { chevron: 'Угольник', dash: 'Черта', dot: 'Точка' };
+const AIM_STYLES = { chevron: 'Угольник', cross: 'Крест', dot: 'Точка', ring: 'Кольцо' };
+const VIEW_HINT = {
+  moving_mark: 'Сетка стоит, марка опускается на точку падения при выставленной дальности. Подвигай ползунок дальности.',
+  fixed: 'Сетка стоит. Насечки мод сам ставит туда, куда упадёт снаряд на каждой дальности.',
+  impact: 'Камера смотрит туда, куда придёт снаряд, поэтому центр сетки — всегда точка попадания.'
+};
+
+// ---------- model ----------
+function make(kind) {
+  const e = { kind, name: '', anchor: 'screen', x: 0, y: 0, color: '#150000', width: 2 };
+  return Object.assign(e, ({
+    line: { x1: -0.05, y1: 0, x2: 0.05, y2: 0 },
+    ticks: { axis: 'x', from: -20, to: 20, step: 2, gap: 0, len: 1.5, long_every: 5, long_len: 3, labels_every: 0, label_size: 2 },
+    circle: { r: 0.02, filled: false },
+    chevron: { size: 0.01, height: 0.01 },
+    rect: { w: 0.1, h: 0.05, filled: false },
+    text: { text: 'ПУЛ', size: 0.03, align: 'center' },
+    stadia: { x_from: 20, x_to: 70, height: 2.4, r_from: 100, r_to: 600, label_every: 100, label_size: 2 },
+    image: { image: '', w: 0.1, h: 0.1 },
+    indicator: { source: 'range', show: 'text', format: '%04d', size: 0.035, text: 'ГОТ', w: 0.12, h: 0.02, min: 0, max: 100,
+      r: 0.04, a0: -120, a1: 120, image: '', count: 10, span: 60, step: 5, label_every: 2, thresholds: [], color: '#d01818' }
+  })[kind]);
+}
+const ind = over => Object.assign(make('indicator'), over);
+
+function scaleShapes(sc) {
+  const s = +sc.mark_size, c = sc.color, out = [];
+  if (sc.style === 'dash') out.push({ kind: 'line', x: 0, y: 0, color: c, width: 2, x1: -s, y1: 0, x2: s, y2: 0 });
+  else if (sc.style === 'dot') out.push({ kind: 'circle', x: 0, y: 0, color: c, width: 2, r: s / 3, filled: true });
+  else out.push({ kind: 'chevron', x: 0, y: -s / 2, color: c, width: 2, size: s, height: s });
+  if (sc.label_side !== 'none') {
+    const right = sc.label_side === 'right';
+    out.push({ kind: 'text', x: (right ? 1 : -1) * (s + 1), y: 0, color: c, width: 2, text: '{h}', size: 2 * s, align: right ? 'left' : 'right' });
+  }
+  sc.shapes = out;
+}
+function aimShapes(a) {
+  const s = +a.mark_size, c = a.color;
+  a.shapes = {
+    chevron: [{ kind: 'chevron', x: 0, y: -0.4, color: c, width: 2, size: s, height: s * 1.6 }],
+    cross: [{ kind: 'line', x: 0, y: 0, color: c, width: 2, x1: -s, y1: 0, x2: s, y2: 0 }, { kind: 'line', x: 0, y: 0, color: c, width: 2, x1: 0, y1: -s, x2: 0, y2: s }],
+    dot: [{ kind: 'circle', x: 0, y: 0, color: c, width: 2, r: s / 3, filled: true }],
+    ring: [{ kind: 'circle', x: 0, y: 0, color: c, width: 2, r: s, filled: false }]
+  }[a.style] || [];
+}
+function newScale() {
+  const sc = { name: 'Насечки', ammo: 'loaded', x: 0, from: 100, to: 600, step: 50, label_every: 2, size: 'angle',
+    style: 'chevron', color: '#150000', mark_size: 1.2, label_side: 'right', speed: 30, gravity: 0.05, drag: 0.01 };
+  scaleShapes(sc);
+  return sc;
+}
+function newAim() {
+  const a = { size: 'angle', style: 'chevron', color: '#150000', mark_size: 2.2 };
+  aimShapes(a);
+  return a;
+}
+
+// The Sosna-U reticle of Vestalihy (T-72B3), measured from its 3840×2160 texture, drawn into a PNG at start.
+const SOSNA = [[-0.0296, -0.4260, 0.0296, -0.4260, 2], [-0.0148, -0.2162, 0.0148, -0.2162, 1], [-0.0148, -0.2125, 0.0148, -0.2125, 1],
+  [-0.4260, -0.0296, -0.4260, 0.0296, 2], [0.4278, -0.0296, 0.4278, 0.0296, 2], [-0.2162, -0.0148, -0.2162, 0.0148, 1],
+  [-0.2125, -0.0148, -0.2125, 0.0148, 1], [0.2143, -0.0148, 0.2143, 0.0148, 1], [0.2180, -0.0148, 0.2180, 0.0148, 1],
+  [-0.0472, 0, -0.0111, 0, 2], [0.0130, 0, 0.0491, 0, 2], [0.0130, 0.0046, 0.0130, 0.0167, 2], [0, 0.0120, 0, 0.0481, 2],
+  [-0.0176, 0.0139, -0.0046, 0.0139, 2], [0, 0.2130, 0, 0.2611, 2], [-0.0296, 0.4278, 0.0296, 0.4278, 2]];
+function sosnaPng() {
+  const c = document.createElement('canvas'); c.width = 1920; c.height = 1080;
+  const g = c.getContext('2d'); g.strokeStyle = '#150000'; g.lineCap = 'butt';
+  SOSNA.forEach(([x1, y1, x2, y2, w]) => { g.lineWidth = w; g.beginPath(); g.moveTo(960 + x1 * 1080, 540 + y1 * 1080); g.lineTo(960 + x2 * 1080, 540 + y2 * 1080); g.stroke(); });
+  return c.toDataURL('image/png');
+}
+function sample() {
+  return {
+    type: 'modernarsenal:sight', format: 1, name: 'Сосна-У (Т-72Б3)', unit: 'mil', view: 'moving_mark', reticle: 'sosna.png',
+    elements: [
+      Object.assign(make('rect'), { name: 'Табло', x: 0, y: 0.455, w: 0.27, h: 0.1, filled: true, color: '#000000' }),
+      ind({ name: 'Снаряд', x: 0, y: 0.418, source: 'ammo', format: '%s', size: 0.04, color: '#e01818' }),
+      ind({ name: 'Дальность', x: 0, y: 0.468, source: 'range', format: '%04d', size: 0.045, color: '#c81616' }),
+      ind({ name: 'Готовность', x: -0.083, y: 0.436, source: 'ready', show: 'bar', w: 0.045, h: 0.004, min: 0, max: 1, color: '#22c032' })
+    ],
+    scales: [],
+    aim_mark: newAim(),
+    images: { 'sosna.png': sosnaPng() },
+    preview: { fov: 70, zoom: 4, vignette: true, scene: true, speed: 12, gravity: 0.05, drag: 0.01, sight_height: 2, target_range: 300, target_x: 25 }
+  };
+}
+
+const KEY = 'ma-sight-editor-v2';
+let S;
+try { S = JSON.parse(localStorage.getItem(KEY)); } catch (e) { S = null; }
+if (!S || S.type !== 'modernarsenal:sight') S = sample();
+let vals = { range: 300, range_set: 0, ready: 1, ammo: 'Б', reload: 0, zoom: 4, turret_yaw: 15, gun_pitch: 2, hull_speed: 12 };
+try { Object.assign(vals, JSON.parse(localStorage.getItem(KEY + '-vals')) || {}); } catch (e) {}
+let sel = null;
+let saveTimer = 0;
+function save() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); localStorage.setItem(KEY + '-vals', JSON.stringify(vals)); } catch (e) {} }, 300);
+}
+
+// ---------- ballistics preview: CBC-like per-tick flight from a level barrel ----------
+function drop(R, p = S.preview) {
+  let x = 0, y = 0, vx = +p.speed, vy = 0;
+  for (let t = 0; t < 4000; t++) {
+    const nx = x + vx, ny = y + vy;
+    if (nx >= R) return Math.atan2(-(y + (ny - y) * (R - x) / (nx - x)), R);
+    x = nx; y = ny; vx *= 1 - p.drag; vy = vy * (1 - p.drag) - p.gravity;
+    if (vx < 1e-3) return null;
+  }
+  return null;
+}
+
+// ---------- values ----------
+function val(src) { return src in vals ? vals[src] : 0; }
+function visible(e) {
+  const c = e.visible_if;
+  if (!c || !c.source) return true;
+  const a = val(c.source), n = Number(a), m = Number(c.value);
+  return c.op === '>' ? n > m : c.op === '<' ? n < m : c.op === '!=' ? String(a) !== String(c.value) : String(a) === String(c.value);
+}
+function fmt(f, v) {
+  return String(f).replace(/%(0?)(\d*)(?:\.(\d+))?([dfs%])/g, (m, z, w, p, t) => {
+    if (t === '%') return '%';
+    const n = Number(v) || 0;
+    const s = t === 's' ? String(v) : t === 'd' ? String(Math.round(n)) : n.toFixed(p === undefined ? 2 : +p);
+    return w ? s.padStart(+w, z ? '0' : ' ') : s;
+  });
+}
+function level(e, v) {
+  let color = e.color, blink = false;
+  [...(e.thresholds || [])].sort((a, b) => a.above - b.above).forEach(t => { if (Number(v) > t.above) { color = t.color; blink = t.blink; } });
+  return { color, hidden: blink && Math.floor(performance.now() / 250) % 2 === 1 };
+}
+
+// ---------- rendering ----------
+const cv = document.getElementById('cv');
+const ctx = cv.getContext('2d');
+const imgCache = {};
+function img(name) {
+  const src = S.images[name];
+  if (!src) return null;
+  if (!imgCache[name] || imgCache[name].src !== src) { const i = new Image(); i.onload = render; i.src = src; imgCache[name] = i; }
+  return imgCache[name].complete ? imgCache[name] : null;
+}
+let W, H, cx, cy, k, u, boxes = [];
+
+function track() {
+  const b = { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity };
+  return { b, add: (x, y, r = 0) => { b.x0 = Math.min(b.x0, x - r); b.y0 = Math.min(b.y0, y - r); b.x1 = Math.max(b.x1, x + r); b.y1 = Math.max(b.y1, y + r); } };
+}
+// Screen elements use fractions of the screen height; bore elements and marks use angles, so they keep their size in the world.
+function mapper(e, ax, ay, unit, tr) {
+  const screen = unit === 'screen';
+  const P = screen
+    ? (dx, dy) => { const q = [cx + k * Math.tan(ax * u) + (+e.x + dx) * H, cy + k * Math.tan(ay * u) + (+e.y + dy) * H]; tr && tr(q[0], q[1]); return q; }
+    : (dx, dy) => { const q = [cx + k * Math.tan((ax + +e.x + dx) * u), cy + k * Math.tan((ay + +e.y + dy) * u)]; tr && tr(q[0], q[1]); return q; };
+  return { P, size: screen ? s => s * H : s => k * Math.tan(s * u) };
+}
+function seg(P, a, b, c, d) { const p = P(a, b), q = P(c, d); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); }
+function label(text, x, y, px, align, color, tr) {
+  ctx.font = `600 ${Math.max(6, px)}px ${MONO}`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle'; ctx.fillStyle = color;
+  ctx.fillText(text, x, y);
+  if (tr) { const w = ctx.measureText(text).width, x0 = align === 'center' ? x - w / 2 : align === 'right' ? x - w : x; tr(x0, y - px / 2); tr(x0 + w, y + px / 2); }
+}
+
+function draw(e, m, tr, subst) {
+  const { P, size } = m, color = e.color;
+  ctx.strokeStyle = color; ctx.fillStyle = color;
+  ctx.lineWidth = Math.max(1, e.width * H / 1080);
+  switch (e.kind) {
+    case 'line': seg(P, +e.x1, +e.y1, +e.x2, +e.y2); break;
+    case 'ticks': {
+      const step = Math.max(+e.step, 1e-6);
+      for (let v = +e.from; v <= +e.to + 1e-9; v += step) {
+        const i = Math.round((v - e.from) / step);
+        if (Math.abs(v) < +e.gap) continue;
+        const long = +e.long_every > 0 && i % e.long_every === 0, len = long ? +e.long_len : +e.len;
+        if (e.axis === 'y') seg(P, 0, v, len, v); else seg(P, v, 0, v, len);
+        if (+e.labels_every > 0 && i % e.labels_every === 0) {
+          const off = len + Math.sign(len || 1) * e.label_size, q = e.axis === 'y' ? P(off, v) : P(v, off);
+          label(String(Math.round(v * 100) / 100), q[0], q[1], size(+e.label_size), 'center', color, tr);
+        }
+      }
+      break;
+    }
+    case 'circle': { const c = P(0, 0), r = Math.abs(size(+e.r)); ctx.beginPath(); ctx.arc(c[0], c[1], r, 0, Math.PI * 2); e.filled ? ctx.fill() : ctx.stroke(); tr && tr(c[0], c[1], r); break; }
+    case 'chevron': { const a = P(-e.size, +e.height), b = P(0, 0), c = P(+e.size, +e.height); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.lineTo(c[0], c[1]); ctx.stroke(); break; }
+    case 'rect': { const a = P(-e.w / 2, -e.h / 2), b = P(e.w / 2, e.h / 2); e.filled ? ctx.fillRect(a[0], a[1], b[0] - a[0], b[1] - a[1]) : ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); break; }
+    case 'text': { const c = P(0, 0); label(subst ? subst(e.text) : e.text, c[0], c[1], size(+e.size), e.align || 'center', color, tr); break; }
+    case 'image': { const i = img(e.image), a = P(-e.w / 2, -e.h / 2), b = P(e.w / 2, e.h / 2); if (i) ctx.drawImage(i, a[0], a[1], b[0] - a[0], b[1] - a[1]); else ctx.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]); break; }
+    case 'stadia': {
+      const span = Math.max(+e.r_to - e.r_from, 1e-6), xAt = R => +e.x_from + (R - e.r_from) / span * (e.x_to - e.x_from), hAt = R => -Math.atan(e.height / R) / u;
+      seg(P, +e.x_from, 0, +e.x_to, 0);
+      ctx.beginPath();
+      for (let j = 0; j <= 48; j++) { const R = +e.r_from + span * j / 48, q = P(xAt(R), hAt(R)); j ? ctx.lineTo(q[0], q[1]) : ctx.moveTo(q[0], q[1]); }
+      ctx.stroke();
+      const ls = Math.max(+e.label_every, 1);
+      for (let R = Math.ceil(e.r_from / ls) * ls; R <= +e.r_to; R += ls) { const q = P(xAt(R), +e.label_size * 0.9); label(String(R / 100), q[0], q[1], size(+e.label_size), 'center', color, tr); }
+      break;
+    }
+    case 'indicator': indicator(e, m, tr); break;
+  }
+}
+
+function indicator(e, m, tr) {
+  const { P, size } = m, v = val(e.source), lv = level(e, v), c = P(0, 0), px = size(+e.size);
+  if (lv.hidden) { tr && tr(c[0], c[1], 10); return; }
+  const color = lv.color, fr = Math.min(1, Math.max(0, (v - e.min) / ((e.max - e.min) || 1)));
+  ctx.strokeStyle = color; ctx.fillStyle = color;
+  const box = (w, h) => tr && (tr(c[0] - w / 2, c[1] - h / 2), tr(c[0] + w / 2, c[1] + h / 2));
+  switch (e.show) {
+    case 'text': label(fmt(e.format, v), c[0], c[1], px, 'center', color, tr); break;
+    case 'lamp': {
+      const w = size(+e.w), h = size(+e.h), lit = Number(v) > 0.5 || (typeof v === 'string' && v && v !== '0');
+      ctx.globalAlpha = lit ? 1 : 0.35;
+      lit ? ctx.fillRect(c[0] - w / 2, c[1] - h / 2, w, h) : ctx.strokeRect(c[0] - w / 2, c[1] - h / 2, w, h);
+      label(e.text, c[0], c[1] + 1, px, 'center', lit ? '#000000' : color);
+      ctx.globalAlpha = 1; box(w, h); break;
+    }
+    case 'bar': { const w = size(+e.w), h = size(+e.h); ctx.strokeRect(c[0] - w / 2, c[1] - h / 2, w, h); ctx.fillRect(c[0] - w / 2, c[1] - h / 2, w * fr, h); box(w, h); break; }
+    case 'needle': {
+      const r = size(+e.r), ang = (+e.a0 + (e.a1 - e.a0) * fr) * Math.PI / 180, i = img(e.image);
+      if (i) { ctx.save(); ctx.translate(c[0], c[1]); ctx.rotate(ang); ctx.drawImage(i, -r, -r, 2 * r, 2 * r); ctx.restore(); }
+      else {
+        ctx.beginPath(); ctx.arc(c[0], c[1], r, (e.a0 - 90) * Math.PI / 180, (e.a1 - 90) * Math.PI / 180); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(c[0] + Math.sin(ang) * r, c[1] - Math.cos(ang) * r); ctx.stroke();
+      }
+      tr && tr(c[0], c[1], r); break;
+    }
+    case 'frames': {
+      const i = img(e.image), w = size(+e.w), h = size(+e.h), n = Math.max(1, Math.round(e.count)), f = Math.round(fr * (n - 1));
+      if (i) ctx.drawImage(i, f * i.width / n, 0, i.width / n, i.height, c[0] - w / 2, c[1] - h / 2, w, h);
+      else { ctx.strokeRect(c[0] - w / 2, c[1] - h / 2, w, h); label(`кадр ${f + 1}/${n}`, c[0], c[1], h * 0.4, 'center', color); }
+      box(w, h); break;
+    }
+    case 'tape': {
+      const w = size(+e.w), span = +e.span || 1, step = +e.step || 1, n = Number(v) || 0;
+      for (let t = Math.ceil((n - span / 2) / step) * step; t <= n + span / 2; t += step) {
+        const x = c[0] + (t - n) / span * w, long = +e.label_every > 0 && Math.round(t / step) % e.label_every === 0;
+        ctx.beginPath(); ctx.moveTo(x, c[1]); ctx.lineTo(x, c[1] - (long ? px * 0.8 : px * 0.4)); ctx.stroke();
+        if (long) label(String(Math.round(t)), x, c[1] - px * 1.4, px, 'center', color);
+      }
+      ctx.beginPath(); ctx.moveTo(c[0], c[1] + 2); ctx.lineTo(c[0] - px * 0.35, c[1] + px * 0.6); ctx.lineTo(c[0] + px * 0.35, c[1] + px * 0.6); ctx.closePath(); ctx.fill();
+      tr && (tr(c[0] - w / 2, c[1] - px * 2), tr(c[0] + w / 2, c[1] + px * 0.7)); break;
+    }
+  }
+}
+
+function scene() {
+  const p = S.preview, sh = +p.sight_height;
+  if (!p.scene) { ctx.fillStyle = '#e8ece6'; ctx.fillRect(0, 0, W, H); return; }
+  const sky = ctx.createLinearGradient(0, 0, 0, cy); sky.addColorStop(0, '#93a9ba'); sky.addColorStop(1, '#dde2da');
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, cy);
+  const gr = ctx.createLinearGradient(0, cy, 0, H); gr.addColorStop(0, '#a7a77c'); gr.addColorStop(1, '#6f7550');
+  ctx.fillStyle = gr; ctx.fillRect(0, cy, W, H - cy);
+  const R = +p.target_range, x = cx + k * Math.tan(p.target_x * u), yb = cy + k * sh / R, yt = cy + k * (sh - 2.4) / R, hw = k * 3.5 / R;
+  ctx.fillStyle = '#3b4030';
+  ctx.fillRect(x - hw, yt + (yb - yt) * 0.45, hw * 2, (yb - yt) * 0.55);
+  ctx.fillRect(x - hw * 0.45, yt, hw * 0.9, (yb - yt) * 0.47);
+  ctx.fillRect(x - hw * 1.5, yt + (yb - yt) * 0.18, hw * 1.1, Math.max(1, (yb - yt) * 0.08));
+}
+
+function aimRange() { return +vals.range_set > 0 ? +vals.range_set : +vals.range; }
+function boreY() { if (S.view !== 'impact') return 0; const d = drop(+vals.range); return d == null ? 0 : -d / u; }
+
+function render() {
+  const dpr = window.devicePixelRatio || 1, r = cv.getBoundingClientRect();
+  if (!r.width) return;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  W = cv.width; H = cv.height; cx = W / 2; cy = H / 2;
+  u = U[S.unit] || U.mil;
+  k = (H / 2) / Math.tan(S.preview.fov * Math.PI / 360 / Math.max(S.preview.zoom, 0.01));
+  boxes = [];
+  scene();
+  const ret = S.reticle && img(S.reticle);
+  if (ret) { const s = Math.min(W / ret.width, H / ret.height), w = ret.width * s, h = ret.height * s; ctx.drawImage(ret, cx - w / 2, cy - h / 2, w, h); }
+  if (S.preview.vignette) { ctx.fillStyle = '#000'; ctx.beginPath(); ctx.rect(0, 0, W, H); ctx.arc(cx, cy, H * 0.47, 0, Math.PI * 2, true); ctx.fill('evenodd'); }
+  ctx.lineCap = 'round';
+
+  S.elements.forEach((e, i) => {
+    if (!visible(e)) return;
+    const t = track();
+    draw(e, mapper(e, 0, e.anchor === 'screen' ? 0 : boreY(), e.anchor === 'screen' ? 'screen' : 'angle', t.add), t.add);
+    boxes.push({ type: 'el', i, b: t.b });
+  });
+  if (S.view !== 'impact') S.scales.forEach((sc, si) => {
+    const t = track(), bal = sc.ammo === 'loaded' ? S.preview : sc;
+    for (let R = +sc.from, n = 0; R <= +sc.to + 1e-9; R += Math.max(+sc.step, 1), n++) {
+      const d = drop(R, bal);
+      if (d == null) break;
+      const labelled = +sc.label_every > 0 && n % sc.label_every === 0;
+      const subst = s => String(s).replaceAll('{r}', String(R)).replaceAll('{h}', String(Math.round(R / 10) / 10));
+      sc.shapes.forEach(e => { if (e.kind !== 'text' || labelled) draw(e, mapper(e, +sc.x || 0, d / u, sc.size, t.add), t.add, subst); });
+    }
+    boxes.push({ type: 'scale', i: si, b: t.b });
+  });
+  if (S.aim_mark) {
+    const d = S.view === 'moving_mark' ? drop(aimRange()) : 0, t = track();
+    S.aim_mark.shapes.forEach(e => draw(e, mapper(e, 0, d == null ? 0 : d / u, S.aim_mark.size, t.add), t.add));
+    boxes.push({ type: 'aim', i: 0, b: t.b });
+  }
+  const hit = sel && boxes.find(b => b.type === sel.type && b.i === sel.i);
+  if (hit && isFinite(hit.b.x0)) {
+    ctx.save(); ctx.setLineDash([6 * dpr, 4 * dpr]); ctx.strokeStyle = '#e0a83e'; ctx.lineWidth = 1.5 * dpr;
+    ctx.strokeRect(hit.b.x0 - 5 * dpr, hit.b.y0 - 5 * dpr, hit.b.x1 - hit.b.x0 + 10 * dpr, hit.b.y1 - hit.b.y0 + 10 * dpr); ctx.restore();
+  }
+}
+
+// ---------- canvas: select and drag ----------
+let drag = null;
+function pointer(ev) { const r = cv.getBoundingClientRect(), d = cv.width / r.width; return [(ev.clientX - r.left) * d, (ev.clientY - r.top) * d]; }
+function target() { return sel.type === 'el' ? S.elements[sel.i] : sel.type === 'scale' ? S.scales[sel.i] : null; }
+cv.addEventListener('pointerdown', ev => {
+  const [x, y] = pointer(ev), pad = 6 * (window.devicePixelRatio || 1);
+  const hits = boxes.filter(b => isFinite(b.b.x0) && x >= b.b.x0 - pad && x <= b.b.x1 + pad && y >= b.b.y0 - pad && y <= b.b.y1 + pad)
+    .sort((a, b) => (a.b.x1 - a.b.x0) * (a.b.y1 - a.b.y0) - (b.b.x1 - b.b.x0) * (b.b.y1 - b.b.y0));
+  if (!hits.length) { sel = null; panel(); render(); return; }
+  const h = hits[0];
+  sel = { type: h.type, i: h.i };
+  const t = target();
+  if (t) { drag = { x, y, ex: +t.x || 0, ey: +t.y || 0, screen: sel.type === 'el' && t.anchor === 'screen' }; cv.setPointerCapture(ev.pointerId); }
+  panel(); render();
+});
+cv.addEventListener('pointermove', ev => {
+  if (!drag) return;
+  const [x, y] = pointer(ev), t = target(), sc = drag.screen ? 1 / H : 1 / (k * u), snap = drag.screen ? 0.001 : 0.1;
+  t.x = +(Math.round((drag.ex + (x - drag.x) * sc) / snap) * snap).toFixed(4);
+  if (sel.type === 'el') t.y = +(Math.round((drag.ey + (y - drag.y) * sc) / snap) * snap).toFixed(4);
+  render(); save();
+});
+cv.addEventListener('pointerup', () => { drag = null; });
+
+// ---------- panel ----------
+const $ = id => document.getElementById(id);
+function h(tag, attrs = {}, ...kids) {
+  const n = document.createElement(tag);
+  for (const [a, v] of Object.entries(attrs)) {
+    if (a.startsWith('on')) n.addEventListener(a.slice(2), v); else if (a === 'class') n.className = v; else if (a.includes('-')) n.setAttribute(a, v); else n[a] = v;
+  }
+  kids.flat().forEach(c => c != null && n.append(c));
+  return n;
+}
+function changed(rebuild) { render(); save(); if (rebuild) panel(); }
+function field(obj, key, type, opts = {}) {
+  const set = v => { obj[key] = v; if (opts.after) opts.after(); changed(opts.rebuild); };
+  if (type === 'select') return h('select', { onchange: ev => set(ev.target.value) },
+    Object.entries(opts.items).map(([v, t]) => h('option', { value: v, textContent: t, selected: String(obj[key]) === v })));
+  if (type === 'check') return h('input', { type: 'checkbox', checked: !!obj[key], onchange: ev => set(ev.target.checked) });
+  if (type === 'color') return h('input', { type: 'color', value: obj[key], oninput: ev => set(ev.target.value) });
+  if (type === 'pct') return h('input', { type: 'number', step: 0.1, value: +(obj[key] * 100).toFixed(2), oninput: ev => ev.target.value !== '' && set(+ev.target.value / 100) });
+  if (type === 'num') return h('input', { type: 'number', step: 'any', value: obj[key], oninput: ev => ev.target.value !== '' && set(+ev.target.value) });
+  return h('input', { type: 'text', value: obj[key] ?? '', oninput: ev => set(ev.target.value) });
+}
+function fields(rows) {
+  return h('div', { class: 'fields' }, rows.filter(Boolean).flatMap(([label, node]) => label === null ? [h('div', { class: 'wide' }, node)] : [h('span', { textContent: label }), node]));
+}
+function pickImage(onload) {
+  const f = h('input', { type: 'file', accept: 'image/png,image/webp,image/jpeg' });
+  f.onchange = () => { const fl = f.files[0]; if (!fl) return; const r = new FileReader(); r.onload = () => { S.images[fl.name] = r.result; onload(fl.name); }; r.readAsDataURL(fl); };
+  f.click();
+}
+
+const PRESETS = [
+  ['Дальность', '0823 от дальномера', () => ind({ name: 'Дальность', y: 0.44 })],
+  ['Снаряд', 'буква: Б, О, К', () => ind({ name: 'Снаряд', source: 'ammo', format: '%s', x: -0.08, y: 0.44 })],
+  ['Готовность', 'лампа «ГОТ»', () => ind({ name: 'Готовность', source: 'ready', show: 'lamp', w: 0.07, h: 0.04, size: 0.026, x: 0.1, y: 0.44, color: '#22c032' })],
+  ['Перезарядка', 'полоса, пока заряжает', () => ind({ name: 'Перезарядка', source: 'reload', show: 'bar', w: 0.2, h: 0.01, y: 0.39, visible_if: { source: 'reload', op: '>', value: 0 } })],
+  ['Азимут башни', 'бегущая шкала', () => ind({ name: 'Азимут башни', source: 'turret_yaw', show: 'tape', w: 0.4, span: 60, size: 0.022, y: -0.43 })],
+  ['С шины', 'любое значение Synaxis', () => ind({ name: 'Значение с шины', source: 'bus:устройство/канал', format: '%.0f', x: 0.3, y: -0.3 })],
+  ['Надпись', 'свой текст', () => Object.assign(make('text'), { name: 'Надпись', x: -0.12, y: 0.3 })],
+  ['Картинка', 'PNG поверх сетки', 'image'],
+  ['Насечки дальности', 'сами встают по снаряду', 'scale'],
+  ['Прицельная марка', 'угольник, крест…', 'aim']
+];
+function addPreset(make) {
+  if (make === 'scale') { S.scales.push(newScale()); sel = { type: 'scale', i: S.scales.length - 1 }; }
+  else if (make === 'aim') { S.aim_mark = S.aim_mark || newAim(); sel = { type: 'aim', i: 0 }; }
+  else if (make === 'image') { pickImage(name => { S.elements.push(Object.assign(make_img(name))); sel = { type: 'el', i: S.elements.length - 1 }; changed(true); }); return; }
+  else { S.elements.push(make()); sel = { type: 'el', i: S.elements.length - 1 }; }
+  changed(true);
+}
+function make_img(name) { return Object.assign(make('image'), { name: 'Картинка', image: name, w: 0.1, h: 0.1, x: 0.3, y: 0.3 }); }
+
+function panel() {
+  const p = $('panel'); p.replaceChildren();
+  if (!sel) p.append(addView()); else p.append(cardView());
+  p.append(fileView());
+}
+
+function addView() {
+  return h('div', { style: 'display:grid;gap:12px' },
+    h('h2', { textContent: 'Добавить' }),
+    h('p', { class: 'hint', textContent: VIEW_HINT[S.view] + ' Щёлкни элемент на картинке, чтобы его настроить, и тащи мышью.' }),
+    h('div', { class: 'tiles' }, PRESETS.filter(([, , m]) => m !== 'aim' || !S.aim_mark).map(([t, d, m]) =>
+      h('button', { class: 'tile', onclick: () => addPreset(m) }, h('b', { textContent: t }), h('span', { textContent: d })))));
+}
+
+function cardView() {
+  const remove = () => {
+    if (sel.type === 'el') S.elements.splice(sel.i, 1); else if (sel.type === 'scale') S.scales.splice(sel.i, 1); else S.aim_mark = null;
+    sel = null; changed(true);
+  };
+  let title, basic, more;
+  if (sel.type === 'scale') {
+    const sc = S.scales[sel.i], re = () => scaleShapes(sc);
+    title = 'Насечки дальности';
+    basic = fields([
+      ['Для чего', field(sc, 'ammo', 'select', { items: AMMO, rebuild: true })],
+      ['Вид', field(sc, 'style', 'select', { items: MARK_STYLES, after: re })],
+      ['Цвет', field(sc, 'color', 'color', { after: re })],
+      ['Размер, тыс.', field(sc, 'mark_size', 'num', { after: re })],
+      ['Подпись', field(sc, 'label_side', 'select', { items: { right: 'справа', left: 'слева', none: 'без подписи' }, after: re })],
+      ['От, блоков', field(sc, 'from', 'num')],
+      ['До, блоков', field(sc, 'to', 'num')],
+      ['Шаг', field(sc, 'step', 'num')],
+      ['Подпись каждая', field(sc, 'label_every', 'num')]
+    ]);
+    more = fields([
+      [null, h('p', { class: 'hint', textContent: 'В игре точки считаются по настоящему снаряду и зарядам. Ниже — только для предпросмотра.' })],
+      sc.ammo !== 'loaded' && ['Скорость', field(sc, 'speed', 'num')],
+      sc.ammo !== 'loaded' && ['Гравитация', field(sc, 'gravity', 'num')],
+      sc.ammo !== 'loaded' && ['Сопротивление', field(sc, 'drag', 'num')],
+      ['Сдвиг вбок, тыс.', field(sc, 'x', 'num')],
+      ['Размер', field(sc, 'size', 'select', { items: { angle: 'растёт с кратностью', screen: 'постоянный' } })]
+    ]);
+  } else if (sel.type === 'aim') {
+    const a = S.aim_mark, re = () => aimShapes(a);
+    title = 'Прицельная марка';
+    basic = fields([
+      ['Вид', field(a, 'style', 'select', { items: AIM_STYLES, after: re })],
+      ['Цвет', field(a, 'color', 'color', { after: re })],
+      ['Размер, тыс.', field(a, 'mark_size', 'num', { after: re })],
+      [null, h('p', { class: 'hint', textContent: S.view === 'moving_mark' ? 'Опускается на точку падения при выставленной дальности.' : 'Стоит на оси ствола.' })]
+    ]);
+    more = fields([['Размер', field(a, 'size', 'select', { items: { angle: 'растёт с кратностью', screen: 'постоянный' } })]]);
+  } else {
+    const e = S.elements[sel.i];
+    title = e.name || 'Элемент';
+    basic = fields(basicFields(e));
+    more = fields(moreFields(e));
+  }
+  return h('div', { style: 'display:grid;gap:12px' },
+    h('div', { class: 'card-head' }, h('h2', { textContent: title }), h('button', { class: 'ghost', textContent: 'Готово', onclick: () => { sel = null; changed(true); } })),
+    basic,
+    h('details', {}, h('summary', { textContent: 'Тонкая настройка' }), more),
+    h('div', { class: 'row' }, h('button', { class: 'danger', textContent: 'Удалить', onclick: remove })));
+}
+
+function basicFields(e) {
+  const rows = [['Название', field(e, 'name', 'text', { after: () => {} })]];
+  if (e.kind === 'indicator') {
+    const custom = !(e.source in SOURCES);
+    const src = h('select', { onchange: ev => { e.source = ev.target.value === 'custom' ? 'bus:устройство/канал' : ev.target.value; changed(true); } },
+      Object.entries(SOURCES).map(([v, t]) => h('option', { value: v, textContent: t, selected: custom ? v === 'custom' : e.source === v })));
+    rows.push(['Показывает', src]);
+    if (custom) rows.push(['Канал', field(e, 'source', 'text')]);
+    rows.push(['Как', field(e, 'show', 'select', { items: SHOWS, rebuild: true })]);
+    if (e.show === 'text') rows.push(['Формат', field(e, 'format', 'text')]);
+    if (e.show === 'lamp') rows.push(['Надпись', field(e, 'text', 'text')]);
+    if (e.show === 'frames' || e.show === 'needle') rows.push(['Картинка', h('button', { textContent: e.image ? 'Заменить PNG' : 'Выбрать PNG', onclick: () => pickImage(n => { e.image = n; changed(true); }) })]);
+    rows.push(['Цвет', field(e, 'color', 'color')]);
+    rows.push(['Текст, % экрана', field(e, 'size', 'pct')]);
+  } else if (e.kind === 'text') {
+    rows.push(['Текст', field(e, 'text', 'text')], ['Цвет', field(e, 'color', 'color')], ['Размер, % экрана', field(e, 'size', 'pct')]);
+  } else if (e.kind === 'image') {
+    rows.push(['Картинка', h('button', { textContent: 'Заменить PNG', onclick: () => pickImage(n => { e.image = n; changed(true); }) })],
+      ['Ширина, % экрана', field(e, 'w', 'pct')], ['Высота, % экрана', field(e, 'h', 'pct')]);
+  } else {
+    rows.push(['Цвет', field(e, 'color', 'color')], ['Толщина, px', field(e, 'width', 'num')]);
+  }
+  return rows;
+}
+
+function moreFields(e) {
+  const screen = e.anchor === 'screen', unit = screen ? 'pct' : 'num';
+  const rows = [
+    ['Привязка', field(e, 'anchor', 'select', { items: { screen: 'к экрану', bore: 'к стволу (угол)' }, rebuild: true })],
+    ['x' + (screen ? ', %' : ', тыс.'), field(e, 'x', unit)],
+    ['y' + (screen ? ', %' : ', тыс.') + ' (вниз +)', field(e, 'y', unit)]
+  ];
+  if (e.kind === 'indicator') {
+    const s = e.show;
+    if (['lamp', 'bar', 'frames'].includes(s)) rows.push(['Ширина', field(e, 'w', unit)], ['Высота', field(e, 'h', unit)]);
+    if (['bar', 'needle', 'frames'].includes(s)) rows.push(['Мин', field(e, 'min', 'num')], ['Макс', field(e, 'max', 'num')]);
+    if (s === 'needle') rows.push(['Радиус', field(e, 'r', unit)], ['Угол мин, °', field(e, 'a0', 'num')], ['Угол макс, °', field(e, 'a1', 'num')]);
+    if (s === 'frames') rows.push(['Кадров', field(e, 'count', 'num')]);
+    if (s === 'tape') rows.push(['Ширина', field(e, 'w', unit)], ['Видно значений', field(e, 'span', 'num')], ['Шаг', field(e, 'step', 'num')], ['Подпись каждый', field(e, 'label_every', 'num')]);
+    const th = h('textarea', { rows: 2, placeholder: '80 #ff3020 мигать', value: (e.thresholds || []).map(t => `${t.above} ${t.color}${t.blink ? ' мигать' : ''}`).join('\n'),
+      oninput: () => { e.thresholds = th.value.split('\n').map(l => l.trim().split(/\s+/)).filter(p => p.length >= 2 && !isNaN(+p[0])).map(p => ({ above: +p[0], color: p[1], blink: p.slice(2).some(w => /миг|blink/i.test(w)) })); changed(); } });
+    rows.push([null, h('p', { class: 'hint', textContent: 'Пороги, по строке: значение цвет [мигать]' })], [null, th]);
+  }
+  if (e.kind === 'rect') rows.push(['Ширина', field(e, 'w', unit)], ['Высота', field(e, 'h', unit)], ['Залит', field(e, 'filled', 'check')]);
+  e.visible_if = e.visible_if || { source: '', op: '>', value: 0 };
+  rows.push([null, h('p', { class: 'hint', textContent: 'Показывать только если (пусто — всегда):' })],
+    ['Значение', field(e.visible_if, 'source', 'text')],
+    ['Условие', field(e.visible_if, 'op', 'select', { items: { '>': 'больше', '<': 'меньше', '==': 'равно', '!=': 'не равно' } })],
+    ['Чего', field(e.visible_if, 'value', 'text')]);
+  return rows;
+}
+
+function exportJson() {
+  const out = JSON.parse(JSON.stringify(S));
+  out.elements.forEach(e => { if (e.visible_if && !e.visible_if.source) delete e.visible_if; });
+  return JSON.stringify(out, null, 2);
+}
+let fileOpen = false;
+function fileView() {
+  const ta = h('textarea', { rows: 10, spellcheck: false, value: fileOpen ? exportJson() : '' });
+  const msg = h('p', { class: 'msg' });
+  const d = h('details', { open: fileOpen, ontoggle: () => { fileOpen = d.open; if (d.open) ta.value = exportJson(); } },
+    h('summary', { textContent: 'Файл прицела' }),
+    h('div', { style: 'display:grid;gap:8px' },
+      h('p', { class: 'hint', textContent: 'Это и есть прицел: положи в config/modernarsenal/sights/ или залей на gist и вставь ссылку в модуль оптики. Картинки внутри.' }),
+      h('div', { class: 'row' },
+        h('button', { class: 'primary', textContent: 'Копировать', onclick: async () => {
+          ta.value = exportJson();
+          try { await navigator.clipboard.writeText(ta.value); msg.textContent = 'Скопировано.'; } catch (e) { ta.select(); msg.textContent = 'Текст выделен, нажми Ctrl+C.'; }
+        } }),
+        h('button', { textContent: 'Загрузить вставленное', onclick: () => importText(ta.value, msg) }),
+        h('button', { textContent: 'Открыть файл', onclick: () => {
+          const f = h('input', { type: 'file', accept: '.json,application/json' });
+          f.onchange = () => { const r = new FileReader(); r.onload = () => importText(r.result, msg); r.readAsText(f.files[0]); }; f.click();
+        } })),
+      ta, msg,
+      h('button', { class: 'danger', textContent: 'Начать с Сосны-У заново', onclick: () => { S = sample(); sel = null; refresh(); save(); } })));
+  return d;
+}
+function importText(text, msg) {
+  try {
+    const d = JSON.parse(text);
+    if (d.type !== 'modernarsenal:sight') throw new Error('это не файл прицела');
+    const base = sample();
+    S = Object.assign(base, d, { preview: Object.assign(base.preview, d.preview || {}), images: d.images || {}, scales: d.scales || [], aim_mark: d.aim_mark ?? null });
+    sel = null; refresh(); save();
+  } catch (e) { msg.textContent = 'Не получилось прочитать: ' + e.message; }
+}
+
+// ---------- header and preview controls ----------
+function setReticle(name) { S.reticle = name; render(); save(); }
+$('b-png').onclick = () => $('f-png').click();
+$('f-png').onchange = ev => { const fl = ev.target.files[0]; if (!fl) return; const r = new FileReader(); r.onload = () => { S.images[fl.name] = r.result; setReticle(fl.name); }; r.readAsDataURL(fl); ev.target.value = ''; };
+const view = $('view');
+view.addEventListener('dragover', ev => { ev.preventDefault(); view.classList.add('drop'); });
+view.addEventListener('dragleave', () => view.classList.remove('drop'));
+view.addEventListener('drop', ev => {
+  ev.preventDefault(); view.classList.remove('drop');
+  const fl = ev.dataTransfer.files[0]; if (!fl || !fl.type.startsWith('image/')) return;
+  const r = new FileReader(); r.onload = () => { S.images[fl.name] = r.result; setReticle(fl.name); }; r.readAsDataURL(fl);
+});
+$('f-name').oninput = ev => { S.name = ev.target.value; save(); };
+$('f-view').onchange = ev => { S.view = ev.target.value; refresh(); save(); };
+$('b-export').onclick = () => { fileOpen = true; panel(); };
+$('p-range').oninput = ev => { vals.range = +ev.target.value; $('p-range-v').textContent = ev.target.value; render(); save(); };
+$('p-zoom').oninput = ev => { S.preview.zoom = vals.zoom = +ev.target.value; $('p-zoom-v').textContent = ev.target.value + '×'; render(); save(); };
+$('p-ready').onchange = ev => { vals.ready = ev.target.checked ? 1 : 0; render(); save(); };
+$('p-scene').onchange = ev => { S.preview.scene = ev.target.checked; render(); save(); };
+$('p-vig').onchange = ev => { S.preview.vignette = ev.target.checked; render(); save(); };
+
+function refresh() {
+  $('f-name').value = S.name; $('f-view').value = S.view;
+  $('p-range').value = vals.range; $('p-range-v').textContent = vals.range;
+  $('p-zoom').value = S.preview.zoom; $('p-zoom-v').textContent = S.preview.zoom + '×';
+  $('p-ready').checked = !!+vals.ready; $('p-scene').checked = S.preview.scene; $('p-vig').checked = S.preview.vignette;
+  panel(); render();
+}
+new ResizeObserver(render).observe(cv);
+setInterval(() => { if (S.elements.some(e => (e.thresholds || []).some(t => t.blink))) render(); }, 250);
+refresh();
+</script>

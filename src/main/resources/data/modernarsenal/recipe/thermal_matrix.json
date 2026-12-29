@@ -1,0 +1,79 @@
+{
+  "type": "create:sequenced_assembly",
+  "ingredient": {
+    "tag": "c:plates/gold"
+  },
+  "transitional_item": {
+    "id": "modernarsenal:incomplete_thermal_matrix"
+  },
+  "sequence": [
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_thermal_matrix"
+        },
+        {
+          "item": "modernarsenal:optical_lens"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_thermal_matrix"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_thermal_matrix"
+        },
+        {
+          "item": "create:electron_tube"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_thermal_matrix"
+        }
+      ]
+    },
+    {
+      "type": "create:deploying",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_thermal_matrix"
+        },
+        {
+          "tag": "c:gems/amethyst"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_thermal_matrix"
+        }
+      ]
+    },
+    {
+      "type": "create:pressing",
+      "ingredients": [
+        {
+          "item": "modernarsenal:incomplete_thermal_matrix"
+        }
+      ],
+      "results": [
+        {
+          "id": "modernarsenal:incomplete_thermal_matrix"
+        }
+      ]
+    }
+  ],
+  "loops": 1,
+  "results": [
+    {
+      "id": "modernarsenal:thermal_matrix",
+      "count": 1
+    }
+  ]
+}

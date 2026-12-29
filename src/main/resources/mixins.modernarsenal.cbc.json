@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.modernarsenal.compat.cbc.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "AutocannonBreakingMixin",
+    "CannonMountAssembler",
+    "CannonProjectileAccessor",
+    "CbcMountBlockUiMixin",
+    "CbcMountNetworkMixin",
+    "EraShotMixin",
+    "FixedCannonMountAssembler",
+    "HeldCannonMixin",
+    "MountControllerMixin",
+    "QuickfiringBreechAccessor",
+    "SurfaceNormalMixin",
+    "TrackedCannonMixin"
+  ],
+  "client": [
+    "AutocannonProjectileRendererMixin"
+  ]
+}

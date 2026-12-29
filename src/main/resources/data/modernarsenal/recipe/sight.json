@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "c:plates/brass"
+    },
+    "L": {
+      "item": "modernarsenal:optical_lens"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "create:brass_casing"
+    }
+  },
+  "pattern": [
+    "BLB",
+    "BTB",
+    " C "
+  ],
+  "result": {
+    "id": "modernarsenal:sight",
+    "count": 1
+  }
+}

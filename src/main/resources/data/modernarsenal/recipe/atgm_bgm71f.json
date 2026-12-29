@@ -1,0 +1,36 @@
+{
+  "type": "create:mechanical_crafting",
+  "category": "misc",
+  "accept_mirrored": true,
+  "show_notification": false,
+  "key": {
+    "W": {
+      "item": "modernarsenal:atgm_warhead"
+    },
+    "M": {
+      "item": "modernarsenal:atgm_motor"
+    },
+    "G": {
+      "item": "modernarsenal:atgm_guidance"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    }
+  },
+  "pattern": [
+    " T ",
+    "WIW",
+    "IMI",
+    "CGC"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_bgm71f",
+    "count": 4
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "L": {
+      "item": "modernarsenal:optical_lens"
+    }
+  },
+  "pattern": [
+    "III",
+    "L T",
+    "III"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_tube_kornet",
+    "count": 1
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "hud": "ready_box",
+  "osd": true,
+  "steps": [
+    {
+      "magnification": 4,
+      "color": "#FFFFFF",
+      "brackets": [456, 216, 52, 27, 3]
+    },
+    {
+      "magnification": 10,
+      "color": "#FFFFFF",
+      "rects": [
+        [-2, -37, 2, -18],
+        [-55, -2, -18, 2],
+        [-1.5, -1.5, 1.5, 1.5],
+        [18, -2, 55, 2],
+        [-2, 18, 2, 37]
+      ]
+    }
+  ]
+}

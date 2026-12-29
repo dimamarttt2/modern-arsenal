@@ -1,0 +1,210 @@
+{
+  "neoforge:conditions": [
+    {
+      "type": "neoforge:mod_loaded",
+      "modid": "mianbaos_modernwarfare"
+    }
+  ],
+  "guns": [
+    {
+      "blocks": [
+        "mianbaos_modernwarfare:rotarycannonbreech"
+      ],
+      "forward": 1.5,
+      "rounds": [
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:autocannon_he_ammunition",
+            "mianbaos_modernwarfare:autocannon_he_ammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:autocannontanshe",
+          "speed": 10,
+          "lift": 0.01
+        },
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:autocannon_heat_ammunition",
+            "mianbaos_modernwarfare:autocannon_heat_ammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:autocannontanshe_2",
+          "speed": 10,
+          "lift": 0.01
+        },
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:autocannon_vt_ammunition",
+            "mianbaos_modernwarfare:autocannon_vt_ammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:autocannontanshe_3",
+          "speed": 10,
+          "lift": 0.01
+        },
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:machinegun_normal_ammunition",
+            "mianbaos_modernwarfare:machinegun_normal_ammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:gun_turrettanshe",
+          "speed": 8,
+          "lift": 0.01
+        }
+      ]
+    },
+    {
+      "blocks": [
+        "mianbaos_modernwarfare:autocannonbreech"
+      ],
+      "forward": 1.5,
+      "rounds": [
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:autocannon_he_ammunition",
+            "mianbaos_modernwarfare:autocannon_he_ammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:autocannontanshe",
+          "speed": 10,
+          "lift": 0.01
+        },
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:autocannon_heat_ammunition",
+            "mianbaos_modernwarfare:autocannon_heat_ammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:autocannontanshe_2",
+          "speed": 10,
+          "lift": 0.01
+        },
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:autocannon_vt_ammunition",
+            "mianbaos_modernwarfare:autocannon_vt_ammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:autocannontanshe_3",
+          "speed": 10,
+          "lift": 0.01
+        }
+      ]
+    },
+    {
+      "blocks": [
+        "mianbaos_modernwarfare:heavymachinegun_2",
+        "mianbaos_modernwarfare:heavymachinegun_3"
+      ],
+      "forward": 1.6,
+      "rounds": [
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:machinegun_normal_ammunition",
+            "mianbaos_modernwarfare:machinegun_normal_ammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:autocannontanshe",
+          "speed": 8,
+          "lift": 0.01
+        }
+      ]
+    },
+    {
+      "blocks": [
+        "mianbaos_modernwarfare:heavymachinegun"
+      ],
+      "forward": 0.95,
+      "up": 0.42,
+      "rounds": [
+        {
+          "projectile": "mianbaos_modernwarfare:autocannontanshe",
+          "speed": 10,
+          "lift": 0.01
+        }
+      ]
+    },
+    {
+      "blocks": [
+        "mianbaos_modernwarfare:grenadecannon"
+      ],
+      "forward": 1.6,
+      "up": -0.1,
+      "rounds": [
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:grenadecannonammunition",
+            "mianbaos_modernwarfare:grenadecannonammunitioncreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:explodegrenade_2",
+          "speed": 5,
+          "lift": 0.01
+        }
+      ]
+    },
+    {
+      "blocks": [
+        "mianbaos_modernwarfare:anti_infantry_grenade_launcher_type_1_green",
+        "mianbaos_modernwarfare:anti_infantry_grenade_launcher_type_1_sand"
+      ],
+      "forward": 0.6,
+      "up": 0.5,
+      "rounds": [
+        {
+          "projectile": "mianbaos_modernwarfare:explodegrenade_2",
+          "speed": 2,
+          "lift": 0.4
+        }
+      ]
+    },
+    {
+      "blocks": [
+        "mianbaos_modernwarfare:antimangrenade_1",
+        "mianbaos_modernwarfare:antimangrenade_2",
+        "mianbaos_modernwarfare:antimangrenade_3",
+        "mianbaos_modernwarfare:antimangrenade_4",
+        "mianbaos_modernwarfare:antimangrenade_5",
+        "mianbaos_modernwarfare:antimangrenade_6",
+        "mianbaos_modernwarfare:antimangrenadelvse_1",
+        "mianbaos_modernwarfare:antimangrenadelvse_2",
+        "mianbaos_modernwarfare:antimangrenadelvse_3",
+        "mianbaos_modernwarfare:antimangrenadelvse_4",
+        "mianbaos_modernwarfare:antimangrenadelvse_5",
+        "mianbaos_modernwarfare:antimangrenadelvse_6"
+      ],
+      "forward": 0.6,
+      "up": 0.5,
+      "rounds": [
+        {
+          "projectile": "mianbaos_modernwarfare:explodegrenade_2",
+          "speed": 1.2,
+          "lift": 1
+        }
+      ]
+    },
+    {
+      "blocks": [
+        "mianbaos_modernwarfare:flamelauncher"
+      ],
+      "forward": 1.5,
+      "rounds": [
+        {
+          "ammo": [
+            "mianbaos_modernwarfare:flamelauncherammo",
+            "mianbaos_modernwarfare:flamelauncherammocreate"
+          ],
+          "projectile": "mianbaos_modernwarfare:fireballtanshe",
+          "speed": 4,
+          "lift": 0.01
+        }
+      ]
+    }
+  ],
+  "flights": {
+    "mianbaos_modernwarfare:autocannontanshe": {
+      "keep": 0.99,
+      "fall": 0.052
+    },
+    "mianbaos_modernwarfare:shrapnel_2": {
+      "keep": 0.99,
+      "fall": 0.05
+    },
+    "mianbaos_modernwarfare:rocket_shrapnel": {
+      "keep": 0.99,
+      "fall": 0.05
+    }
+  }
+}

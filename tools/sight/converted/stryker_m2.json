@@ -1,0 +1,22 @@
+{
+  "name": {"en": "M1126 Stryker — M2 weapon station (Protector M151), day and thermal", "ru": "M1126 «Страйкер» — боевой модуль M2 (Protector M151), дневной и тепловизионный канал"},
+  "crew": "station",
+  "zoom": [1.13, 16.19],
+  "smooth_zoom": true,
+  "picture": 1.333,
+  "color": "#FF1010",
+  "elements": [
+    {"type": "lines", "lines": [[-211, 0, -44, 0, 3], [44, 0, 211, 0, 3], [0, -210, 0, -43, 3], [0, 43, 0, 210, 3], [-44, 0, 44, 0, 1], [0, -43, 0, 43, 1]], "steps": [1]},
+    {"type": "lines", "lines": [[-211, 0, -44, 0, 3], [44, 0, 211, 0, 3], [0, -210, 0, -43, 3], [0, 43, 0, 210, 3], [-44, 0, 44, 0, 1], [0, -43, 0, 43, 1]], "steps": [2]},
+    {"type": "box", "box": [-703.5, 157, -482.5, 193], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [-593, 175], "size": 30, "text": "Ballistic:  {or(range,0):0000}  m", "max_width": 207.74, "place": "screen"},
+    {"type": "box", "box": [-703.5, 200, -576.5, 236], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [-640, 218], "size": 30, "text": "FOV:   {fov:0.0}", "max_width": 119.38, "place": "screen"},
+    {"type": "box", "box": [268.5, 142, 455.5, 178], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [362, 160], "size": 30, "text": "Battle Override", "max_width": 175.78, "place": "screen"},
+    {"type": "box", "box": [274.5, 229, 449.5, 265], "color": "#000000", "place": "screen"},
+    {"type": "text", "at": [362, 247], "size": 30, "text": "Firing Enabled", "max_width": 164.5, "place": "screen"},
+    {"type": "box", "box": [279, 273, 369, 309], "color": "#000000", "place": "screen", "when": "ready"},
+    {"type": "text", "at": [324, 291], "size": 30, "text": "ARMED", "max_width": 84.6, "place": "screen", "when": "ready"}
+  ]
+}

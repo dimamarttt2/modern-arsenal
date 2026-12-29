@@ -1,0 +1,13 @@
+{
+  "muzzle": 910,
+  "parts": [
+    {"from": [-70, -60, -200], "to": [70, 60, 400], "color": "blued"},
+    {"from": [-72, 60, -150], "to": [72, 75, 320], "color": "cover"},
+    {"from": [95, -20, 220], "to": [95, -20, 380], "color": "dark", "sides": 8, "r": 30},
+    {"from": [70, -35, 230], "to": [80, -5, 370], "color": "dark"},
+    {"from": [-110, 0, -20], "to": [-70, 45, 120], "color": "steel"},
+    {"from": [0, 0, -200], "to": [0, 0, -320], "color": "barrel", "sides": 8, "r": 22},
+    {"from": [0, 0, -320], "to": [0, 0, -860], "color": "barrel", "sides": 8, "r": 13, "role": "barrel"},
+    {"from": [0, 0, -860], "to": [0, 0, -910], "color": "dark", "sides": 8, "r": 17, "role": "muzzle"}
+  ]
+}

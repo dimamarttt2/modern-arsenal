@@ -1,0 +1,7 @@
+{
+  "selector": "modernarsenal:era_collider",
+
+  "properties": {
+    "sable:mass": 0.25
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "name": {"en": "M1 Abrams — GPS, day channel", "ru": "M1 «Абрамс» — GPS, дневной канал"},
+  "zoom": [3, 10],
+  "grows": true,
+  "picture": "round",
+  "color": "#DC331C",
+  "elements": [
+    {"type": "lines", "lines": [[0, -32, 0, -21, 2], [-53, -10.5, -26, -10.5, 1], [26, -10.5, 53, -10.5, 1], [-27, 0, -5, 0, 2], [5, 0, 27, 0, 2], [-106, 0, -79, 0, 2], [79, 0, 106, 0, 2], [0, -11, 0, -5, 2], [0, 5, 0, 11, 2], [-53, 10.5, -26, 10.5, 1], [26, 10.5, 53, 10.5, 1], [0, 21, 0, 32, 2], [-1, 0, 1, 0, 2]], "drawn_at": 10},
+    {"type": "circle", "at": [0, 0], "r": 4.5, "width": 1.5, "drawn_at": 10},
+    {"type": "box", "box": [-62.5, 103.5, -53.5, 112.5], "fill": false, "width": 1, "color": "#2CDC6D", "place": "screen"},
+    {"type": "box", "box": [-63, 103, -53, 113], "when": "ready", "color": "#2CDC6D", "place": "screen"},
+    {"type": "line", "from": [-41.5, 108], "to": [41.5, 108], "width": 1, "color": "#2CDC6D", "place": "screen"},
+    {"type": "text", "at": [0, 126.5], "size": 11, "text": "{or(range,0):0000}", "color": "#2CDC6D", "place": "screen"}
+  ]
+}

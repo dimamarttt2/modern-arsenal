@@ -1,0 +1,9 @@
+{
+  "values": [
+    "modernarsenal:armor_plate",
+    {
+      "id": "arcon:armor_steel_plate",
+      "required": false
+    }
+  ]
+}

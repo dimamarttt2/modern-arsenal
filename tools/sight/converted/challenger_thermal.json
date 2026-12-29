@@ -1,0 +1,14 @@
+{
+  "name": {"en": "Challenger 2 — TOGS II", "ru": "«Челленджер» 2 — TOGS II"},
+  "zoom": [4, 11.5],
+  "picture": 1.52,
+  "color": "#2CDC6D",
+  "elements": [
+    {"type": "box", "box": [-297, -211, -243, -209], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "box", "box": [-297, -211, -295, -190], "mirror": "xy", "place": "screen", "steps": [1]},
+    {"type": "circle", "at": [0, 0], "r": 23, "width": 3, "steps": [2]},
+    {"type": "circle", "at": [0, 0], "r": 1.5, "width": 3, "steps": [2]},
+    {"type": "box", "box": [-207, 201, -177, 231], "fill": false, "width": 2, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [-208, 200, -176, 232], "when": "ready", "color": "#FFFFFF", "place": "screen"}
+  ]
+}

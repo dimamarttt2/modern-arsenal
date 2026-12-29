@@ -1,0 +1,27 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "L": {
+      "item": "modernarsenal:optical_lens"
+    },
+    "B": {
+      "tag": "c:plates/brass"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    }
+  },
+  "pattern": [
+    "L L",
+    "BTB",
+    "I I"
+  ],
+  "result": {
+    "id": "modernarsenal:binoculars",
+    "count": 1
+  }
+}

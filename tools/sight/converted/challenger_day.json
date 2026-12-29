@@ -1,0 +1,13 @@
+{
+  "name": {"en": "Challenger 2 — GPS, day channel", "ru": "«Челленджер» 2 — GPS, дневной канал"},
+  "zoom": [3, 10],
+  "picture": "round",
+  "color": "#DC331C",
+  "elements": [
+    {"type": "circle", "at": [0, 0], "r": 6.5, "width": 2, "steps": [1]},
+    {"type": "circle", "at": [0, 0], "r": 166.5, "width": 2, "steps": [1]},
+    {"type": "circle", "at": [0, 0], "r": 17.5, "width": 3, "steps": [2]},
+    {"type": "box", "box": [-207, 201, -177, 231], "fill": false, "width": 2, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [-208, 200, -176, 232], "when": "ready", "color": "#FFFFFF", "place": "screen"}
+  ]
+}

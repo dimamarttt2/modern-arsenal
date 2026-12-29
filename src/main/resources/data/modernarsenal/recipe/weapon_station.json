@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "D": {
+      "item": "modernarsenal:dual_module"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    },
+    "G": {
+      "item": "modernarsenal:coax_machine_gun_12_7"
+    },
+    "A": {
+      "tag": "modernarsenal:era/armor_plate"
+    },
+    "T": {
+      "item": "create:turntable"
+    }
+  },
+  "pattern": [
+    " D ",
+    "PGA",
+    " T "
+  ],
+  "result": {
+    "id": "modernarsenal:weapon_station",
+    "count": 1
+  }
+}

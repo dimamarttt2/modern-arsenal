@@ -1,0 +1,43 @@
+{
+    "targets": [
+        "swap",
+        {
+            "name": "range",
+            "width": 16,
+            "height": 16
+        },
+        {
+            "name": "gain",
+            "width": 1,
+            "height": 1
+        }
+    ],
+    "passes": [
+        {
+            "name": "modernarsenal:thermal_range",
+            "intarget": "minecraft:main",
+            "outtarget": "range"
+        },
+        {
+            "name": "modernarsenal:thermal_gain",
+            "intarget": "range",
+            "outtarget": "gain"
+        },
+        {
+            "name": "modernarsenal:thermal",
+            "intarget": "minecraft:main",
+            "outtarget": "swap",
+            "auxtargets": [
+                {
+                    "name": "GainSampler",
+                    "id": "gain"
+                }
+            ]
+        },
+        {
+            "name": "blit",
+            "intarget": "swap",
+            "outtarget": "minecraft:main"
+        }
+    ]
+}

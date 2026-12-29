@@ -1,0 +1,14 @@
+{
+  "element": {
+    "width": 1200,
+    "height": 520,
+    "depth": 90,
+    "columns": 4,
+    "rows": 2,
+    "explosive": 0.33,
+    "cover": 10,
+    "threshold": 25,
+    "he_threshold": 25
+  },
+  "colour": "#5A6442"
+}

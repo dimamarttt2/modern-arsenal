@@ -1,0 +1,17 @@
+{
+  "ammo": "modernarsenal:atgm_spike_er",
+  "launch_speed": 1.5,
+  "boost_ticks": 6,
+  "boost_accel": 0.8,
+  "sustain_ticks": 1120,
+  "sustain_accel": 0.3,
+  "max_speed": 9,
+  "life_ticks": 1120,
+  "max_g": 250,
+  "penetration_mm": 1250,
+  "tandem": true,
+  "wire": true,
+  "overfly": 30,
+  "fire_and_forget": true,
+  "blast": 3.5
+}

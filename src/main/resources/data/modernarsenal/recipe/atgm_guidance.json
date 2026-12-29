@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "N": {
+      "tag": "c:nuggets/copper"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    },
+    "B": {
+      "tag": "c:plates/brass"
+    }
+  },
+  "pattern": [
+    "NTN",
+    "RBR"
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_guidance",
+    "count": 1
+  }
+}

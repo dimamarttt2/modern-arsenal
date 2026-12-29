@@ -1,0 +1,31 @@
+{
+  "name": {"en": "T-72A, T-72B — TPD-K1", "ru": "Т-72А, Т-72Б — ТПД-К1"},
+  "zoom": [8],
+  "manual_elevation": true,
+  "picture": "modernarsenal:textures/gui/optics/t72_day_vignette.png",
+  "color": "#000000",
+  "elements": [
+    {"type": "line", "repeat": {"r": [0, 4000, 200]}, "let": {"a": "(or(range,0)-r)*6765/1000000"}, "when": "r%1000!=0 and sqrt((sin(a)*607)*(sin(a)*607)+(cos(a)*607-971)*(cos(a)*607-971))<=538", "from": [0, -376], "to": [0, -364], "width": 2, "turn": {"by": "a", "about": [0, -971]}, "place": "screen"},
+    {"type": "line", "repeat": {"r": [0, 4000, 200]}, "let": {"a": "(or(range,0)-r)*6765/1000000"}, "when": "r%1000==0 and sqrt((sin(a)*608)*(sin(a)*608)+(cos(a)*608-971)*(cos(a)*608-971))<=538", "from": [0, -385], "to": [0, -363], "width": 3, "turn": {"by": "a", "about": [0, -971]}, "place": "screen"},
+    {"type": "text", "repeat": {"k": [0, 4, 1]}, "let": {"a": "(or(range,0)-k*1000)*6765/1000000-0.9"}, "when": "sqrt((sin(a)*583)*(sin(a)*583)+(cos(a)*583-971)*(cos(a)*583-971))<=538", "at": [0, -388], "size": 12, "text": "{k}", "turn": {"by": "a", "about": [0, -971]}, "place": "screen"},
+    {"type": "image", "texture": "modernarsenal:textures/gui/optics/t72_day_reticle.png", "box": [-960, -540, 960, 540]},
+    {"type": "text", "at": [58, 59], "size": 10, "text": "1"},
+    {"type": "text", "at": [148, 91], "size": 10, "text": "0.5"},
+    {"type": "lines", "lines": [[0, 0, -27, 52, 1.5], [0, 0, 27, 52, 1.5]]},
+    {"type": "path", "repeat": {"r": [200, 1800, 100]}, "let": {"x": "-7+or(mg_side(r),0)", "y": "mg_drop(r)"}, "points": [["x-4", "y+6"], ["x", "y"], ["x+4", "y+6"]], "width": 1.5, "place": "screen"},
+    {"type": "text", "repeat": {"r": [200, 1800, 200]}, "let": {"x": "-7+or(mg_side(r),0)", "y": "mg_drop(r)"}, "at": ["x-22", "y+3"], "size": 10, "text": "{r/100}", "place": "screen"},
+    {"type": "path", "repeat": {"r": [200, 4000, 200]}, "let": {"x": "10+or(side(r),0)", "y": "drop(r)"}, "points": [["x-4", "y+6"], ["x", "y"], ["x+4", "y+6"]], "width": 1.5, "place": "screen"},
+    {"type": "text", "repeat": {"r": [1000, 4000, 1000]}, "let": {"x": "10+or(side(r),0)", "y": "drop(r)"}, "at": ["x+27", "y+3"], "size": 10, "text": "{r/100}", "place": "screen"},
+    {"type": "path", "repeat": {"v": [20, 40, 20]}, "let": {"x": "lead(v, or(range,500))"}, "points": [["x-5", 20], ["x", 0], ["x+5", 20]], "width": 1.5, "mirror": "x"},
+    {"type": "line", "repeat": {"v": [5, 40, 5]}, "let": {"x": "lead(v, or(range,500))"}, "when": "v%20!=0", "from": ["x", 0], "to": ["x", "(v%10==0 ? 16 : 8)"], "width": 1.5, "mirror": "x"},
+    {"type": "text", "repeat": {"v": [10, 40, 10]}, "let": {"x": "lead(v, or(range,500))"}, "at": ["x", -10], "size": 10, "text": "{v}", "mirror": "x"},
+    {"type": "text", "at": ["lead(40, or(range,500))+8", -10], "size": 10, "text": "км/ч", "align": "left"},
+    {"type": "line", "from": [248, 258.5], "to": [444, 258.5], "width": 1.5},
+    {"type": "line", "repeat": {"i": [0, 7, 1]}, "let": {"r": "4000-500*i", "x": "255+i*26", "y": "258.5-tall(2.7,r)"}, "from": ["x-7", "y"], "to": ["x+7", "y"], "width": 1.5},
+    {"type": "line", "repeat": {"i": [0, 7, 1]}, "let": {"r": "4000-500*i", "x": "255+i*26", "y": "258.5-tall(2.7,r)"}, "from": ["x", "y"], "to": ["x", "y-10"], "width": 1.5},
+    {"type": "text", "repeat": {"i": [0, 7, 1]}, "let": {"r": "4000-500*i", "x": "255+i*26", "y": "258.5-tall(2.7,r)"}, "at": ["x", "y-16.6"], "size": 11, "text": "{r/100}"},
+    {"type": "text", "at": [437, 269.5], "size": 11, "text": "2,7"},
+    {"type": "box", "box": [-207, 201, -177, 231], "fill": false, "width": 2, "color": "#FFFFFF", "place": "screen"},
+    {"type": "box", "box": [-208, 200, -176, 232], "when": "ready", "color": "#FFFFFF", "place": "screen"}
+  ]
+}

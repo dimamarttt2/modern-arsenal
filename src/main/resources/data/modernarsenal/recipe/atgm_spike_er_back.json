@@ -1,0 +1,13 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "modernarsenal:atgm_spike_er_direct"
+    }
+  ],
+  "result": {
+    "id": "modernarsenal:atgm_spike_er",
+    "count": 1
+  }
+}

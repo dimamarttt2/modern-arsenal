@@ -1,0 +1,25 @@
+{
+  "mount": "coax",
+  "model": "m240c",
+  "caliber": "7_62",
+  "round": "createbigcannons:machine_gun_round",
+  "sound": "createbigcannons:fire_machine_gun",
+  "rpm": 750,
+  "speed": 32,
+  "spread": 0.1,
+  "heat_per_shot": 1.0,
+  "cooling": 8,
+  "damage": 7,
+  "block_breaking": {
+    "soft": 3,
+    "limit": 12,
+    "soft_speed": 1,
+    "hard_speed": 4
+  },
+  "pivot": [
+    8,
+    11.32,
+    10
+  ],
+  "muzzle": 1.625
+}

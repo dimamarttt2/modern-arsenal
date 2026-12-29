@@ -1,0 +1,48 @@
+{
+  "mount": "rail",
+  "model": "mg3_hatch_de",
+  "caliber": "7_62",
+  "round": "createbigcannons:machine_gun_round",
+  "sound": "createbigcannons:fire_machine_gun",
+  "rpm": 1200,
+  "speed": 31,
+  "spread": 0.1,
+  "heat_per_shot": 0.7,
+  "cooling": 8,
+  "damage": 7,
+  "block_breaking": {
+    "soft": 3,
+    "limit": 12,
+    "soft_speed": 1,
+    "hard_speed": 4
+  },
+  "yaw": {
+    "min": -90,
+    "max": 90,
+    "rate": 45,
+    "accel": 150
+  },
+  "swivel": {
+    "min": -45,
+    "max": 45,
+    "rate": 150,
+    "accel": 500
+  },
+  "pitch": {
+    "min": -10,
+    "max": 75,
+    "rate": 110,
+    "accel": 500
+  },
+  "pivot": [
+    8,
+    11,
+    1.5
+  ],
+  "muzzle": 1.4375,
+  "sight": [
+    0,
+    0.22,
+    0.8
+  ]
+}

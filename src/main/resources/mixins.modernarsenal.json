@@ -6,6 +6,24 @@
   "injectors": {
     "defaultRequire": 1
   },
-  "mixins": [],
-  "client": []
+  "mixins": [
+    "create.ArmAngleTargetAccessor",
+    "create.ArmBlockEntityMixin"
+  ],
+  "client": [
+    "CreativeBannersMixin",
+    "CreativeItemsMixin",
+    "CreativeTabAccessor",
+    "EraCameraMixin",
+    "GameRendererPickMixin",
+    "synaxis.ClientControlChairManagerMixin",
+    "synaxis.ControlChairChordMatcherMixin",
+    "synaxis.ControlChairClientInputMixin",
+    "synaxis.LdLibStateBindingsMixin",
+    "MixinMouseHandler",
+    "thermal.LightTextureMixin",
+    "thermal.EntityRendererMixin",
+    "thermal.LevelRendererMixin",
+    "thermal.ParticleEngineMixin"
+  ]
 }

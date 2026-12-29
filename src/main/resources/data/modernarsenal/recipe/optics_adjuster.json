@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "W": {
+      "item": "create:wrench"
+    }
+  },
+  "pattern": [
+    "T",
+    "W"
+  ],
+  "result": {
+    "id": "modernarsenal:optics_adjuster",
+    "count": 1
+  }
+}

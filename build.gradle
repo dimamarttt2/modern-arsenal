@@ -59,10 +59,15 @@ configurations {
 // Add a pattern here before writing code against a new mod (see docs/MODS.md).
 def packMods = file(pack_mods_dir)
 def compatJars = [
+        'xaerominimap-neoforge-*.jar',
+        'xaeroworldmap-neoforge-*.jar',
         'create-1.21.1-*.jar',
+        'create_tweaked_controllers-*.jar',
         'create-aeronautics-bundled-*.jar',
         'sable-neoforge-*.jar',
         'createbigcannons-*.jar',
+        'cbcatfix-*.jar',
+        'cbc_at_*.jar',
         'cbc-realistic-ballistics-*.jar',
         'cbcmodernwarfare-*.jar',
         'CBC-Military-Supplement-*.jar',
@@ -74,12 +79,19 @@ def compatJars = [
         'createdieselgenerators-*.jar',
         'tfmg-*.jar',
         'tracks_plus-*.jar',
+        'drivebywire-*.jar',
+        'bits_n_tracks-*.jar',
         'rha-*.jar',
         'rha_plus-*.jar',
         'mianbaos_modernwarfare-*.jar',
         'vestalihy-*.jar',
         'ritchiesprojectilelib-*.jar',
+        'shaolib-*.jar',
+        'shaolib_munitions-*.jar',
         'Jade-*.jar',
+        'ldlib2-neoforge-*.jar',
+        'DistantHorizons-*.jar',
+        'sable-photomancy-*.jar',
 ]
 def compatTree = packMods.exists() ? fileTree(packMods) { include compatJars } : files()
 def synaxisJar = file("libs/maven/com/verr1/synaxis/${synaxis_version}/synaxis-${synaxis_version}.jar")
@@ -144,6 +156,9 @@ tasks.named('jarJar') { archiveClassifier = '' }
 
 // gradlew deploy: build and put the mod jar into deploy_dir (copied into mods at launch).
 tasks.register('deploy', Copy) {
+    // the jar's name changes with the version: two of them would be the same mod twice
+    def old = fileTree(deploy_dir) { include 'modernarsenal-*.jar' }
+    doFirst { old.files*.delete() }
     from tasks.named('jarJar')
     into deploy_dir
 }

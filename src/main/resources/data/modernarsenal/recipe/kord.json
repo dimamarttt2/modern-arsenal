@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "G": {
+      "item": "modernarsenal:coax_machine_gun_12_7"
+    },
+    "T": {
+      "item": "create:turntable"
+    }
+  },
+  "pattern": [
+    "G",
+    "T"
+  ],
+  "result": {
+    "id": "modernarsenal:kord",
+    "count": 1
+  }
+}

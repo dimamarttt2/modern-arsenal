@@ -1,0 +1,9 @@
+{
+  "values": [
+    "modernarsenal:explosive_sheet",
+    {
+      "id": "arcon:reactive_layer",
+      "required": false
+    }
+  ]
+}

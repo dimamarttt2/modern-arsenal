@@ -1,0 +1,15 @@
+{
+  "element": {
+    "width": 260,
+    "height": 520,
+    "depth": 280,
+    "shape": "wedge",
+    "rows": 2,
+    "explosive": 0.35,
+    "plates": 2,
+    "cover": 15,
+    "threshold": 20,
+    "he_threshold": 25
+  },
+  "colour": "#56603F"
+}

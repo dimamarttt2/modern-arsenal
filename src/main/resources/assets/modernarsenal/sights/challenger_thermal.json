@@ -1,0 +1,19 @@
+{
+  "frame_aspect": 1.52,
+  "hud": "ready_box",
+  "steps": [
+    {
+      "magnification": 4,
+      "color": "#2CDC6D",
+      "brackets": [297, 211, 54, 21, 2]
+    },
+    {
+      "magnification": 11.5,
+      "color": "#2CDC6D",
+      "rings": [
+        [0, 0, 23, 3],
+        [0, 0, 1.5, 3]
+      ]
+    }
+  ]
+}
