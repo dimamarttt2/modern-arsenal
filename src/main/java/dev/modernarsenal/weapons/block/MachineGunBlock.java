@@ -1,7 +1,7 @@
 package dev.modernarsenal.weapons.block;
 
+import dev.modernarsenal.settings.SettingsPacket;
 import com.mojang.serialization.MapCodec;
-import com.verr1.synaxis.foundation.ui.ldlib.NetworkBlockEntityBlockUi;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.offset.OffsetBlock;
 import dev.modernarsenal.offset.OffsetBlockEntity;
@@ -42,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * A machine gun: right-click with a belt box loads it (and hands back the old box), sneak + right-click with an
  * empty hand takes the box out, right-click with an empty hand stands behind the gun.
  */
-public class MachineGunBlock extends OffsetBlock implements NetworkBlockEntityBlockUi {
+public class MachineGunBlock extends OffsetBlock {
 
     /** The ring round a hatch: open in the middle, so the hatch inside stays clickable. */
     public static final VoxelShape RING = ring(6.5);
@@ -173,7 +173,7 @@ public class MachineGunBlock extends OffsetBlock implements NetworkBlockEntityBl
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!(level.getBlockEntity(pos) instanceof OffsetBlockEntity gun) || !(gun instanceof GunHost)) return InteractionResult.PASS;
         if (player.isShiftKeyDown()) {
-            if (player instanceof ServerPlayer server) gun.openSettings(server);
+            if (player instanceof ServerPlayer server) SettingsPacket.open(server, pos);
         } else if (level.isClientSide) {
             GunnerSession.enter(level, pos);
         }

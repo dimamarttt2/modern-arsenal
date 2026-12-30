@@ -1,7 +1,7 @@
 package dev.modernarsenal.optics.laser;
 
+import dev.modernarsenal.settings.SettingsPacket;
 import com.mojang.serialization.MapCodec;
-import com.verr1.synaxis.foundation.ui.ldlib.NetworkBlockEntityBlockUi;
 import dev.modernarsenal.offset.OffsetBlock;
 import dev.modernarsenal.optics.OpticsRegistries;
 import net.minecraft.core.BlockPos;
@@ -25,7 +25,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 
 /** The laser receiver: it sees the half of the world in front of it. Sneak + right-click opens its settings. */
-public class LaserReceiverBlock extends OffsetBlock implements NetworkBlockEntityBlockUi {
+public class LaserReceiverBlock extends OffsetBlock {
 
     public static final MapCodec<LaserReceiverBlock> CODEC = simpleCodec(LaserReceiverBlock::new);
 
@@ -64,7 +64,7 @@ public class LaserReceiverBlock extends OffsetBlock implements NetworkBlockEntit
         if (!player.isShiftKeyDown() || !(level.getBlockEntity(pos) instanceof LaserReceiverBlockEntity receiver)) {
             return InteractionResult.PASS;
         }
-        if (player instanceof ServerPlayer server) receiver.openSettings(server);
+        if (player instanceof ServerPlayer server) SettingsPacket.open(server, pos);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 }

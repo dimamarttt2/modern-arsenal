@@ -1,7 +1,7 @@
 package dev.modernarsenal.compat.qmodeling;
 
+import dev.modernarsenal.settings.SettingsPacket;
 import com.mojang.serialization.MapCodec;
-import com.verr1.synaxis.foundation.ui.ldlib.NetworkBlockEntityBlockUi;
 import dev.modernarsenal.solid.SolidParts;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -42,7 +42,7 @@ import java.util.List;
  * A mount: a qModeling workspace whose folders turn. Its key opens the model editor, as on any workspace; sneak +
  * right-click with an empty hand opens the mount's settings with the assembly button.
  */
-public class MountBlock extends WorkspaceBlock implements NetworkBlockEntityBlockUi {
+public class MountBlock extends WorkspaceBlock {
 
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
@@ -138,7 +138,7 @@ public class MountBlock extends WorkspaceBlock implements NetworkBlockEntityBloc
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (!player.isShiftKeyDown() || !(level.getBlockEntity(pos) instanceof MountBlockEntity mount)) return InteractionResult.PASS;
-        if (player instanceof ServerPlayer server) mount.openSettings(server);
+        if (player instanceof ServerPlayer server) SettingsPacket.open(server, pos);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 }

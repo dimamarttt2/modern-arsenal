@@ -19,7 +19,6 @@
     "synaxis.ClientControlChairManagerMixin",
     "synaxis.ControlChairChordMatcherMixin",
     "synaxis.ControlChairClientInputMixin",
-    "synaxis.LdLibStateBindingsMixin",
     "MixinMouseHandler",
     "thermal.LightTextureMixin",
     "thermal.EntityRendererMixin",

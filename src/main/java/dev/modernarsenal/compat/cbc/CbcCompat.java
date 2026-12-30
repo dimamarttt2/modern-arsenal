@@ -1,5 +1,6 @@
 package dev.modernarsenal.compat.cbc;
 
+import dev.modernarsenal.settings.SettingsPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
@@ -8,7 +9,6 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.BigCannonMunitionBlock;
 import rbasamoyai.createbigcannons.munitions.autocannon.ammo_container.AutocannonAmmoContainerItem;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler;
-import com.verr1.synaxis.foundation.blockentity.NetworkBlockEntityAccess;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -112,13 +112,13 @@ public final class CbcCompat implements CompatModule {
         return type == null ? null : EntityType.getKey(type);
     }
 
-    /** Shift + right click with an empty hand opens a mount's Synaxis settings: CBC does nothing on it. */
+    /** Shift + right click with an empty hand opens a mount's settings: CBC does nothing on it. */
     private static void openSettings(PlayerInteractEvent.RightClickBlock event) {
         Player player = event.getEntity();
         if (!player.isShiftKeyDown() || event.getHand() != InteractionHand.MAIN_HAND || !event.getItemStack().isEmpty()) return;
         BlockEntity be = event.getLevel().getBlockEntity(event.getPos());
         if (!(be instanceof CannonMountBlockEntity) && !(be instanceof FixedCannonMountBlockEntity)) return;
-        if (player instanceof ServerPlayer server) ((NetworkBlockEntityAccess) be).openSettings(server);
+        if (player instanceof ServerPlayer server) SettingsPacket.open(server, event.getPos());
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
     }

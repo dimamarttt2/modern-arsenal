@@ -7,7 +7,6 @@
     "AutocannonBreakingMixin",
     "CannonMountAssembler",
     "CannonProjectileAccessor",
-    "CbcMountBlockUiMixin",
     "CbcMountNetworkMixin",
     "EraShotMixin",
     "FixedCannonMountAssembler",

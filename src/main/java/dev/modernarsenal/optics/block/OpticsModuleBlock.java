@@ -1,7 +1,7 @@
 package dev.modernarsenal.optics.block;
 
+import dev.modernarsenal.settings.SettingsPacket;
 import com.mojang.serialization.MapCodec;
-import com.verr1.synaxis.foundation.ui.ldlib.NetworkBlockEntityBlockUi;
 import dev.modernarsenal.offset.OffsetBlock;
 import dev.modernarsenal.optics.OpticsRegistries;
 import net.minecraft.server.level.ServerPlayer;
@@ -22,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 
 /** The optics module; sneak + right-click with an empty hand opens its settings. */
-public class OpticsModuleBlock extends OffsetBlock implements NetworkBlockEntityBlockUi {
+public class OpticsModuleBlock extends OffsetBlock {
 
     public static final MapCodec<OpticsModuleBlock> CODEC = simpleCodec(OpticsModuleBlock::new);
 
@@ -61,7 +61,7 @@ public class OpticsModuleBlock extends OffsetBlock implements NetworkBlockEntity
         if (!player.isShiftKeyDown() || !(level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity module)) {
             return InteractionResult.PASS;
         }
-        if (player instanceof ServerPlayer server) module.openSettings(server);
+        if (player instanceof ServerPlayer server) SettingsPacket.open(server, pos);
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 }

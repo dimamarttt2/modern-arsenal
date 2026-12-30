@@ -1,5 +1,6 @@
 package dev.modernarsenal.optics.net;
 
+import dev.modernarsenal.settings.SettingsPacket;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.SightBlockEntity;
@@ -45,12 +46,12 @@ public record ManagerEditPacket(Op op, BlockPos sight, BlockPos channel, BlockPo
         if (!(context.player() instanceof ServerPlayer player) || !LoaderPacket.near(player, packet.sight)) return;
         if (!(player.level().getBlockEntity(packet.sight) instanceof SightBlockEntity sight)) return;
         if (packet.op == Op.SIGHT_SETTINGS) {
-            sight.openSettings(player);
+            SettingsPacket.open(player, packet.sight);
             return;
         }
         OpticsModuleBlockEntity module = sight.station(packet.channel).flatMap(s -> s.settings(player.level())).orElse(null);
         if (packet.op == Op.CHANNEL_SETTINGS) {
-            if (module != null) module.openSettings(player);
+            if (module != null) SettingsPacket.open(player, packet.channel);
             return;
         }
         if (packet.op == Op.MOVE_CHANNEL) sight.moveStation(packet.channel, packet.to);

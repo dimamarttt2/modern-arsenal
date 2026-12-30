@@ -10,6 +10,7 @@ import dev.modernarsenal.client.ItemTooltips;
 import dev.modernarsenal.client.StationClicks;
 import dev.modernarsenal.offset.OffsetFeature;
 import dev.modernarsenal.registry.MARegistries;
+import dev.modernarsenal.settings.SettingsPacket;
 import dev.modernarsenal.synaxis.PlantPorts;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
@@ -34,6 +35,7 @@ public final class ModernArsenal {
             StationClicks.init();
             ItemTooltips.init(modBus);
         }
+        SettingsPacket.init(modBus);
         OffsetFeature.init(modBus);
         Modules.init(modBus);
         FarShells.init(modBus);

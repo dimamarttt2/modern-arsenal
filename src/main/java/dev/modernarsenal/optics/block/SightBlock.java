@@ -1,7 +1,6 @@
 package dev.modernarsenal.optics.block;
 
 import com.mojang.serialization.MapCodec;
-import com.verr1.synaxis.foundation.ui.ldlib.NetworkBlockEntityBlockUi;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -31,7 +30,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Map;
 
 /** Right-click looks through the sight, sneak + right-click with an empty hand opens its Synaxis settings. */
-public class SightBlock extends OffsetBlock implements NetworkBlockEntityBlockUi {
+public class SightBlock extends OffsetBlock {
 
     public static final MapCodec<SightBlock> CODEC = simpleCodec(SightBlock::new);
 

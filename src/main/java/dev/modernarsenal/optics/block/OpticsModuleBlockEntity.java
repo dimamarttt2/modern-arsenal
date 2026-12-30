@@ -1246,6 +1246,10 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         commands.registerSetField(SET_LASE_BUTTON, LASE_BUTTON);
     }
 
+    private static final OptionSet<Integer> CHAIR_BUTTONS = OptionSet.of(Integer.class,
+            IntStream.range(-1, ControlChairButton.values().length).boxed().toList(),
+            i -> i < 0 ? Component.translatable("optics.modernarsenal.ui.no_button") : Component.literal("b" + i));
+
     /** More groups of the main page, after the links, the weapons and the chair. */
     protected void mainUi(UiSchema.Builder ui) {}
 
@@ -1303,18 +1307,15 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
             Component label = withGuns > 1
                     ? Component.translatable("optics.modernarsenal.ui.coax_button_n", weapons().indexOf(parts(LinkType.CANNON).get(i)) + 1)
                     : Component.translatable("optics.modernarsenal.ui.coax_button");
-            ui.number(COAX_BUTTONS.get(i)).id("coax_button_" + i).label(label)
-                    .valueTooltip(Component.translatable("optics.modernarsenal.ui.coax_button.tooltip"))
-                    .range(-1, ControlChairButton.values().length - 1).format("%.0f").command(SET_COAX_BUTTONS.get(i));
+            ui.option(COAX_BUTTONS.get(i), CHAIR_BUTTONS).id("coax_button_" + i).label(label)
+                    .valueTooltip(Component.translatable("optics.modernarsenal.ui.coax_button.tooltip")).command(SET_COAX_BUTTONS.get(i));
         }
         if (ownGun().isPresent() || !parts(LinkType.MACHINE_GUN).isEmpty()) {
-            ui.number(MG_BUTTON).id("mg_button").label(Component.translatable("optics.modernarsenal.ui.mg_button"))
-                    .valueTooltip(Component.translatable("optics.modernarsenal.ui.mg_button.tooltip"))
-                    .range(-1, ControlChairButton.values().length - 1).format("%.0f").command(SET_MG_BUTTON);
+            ui.option(MG_BUTTON, CHAIR_BUTTONS).id("mg_button").label(Component.translatable("optics.modernarsenal.ui.mg_button"))
+                    .valueTooltip(Component.translatable("optics.modernarsenal.ui.mg_button.tooltip")).command(SET_MG_BUTTON);
         }
-        ui.number(LASE_BUTTON).id("lase_button").label(Component.translatable("optics.modernarsenal.ui.lase_button"))
-                .valueTooltip(Component.translatable("optics.modernarsenal.ui.lase_button.tooltip"))
-                .range(-1, ControlChairButton.values().length - 1).format("%.0f").command(SET_LASE_BUTTON);
+        ui.option(LASE_BUTTON, CHAIR_BUTTONS).id("lase_button").label(Component.translatable("optics.modernarsenal.ui.lase_button"))
+                .valueTooltip(Component.translatable("optics.modernarsenal.ui.lase_button.tooltip")).command(SET_LASE_BUTTON);
         ui.group("chair", Component.translatable("optics.modernarsenal.ui.chair"));
         ui.text(CHAIR_IGNORE).id("chair_ignore").label(Component.translatable("optics.modernarsenal.ui.chair_ignore"))
                 .valueTooltip(Component.translatable("optics.modernarsenal.ui.chair_ignore.tooltip"))

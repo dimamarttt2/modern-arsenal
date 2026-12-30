@@ -899,7 +899,6 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
         page(ui, "optics", partTitle(Slot.OPTICS));
     }
 
-    /** The screen neither scrolls nor shows the groups' titles: a page is eleven rows at most, its labels some sixteen letters. */
     private void page(UiSchema.Builder ui, String group, Component title) {
         ui.page(group, title);
         fields(ui, group);
