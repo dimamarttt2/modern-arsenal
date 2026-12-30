@@ -47,7 +47,7 @@ public final class FcsLua implements LuacuitExtension {
         lib.set("point", fn(a -> call(ref, "point", "point|" + a.checkjstring(1), a.checkjstring(1))));
         lib.set("locked", fn(a -> call(ref, "locked", "locked|" + a.checkjstring(1), a.checkjstring(1))));
         lib.set("unlock", fn(a -> call(ref, "unlock", "unlock|" + a.checkjstring(1), a.checkjstring(1))));
-        lib.set("launched", fn(a -> call(ref, "launched", "launched", a.optdouble(1, 128))));
+        lib.set("launched", fn(a -> call(ref, "launched", "launched")));
         lib.set("steer", fn(a -> call(ref, "steer", "steer|" + a.checkjstring(1), a.checkjstring(1),
                 a.arg(2).isnil() ? null : vec(a, 2), a.optdouble(3, 250))));
         lib.set("solve", fn(a -> call(ref, "solve", "solve|" + a.checkjstring(1) + "|" + a.optjstring(3, ""),

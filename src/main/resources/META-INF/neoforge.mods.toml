@@ -7,8 +7,10 @@ modId = "${mod_id}"
 version = "${mod_version}"
 displayName = "${mod_name}"
 authors = "dimamarttt"
+credits = "Synaxis by Rew1nd. Models and sounds of other authors: META-INF/CREDITS.md in the jar"
+displayURL = "https://github.com/dimamarttt2/modern-arsenal"
 logoFile = "modernarsenal_logo.png"
-description = '''Экосистема Synaxis: шина, Luacuit и Cimulink получают доступ к Create Big Cannons, Aeronautics, CC:Tweaked и другим модам, плюс новая военная техника. Synaxis встроен.'''
+description = '''Modern combat hardware for vehicles built from blocks on Sable physics, driven by Synaxis: sights and fire control, anti-tank missiles, machine guns and weapon stations, explosive reactive armour, weapon mounts.'''
 
 [[mixins]]
 config = "mixins.modernarsenal.json"
@@ -47,7 +49,7 @@ requiredMods = ["cbcmoreshells"]
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"
-versionRange = "${loader_version_range}"
+versionRange = "[21.1.228,)"
 ordering = "NONE"
 side = "BOTH"
 
@@ -62,8 +64,25 @@ side = "BOTH"
 [[dependencies.${mod_id}]]
 modId = "synaxis"
 type = "required"
-versionRange = "[${synaxis_version},)"
+versionRange = "[0,)"
 ordering = "AFTER"
+side = "BOTH"
+
+# A Synaxis jar in the mods folder is loaded instead of ours whatever its version: an old one is named here, with what to do.
+[[dependencies.modernarsenal]]
+modId = "synaxis"
+type = "incompatible"
+versionRange = "(,${synaxis_version})"
+reason = "an old Synaxis is in the mods folder. Delete its jar if your Modern Arsenal has Synaxis inside, else update it to ${synaxis_version}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.modernarsenal]]
+modId = "synaxis_patchpack"
+type = "incompatible"
+versionRange = "(,1.0.0]"
+reason = "it crashes with Synaxis ${synaxis_version}, which Modern Arsenal needs. Delete the synaxis_patchpack jar from the mods folder"
+ordering = "NONE"
 side = "BOTH"
 
 [[dependencies.${mod_id}]]

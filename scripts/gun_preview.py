@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw
 MODELS = Path(__file__).resolve().parent.parent / "src/main/resources/assets/modernarsenal/gun_models"
 PX = 24  # screen pixels per model pixel
 TEXTURES, COVERED = {}, set()  # by colour, filled by load
+FITTINGS = {"shield", "big_box", "low"}  # parts with `when` shown: a station as placed
 
 
 def load(name, palette):
@@ -29,6 +30,7 @@ def load(name, palette):
     parts = list(parent["parts"]) if parent else []
     for group in ("parts", "cradle", "base"):
         for p in data.get(group, []):
+            if p.get("when", "") not in FITTINGS | {""}: continue
             c = p["color"]
             parts.append(dict(p, color=int(c[1:], 16) if c.startswith("#") else int(palette["colors"][c][1:], 16),
                               paint=c in palette.get("material", []) or c in palette.get("textures", {}),

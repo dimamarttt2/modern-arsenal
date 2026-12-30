@@ -25,6 +25,10 @@ sourceSets.main.resources {
 repositories {
     // Local maven repo for jars we bundle (jarJar needs group:name:version): Synaxis.
     maven { url = uri('libs/maven') }
+    exclusiveContent {
+        forRepository { maven { url = 'https://api.modrinth.com/maven' } }
+        filter { includeGroup 'maven.modrinth' }
+    }
 }
 
 runs {
@@ -83,7 +87,6 @@ def compatJars = [
         'tfmg-*.jar',
         'tracks_plus-*.jar',
         'drivebywire-*.jar',
-        'bits_n_tracks-*.jar',
         'rha-*.jar',
         'rha_plus-*.jar',
         'mianbaos_modernwarfare-*.jar',
@@ -127,6 +130,8 @@ dependencies {
     }
 
     compileOnly compatTree
+    // Newer than the pack's: its Suspension Controller has a port of ours
+    compileOnly "maven.modrinth:bits-n-tracks-ce:${bits_n_tracks_version}"
     compileOnly files(packLibs.map { it.asFileTree.matching { include '*.jar' } }).builtBy(extractPackLibs)
 }
 
@@ -147,6 +152,7 @@ tasks.withType(ProcessResources).configureEach {
     filesMatching(['META-INF/neoforge.mods.toml']) {
         expand replaceProperties
     }
+    from('CREDITS.md') { into 'META-INF' }
 }
 
 tasks.withType(JavaCompile).configureEach {

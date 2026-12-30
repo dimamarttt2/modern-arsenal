@@ -43,7 +43,7 @@ repo/
 _old/
 
 ### Secrets ###
-scripts/telegram.token
+scripts/*.token
 
 ### Local work files ###
 local.properties

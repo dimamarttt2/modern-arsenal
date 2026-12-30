@@ -1,14 +1,18 @@
 package dev.modernarsenal.weapons.atgm;
 
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.stream.Collectors;
 
 /**
  * A script flying a missile: while it keeps giving orders the missile flies straight at the order's point, no faster
@@ -25,10 +29,29 @@ public final class AtgmScript {
 
     private static final Map<UUID, Order> ORDERS = new ConcurrentHashMap<>();
 
-    /** The youngest missile just launched within {@code range} of a point. */
-    public static Optional<AtgmMissile> launched(ServerLevel level, Vec3 near, double range) {
-        return level.getEntitiesOfClass(AtgmMissile.class, AABB.ofSize(near, range * 2, range * 2, range * 2),
-                m -> m.tickCount < LAUNCHED).stream().min(Comparator.comparingInt(m -> m.tickCount));
+    /** The launchers each missile left: only a script cabled to one of them may fly it. */
+    private static final Map<UUID, Set<GlobalPos>> LAUNCHERS = new ConcurrentHashMap<>();
+
+    public static void launchedFrom(ServerLevel level, UUID missile, Collection<BlockPos> mounts) {
+        LAUNCHERS.put(missile, mounts.stream().map(p -> GlobalPos.of(level.dimension(), p)).collect(Collectors.toUnmodifiableSet()));
+    }
+
+    /** Whether the missile left a launcher standing at one of {@code cabled}. */
+    public static boolean from(ServerLevel level, UUID missile, Collection<BlockPos> cabled) {
+        Set<GlobalPos> mounts = LAUNCHERS.getOrDefault(missile, Set.of());
+        return cabled.stream().anyMatch(p -> mounts.contains(GlobalPos.of(level.dimension(), p)));
+    }
+
+    /** The youngest missile just launched from one of {@code cabled}. */
+    public static Optional<AtgmMissile> launched(ServerLevel level, Collection<BlockPos> cabled) {
+        return LAUNCHERS.keySet().stream().filter(id -> from(level, id, cabled))
+                .map(level::getEntity).filter(e -> e instanceof AtgmMissile && e.tickCount < LAUNCHED)
+                .map(AtgmMissile.class::cast).min(Comparator.comparingInt(m -> m.tickCount));
+    }
+
+    static void gone(UUID missile) {
+        ORDERS.remove(missile);
+        LAUNCHERS.remove(missile);
     }
 
     /** {@code point} null only reads; {@code speed} is in blocks a tick. */

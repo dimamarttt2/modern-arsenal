@@ -29,6 +29,8 @@
 **Vehicles**
 - Two-axis and vertical weapon mounts.
 - Solid wheel mount.
+- Hydropneumatic suspension for Bits 'n' Tracks from the Synaxis bus.
+- Ponder guides for most functional blocks and tools.
 
 **For programmers**
 - Sights, guns, launchers and suspension are on the Synaxis bus: Luacuit, Cimulink, control chair.
@@ -36,13 +38,20 @@
 
 ## Requirements
 
-- Minecraft 1.21.1, NeoForge
+- Minecraft 1.21.1, NeoForge 21.1.228+, on both the client and the server
 - [Create](https://modrinth.com/mod/create) 6.0.10+
-- Sable 2.0+
-- Synaxis is bundled with the mod (Synaxis is made by Rew1nd), no separate install needed
+- [Sable](https://modrinth.com/mod/sable) 2.0.0+
+- [Sable Photomancy](https://modrinth.com/mod/sable-schematic-tool) 0.4.1+
+- [LDLib2](https://modrinth.com/mod/ldlib) 2.2.23+
+- Synaxis 1.7.0 is bundled. Remove any older separate Synaxis and `synaxis_patchpack` from `mods`: the mod does not start with them
 
 **Optional (each integration turns on only when the mod is installed):** Create Aeronautics, Create Big Cannons and its addons, CC: Tweaked, Offroad, Tracks+, Bits 'n' Tracks, Drive-by-Wire, Tweaked Controllers, qModeling, Distant Horizons, Xaero's Minimap.
 
 ## Languages
 
 English and Russian.
+
+## Credits
+
+- Synaxis by Rew1nd.
+- Kord firing sound and the first Kord and PKT models: WarBlock by aboba, MIT.

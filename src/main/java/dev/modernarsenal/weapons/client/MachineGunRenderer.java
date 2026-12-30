@@ -4,6 +4,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import dev.modernarsenal.offset.client.AdjusterClient;
+import dev.modernarsenal.weapons.Fittings;
 import dev.modernarsenal.weapons.MachineGunProfile;
 import dev.modernarsenal.offset.OffsetBlockEntity;
 import dev.modernarsenal.weapons.block.Gun;
@@ -63,7 +64,7 @@ public class MachineGunRenderer<T extends OffsetBlockEntity & GunHost> implement
         }
         poseStack.mulPose(gun.aim(gun.mountYaw(partialTick), 0));
         poseStack.translate(-0.5, -0.5, -0.5);
-        Optional<GunModel.Baked> model = baked(p);
+        Optional<GunModel.Baked> model = baked(p, gun.fittings());
         Vec3 pivot = px.scale(1 / 16.0);
         if (model.isEmpty() || model.get().base().isEmpty()) {
             if (mount == MachineGunProfile.Mount.STATION) {
@@ -76,6 +77,7 @@ public class MachineGunRenderer<T extends OffsetBlockEntity & GunHost> implement
         }
         poseStack.translate(pivot.x, pivot.y, pivot.z);
         model.ifPresent(m -> quads(poseStack, flat, paint, m.base(), light));
+        model.map(m -> beltFrame(m, gun, partialTick)).ifPresent(belt -> quads(poseStack, flat, paint, belt, light));
         poseStack.mulPose(Axis.YP.rotationDegrees(-gun.swivel(partialTick)));
         model.ifPresent(m -> quads(poseStack, flat, paint, m.cradle(), light));
         poseStack.mulPose(Axis.XP.rotationDegrees(gun.pitch(partialTick)));
@@ -93,8 +95,15 @@ public class MachineGunRenderer<T extends OffsetBlockEntity & GunHost> implement
     }
 
     /** The profile's model, for a mount standing on the floor of the block or on its hatch ring. */
-    static Optional<GunModel.Baked> baked(MachineGunProfile p) {
-        return GunModels.baked(p, (float) (p.pivot().y - (p.circles() ? RING_HEIGHT : 0)));
+    static Optional<GunModel.Baked> baked(MachineGunProfile p, Fittings fittings) {
+        return GunModels.baked(p, (float) (p.pivot().y - (p.circles() ? RING_HEIGHT : 0)), fittings);
+    }
+
+    /** The belt as it lies this frame, null without a belt in the model or cartridges in the box. */
+    static List<GunModel.Quad> beltFrame(GunModel.Baked model, Gun gun, float partialTick) {
+        int frames = model.belt().size();
+        if (frames == 0 || gun.rounds() <= 0 && !gun.creativeMagazine()) return null;
+        return model.belt().get((int) (gun.beltTravel(partialTick) * frames) % frames);
     }
 
     /** The hatch ring of a profile that circles on one: the rail's arc as set on the mount, a full circle under a pintle. */
@@ -110,7 +119,7 @@ public class MachineGunRenderer<T extends OffsetBlockEntity & GunHost> implement
      * picture. Nothing without a model.
      */
     static void renderItem(MachineGunProfile p, PoseStack poseStack, MultiBufferSource buffers, int light) {
-        Optional<GunModel.Baked> model = baked(p);
+        Optional<GunModel.Baked> model = baked(p, Fittings.DEFAULT);
         if (model.isEmpty()) return;
         GunModel.Baked m = model.get();
         Vector3f min = new Vector3f(Float.MAX_VALUE), max = new Vector3f(-Float.MAX_VALUE);

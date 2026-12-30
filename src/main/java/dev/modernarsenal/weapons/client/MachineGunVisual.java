@@ -38,6 +38,7 @@ public class MachineGunVisual<T extends OffsetBlockEntity & GunHost> extends Abs
     private final List<TransformedInstance> instances = new ArrayList<>();
     private Shape shown;
     private TransformedInstance ring, base, cradle, gun;
+    private final List<TransformedInstance> belt = new ArrayList<>();
 
     public MachineGunVisual(VisualizationContext context, T host, float partialTick) {
         super(context, host, partialTick);
@@ -45,7 +46,7 @@ public class MachineGunVisual<T extends OffsetBlockEntity & GunHost> extends Abs
 
     /** Whether Flywheel draws this host instead of the block entity renderer. */
     public static boolean handles(GunHost host) {
-        return host.gun().profile().flatMap(MachineGunRenderer::baked).filter(m -> !m.base().isEmpty()).isPresent();
+        return host.gun().profile().flatMap(p -> MachineGunRenderer.baked(p, host.gun().fittings())).filter(m -> !m.base().isEmpty()).isPresent();
     }
 
     @Override
@@ -71,6 +72,11 @@ public class MachineGunVisual<T extends OffsetBlockEntity & GunHost> extends Abs
         Vec3 pivot = shape.profile().pivot().scale(1 / 16.0);
         pose.translate(pivot.x - 0.5, pivot.y - 0.5, pivot.z - 0.5);
         set(base, pose);
+        List<GunModel.Quad> fed = MachineGunRenderer.beltFrame(shape.model(), g, partialTick);
+        for (int i = 0; i < belt.size(); i++) {
+            belt.get(i).handle().setVisible(shape.model().belt().get(i) == fed);
+            set(belt.get(i), pose);
+        }
         pose.mulPose(Axis.YP.rotationDegrees(-g.swivel(partialTick)));
         set(cradle, pose);
         pose.mulPose(Axis.XP.rotationDegrees(g.pitch(partialTick)));
@@ -85,7 +91,7 @@ public class MachineGunVisual<T extends OffsetBlockEntity & GunHost> extends Abs
         Optional<MachineGunProfile> profile = blockEntity.gun().profile();
         if (profile.isEmpty()) return null;
         MachineGunProfile p = profile.get();
-        GunModel.Baked model = MachineGunRenderer.baked(p).orElse(null);
+        GunModel.Baked model = MachineGunRenderer.baked(p, blockEntity.gun().fittings()).orElse(null);
         if (model == null || model.base().isEmpty()) return null;
         return new Shape(p, model, p.circles() ? MachineGunRenderer.ring(p, blockEntity.gun()) : null,
                 blockEntity.material());
@@ -95,12 +101,14 @@ public class MachineGunVisual<T extends OffsetBlockEntity & GunHost> extends Abs
         _delete();
         shown = shape;
         ring = base = cradle = gun = null;
+        belt.clear();
         if (shape == null) return;
         Cover paint = Cover.of(blockEntity);
         ring = instance(shape.ring(), paint);
         base = instance(shape.model().base(), paint);
         cradle = instance(shape.model().cradle(), paint);
         gun = instance(shape.model().gun(), paint);
+        for (List<GunModel.Quad> frame : shape.model().belt()) belt.add(instance(frame, paint));
         updateLight(0);
     }
 

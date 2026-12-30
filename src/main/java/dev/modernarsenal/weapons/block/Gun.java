@@ -11,6 +11,7 @@ import com.verr1.synaxis.foundation.ui.Unit;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.offset.OffsetBlockEntity;
 import dev.modernarsenal.weapons.Bullets;
+import dev.modernarsenal.weapons.Fittings;
 import dev.modernarsenal.weapons.MachineGunProfile;
 import dev.modernarsenal.weapons.MagazineItem;
 import dev.ryanhcode.sable.Sable;
@@ -92,6 +93,11 @@ public final class Gun {
     private static final CommandKey<Boolean> SET_FOLLOW_SIGHT = CommandKey.fromState(ModernArsenal.id("machine_gun/set_follow_sight"), FOLLOW_SIGHT);
     private static final StateKey<Double> RADIUS = StateKey.doubleKey(ModernArsenal.id("machine_gun/radius"), 6.5);
     private static final CommandKey<Double> SET_RADIUS = CommandKey.fromState(ModernArsenal.id("machine_gun/set_radius"), RADIUS);
+    private static final String[] FITTING_IDS = {"mirrored", "shield", "big_box", "tall"};
+    private static final List<StateKey<Boolean>> FITTING_KEYS = Arrays.stream(FITTING_IDS)
+            .map(id -> StateKey.bool(ModernArsenal.id("machine_gun/" + id), false)).toList();
+    private static final List<CommandKey<Boolean>> SET_FITTINGS = IntStream.range(0, FITTING_IDS.length)
+            .mapToObj(i -> CommandKey.fromState(ModernArsenal.id("machine_gun/set_" + FITTING_IDS[i]), FITTING_KEYS.get(i))).toList();
     private static final CommandKey<Unit> TAKE_BELT =
             CommandKey.of(ModernArsenal.id("machine_gun/take_belt"), StreamCodec.unit(Unit.INSTANCE));
     private static final StateKey<Integer> VARIANT = StateKey.integer(ModernArsenal.id("machine_gun/variant"), 0);
@@ -125,6 +131,11 @@ public final class Gun {
     private final float[] drives = {Float.NaN, Float.NaN, Float.NaN, Float.NaN};
     private float sensitivity = 1;
     private boolean followSight = true;
+    private Fittings fittings = Fittings.DEFAULT;
+    /** Links the belt has moved since loading, on the client while the gun fires. */
+    private double beltTravel;
+    private double prevBeltTravel;
+    private int feedTicks;
     private float targetYaw;
     private float targetPitch;
     private float heat;
@@ -191,6 +202,7 @@ public final class Gun {
      */
     private MachineGunProfile onMount(MachineGunProfile p) {
         p = p.withDrives(drive(p, 0), drive(p, 1), drive(p, 2), drive(p, 3));
+        if (p.mount() == MachineGunProfile.Mount.STATION && fittings.tall()) p = p.withPivot(p.pivot().add(0, Fittings.RISE, 0));
         if (!p.circles()) return p;
         if (!Float.isNaN(radius)) {
             // the pivot keeps its height and its side of the centre, only its distance changes
@@ -242,6 +254,23 @@ public final class Gun {
     public void useRates(float yawRate, float pitchRate) {
         drives[0] = yawRate;
         drives[2] = pitchRate;
+    }
+
+    /** How a station is put together; every other mount keeps the default, which its model does not mention. */
+    public Fittings fittings() {
+        return fittings;
+    }
+
+    private void setFitting(int i, boolean on) {
+        int bit = 1 << i;
+        fittings = Fittings.of(on ? fittings.bits() | bit : fittings.bits() & ~bit);
+        stateDirty.accept(FITTING_KEYS.get(i));
+        syncGun();
+    }
+
+    /** How far the belt has moved, links. */
+    public double beltTravel(float partialTick) {
+        return Mth.lerp(partialTick, prevBeltTravel, beltTravel);
     }
 
     /** Mouse multiplier for a gunner standing behind the gun. */
@@ -302,6 +331,11 @@ public final class Gun {
                     .validate(v -> v != null && v >= 0 && v <= DRIVE_MAX[at])
                     .bind(() -> (double) chosen().map(p -> drive(p, at)).orElse(0F), v -> setDrive(at, v.floatValue()));
         }
+        for (int i = 0; i < FITTING_IDS.length; i++) {
+            int at = i;
+            builder.field(FITTING_KEYS.get(i)).runtime().editable().sync(SyncTarget.UI).validate(v -> v != null)
+                    .bind(() -> (fittings.bits() >> at & 1) != 0, v -> setFitting(at, v));
+        }
         builder.field(SENSITIVITY).runtime().editable().sync(SyncTarget.UI)
                 .validate(v -> v != null && v >= MIN_SENSITIVITY && v <= MAX_SENSITIVITY)
                 .bind(() -> (double) sensitivity, v -> {
@@ -332,6 +366,7 @@ public final class Gun {
         commands.registerSetField(SET_ARC_CENTER, ARC_CENTER);
         commands.registerSetField(SET_RADIUS, RADIUS);
         for (int i = 0; i < DRIVE_IDS.length; i++) commands.registerSetField(SET_DRIVES.get(i), DRIVE_KEYS.get(i));
+        for (int i = 0; i < FITTING_IDS.length; i++) commands.registerSetField(SET_FITTINGS.get(i), FITTING_KEYS.get(i));
         commands.registerSetField(SET_SENSITIVITY, SENSITIVITY);
         commands.registerSetField(SET_FOLLOW_SIGHT, FOLLOW_SIGHT);
     }
@@ -348,6 +383,15 @@ public final class Gun {
                             i -> MachineGunProfile.name(all.get(i))))
                     .id("variant").label(Component.translatable("weapons.modernarsenal.ui.variant"))
                     .valueTooltip(Component.translatable("weapons.modernarsenal.ui.variant.tooltip")).command(SET_VARIANT);
+        }
+    }
+
+    /** What a station is put together from, as a group of the page being built. */
+    public void fittingsUi(UiSchema.Builder ui) {
+        ui.group("fittings", Component.translatable("weapons.modernarsenal.ui.fittings"));
+        for (int i = 0; i < FITTING_IDS.length; i++) {
+            ui.toggle(FITTING_KEYS.get(i)).id(FITTING_IDS[i]).label(Component.translatable("weapons.modernarsenal.ui." + FITTING_IDS[i]))
+                    .valueTooltip(Component.translatable("weapons.modernarsenal.ui." + FITTING_IDS[i] + ".tooltip")).command(SET_FITTINGS.get(i));
         }
     }
 
@@ -602,9 +646,17 @@ public final class Gun {
                 pitch = p.clampPitch(pitch + holdPitch);
             }
             drive(p);
+            if (level() != null && level().isClientSide) feed(p);
             if (level() instanceof ServerLevel server) serverTick(server, p);
         });
         holdYaw = holdPitch = 0;
+    }
+
+    private void feed(MachineGunProfile p) {
+        prevBeltTravel = beltTravel;
+        if (feedTicks <= 0) return;
+        feedTicks--;
+        beltTravel += p.rpm() / 1200.0;
     }
 
     /**
@@ -810,6 +862,7 @@ public final class Gun {
         if (!Float.isNaN(radius)) tag.putFloat("radius", radius);
         for (int i = 0; i < DRIVE_IDS.length; i++) if (!Float.isNaN(drives[i])) tag.putFloat(DRIVE_IDS[i], drives[i]);
         if (sensitivity != 1) tag.putFloat("sensitivity", sensitivity);
+        if (!fittings.equals(Fittings.DEFAULT)) tag.putInt("fittings", fittings.bits());
         if (!followSight) tag.putBoolean("ignoreSight", true);
         if (!Float.isNaN(arcMin)) tag.putFloat("arcMin", arcMin);
         if (!Float.isNaN(arcMax)) tag.putFloat("arcMax", arcMax);
@@ -835,6 +888,7 @@ public final class Gun {
         radius = tag.contains("radius") ? tag.getFloat("radius") : Float.NaN;
         for (int i = 0; i < DRIVE_IDS.length; i++) drives[i] = tag.contains(DRIVE_IDS[i]) ? tag.getFloat(DRIVE_IDS[i]) : Float.NaN;
         sensitivity = tag.contains("sensitivity") ? tag.getFloat("sensitivity") : 1;
+        fittings = tag.contains("fittings") ? Fittings.of(tag.getInt("fittings")) : Fittings.DEFAULT;
         followSight = !tag.getBoolean("ignoreSight");
         arcMin = tag.contains("arcMin") ? tag.getFloat("arcMin") : Float.NaN;
         arcMax = tag.contains("arcMax") ? tag.getFloat("arcMax") : Float.NaN;
@@ -842,6 +896,8 @@ public final class Gun {
             targetYaw = tag.getFloat("targetYaw");
             targetPitch = tag.getFloat("targetPitch");
         }
+        // the server sends a hot gun every few ticks: hotter than last time means it is firing
+        if (clientPacket && tag.getFloat("heat") > heat) feedTicks = SYNC_INTERVAL + 1;
         heat = tag.getFloat("heat");
         overheated = tag.getBoolean("overheated");
         magazine = tag.contains("magazine") ? ItemStack.parseOptional(registries, tag.getCompound("magazine")) : ItemStack.EMPTY;

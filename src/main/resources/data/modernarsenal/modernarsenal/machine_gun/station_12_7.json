@@ -1,6 +1,6 @@
 {
   "mount": "station",
-  "model": "m151_protector",
+  "model": "station_12_7",
   "caliber": "12_7",
   "round": "createbigcannons:machine_gun_round",
   "sound": "modernarsenal:kord_fire",
@@ -30,13 +30,13 @@
   },
   "pivot": [
     8,
-    25.4,
+    22.4,
     8
   ],
-  "muzzle": 2.17,
+  "muzzle": 2.66,
   "sight": [
     0,
-    -0.43,
-    -0.93
+    -0.464,
+    -0.8
   ]
 }

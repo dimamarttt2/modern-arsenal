@@ -112,7 +112,7 @@ public final class Fcs {
                 case "point" -> point(channel(r.text(0)));
                 case "locked" -> locked(channel(r.text(0)));
                 case "unlock" -> unlock(channel(r.text(0)));
-                case "launched" -> launched(r.number(0, 128));
+                case "launched" -> launched();
                 case "steer" -> steer(r.text(0), r.vec(1), r.number(2, 250));
                 case "solve" -> solve(r.key(), gun(r.text(0)), r.vec(1));
                 case "impact" -> impact(gun(r.text(0)));
@@ -265,17 +265,20 @@ public final class Fcs {
             return new Object[]{true};
         }
 
-        private Object[] launched(double range) {
-            SubLevel own = Sable.HELPER.getContaining(level, luacuit.pos());
-            Vec3 here = Vec3.atCenterOf(luacuit.pos());
-            if (own != null) here = own.logicalPose().transformPosition(here);
-            return AtgmScript.launched(level, here, range).map(m -> new Object[]{m.getUUID().toString()}).orElse(null);
+        /** The blocks this Luacuit's cables reach. */
+        private List<BlockPos> cabled() {
+            return LuacuitCables.get(level).of(luacuit.pos()).stream().map(LuacuitCables.Cable::pos).filter(level::isLoaded).toList();
+        }
+
+        private Object[] launched() {
+            return AtgmScript.launched(level, cabled()).map(m -> new Object[]{m.getUUID().toString()}).orElse(null);
         }
 
         /** An order to a missile; its position, direction and speed (blocks a second) back, nil once it is gone. */
         private Object[] steer(String id, Vec3 point, double speed) {
             UUID uuid = UUID.fromString(id);
-            if (!(level.getEntity(uuid) instanceof AtgmMissile missile)) return null;
+            // never someone else's missile: its launcher has to be on a cable
+            if (!(level.getEntity(uuid) instanceof AtgmMissile missile) || !AtgmScript.from(level, uuid, cabled())) return null;
             AtgmScript.order(level, uuid, point, speed / 20);
             Vec3 velocity = missile.getDeltaMovement();
             return new Object[]{missile.position(), velocity.normalize(), velocity.length() * 20};

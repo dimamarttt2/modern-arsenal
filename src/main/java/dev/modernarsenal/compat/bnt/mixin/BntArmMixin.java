@@ -1,5 +1,6 @@
 package dev.modernarsenal.compat.bnt.mixin;
 
+import dev.modernarsenal.compat.bnt.ArmRide;
 import dev.modernarsenal.compat.bnt.TuningOverride;
 import dev.qwxon.bitsntracks.content.suspension.BntSuspension;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -22,7 +23,6 @@ public abstract class BntArmMixin {
         BntSuspension.Arm a = cir.getReturnValue();
         if (a == null || !(be instanceof TuningOverride o) || o.modernarsenal$ride() == 0) return;
         double ride = Math.max(-a.downCap(), Math.min(a.upCap(), a.ride() + o.modernarsenal$ride()));
-        cir.setReturnValue(new BntSuspension.Arm(a.across(), a.side(), a.reachAcross(), a.reachUp(), a.length(),
-                a.upCap(), a.downCap(), ride));
+        cir.setReturnValue(ArmRide.with(a, ride));
     }
 }

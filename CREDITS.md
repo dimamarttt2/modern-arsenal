@@ -6,9 +6,15 @@ Parts of this repository are based on other people's work. They stay under their
 |---|---|---|---|
 | Synaxis (`libs/maven`, bundled in the jar) | [Synaxis](https://modrinth.com/mod/synaxis) | Rew1nd | see the licence inside its jar |
 | Kord firing sound and the first Kord and PKT models | WarBlock (`smokelauncher`) | aboba | MIT |
-| CROWS station `m2_crows` (converted and simplified) | [M153 CROWS](https://sketchfab.com/3d-models/m153-crows-98b0d9a8ee964b2d9f37ea937e2abc05) | Tejas V. | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
-| Katlanit station `katlanit` (converted and simplified) | [Namer APC](https://sketchfab.com/3d-models/namer-apc-e549e40c711940eba0b51e6168e25f24) | 42manako | [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) |
-| T-90M commander's station `t90m_kord` (converted and simplified) | T-90M "Breakthrough" | Pr0st0Danya | build with photos |
-| Protector station `m151_protector` (converted and simplified) | "RWS Kongsberg M151 Protector with M2" | not known yet | not known yet |
 
 If something here is yours and is credited wrongly, or should not be here, open an issue.
+
+## MIT licence (WarBlock)
+
+Copyright (c) aboba
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the "Software"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.

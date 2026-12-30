@@ -1,5 +1,8 @@
 package dev.modernarsenal.weapons.atgm.launcher;
 
+import java.util.UUID;
+import java.util.Optional;
+import dev.modernarsenal.weapons.atgm.AtgmScript;
 import dev.modernarsenal.optics.bus.PortRegistration;
 import dev.modernarsenal.weapons.WeaponsRegistries;
 import net.minecraft.core.particles.ParticleOptions;
@@ -384,7 +387,9 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
             ItemStack missile = items.getStackInSlot(i);
             if (missile.isEmpty()) continue;
             Vec3[] muzzle = muzzle(server, i);
-            if (Atgm.launch(server, muzzle[0], muzzle[1], missile, null, muzzle[2]).isEmpty()) return false;
+            Optional<UUID> launched = Atgm.launch(server, muzzle[0], muzzle[1], missile, null, muzzle[2]);
+            if (launched.isEmpty()) return false;
+            AtgmScript.launchedFrom(server, launched.get(), groupPositions());
             backblast(server, muzzle[0], muzzle[1]);
             items.setStackInSlot(i, ItemStack.EMPTY);
             lastLaunch = server.getGameTime();

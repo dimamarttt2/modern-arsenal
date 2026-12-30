@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.modernarsenal.offset.client.Cover;
+import dev.modernarsenal.weapons.Fittings;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
 import org.jetbrains.annotations.Nullable;
@@ -14,6 +15,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.function.IntPredicate;
 
 /**
  * A machine gun built from boxes and prisms, from {@code assets/<ns>/gun_models/<model>.json}: parts in a colour the
@@ -24,11 +26,13 @@ import java.util.Map;
  * the gun's swivel on its carriage; a part marked {@code post} reaches down to the floor under the pivot. Parts in
  * a colour the palette lists under {@code material} take the texture of the material the mount is covered with.
  * A part may also be a mesh: {@code vertices} and {@code faces} (3 or 4 vertex indices each), drawn from both sides
- * unless {@code closed} (wound counter-clockwise seen from outside); a mesh has no role.
+ * unless {@code closed} (wound counter-clockwise seen from outside); a mesh has no role and gets no bevels. A part
+ * with {@code when} is there only with that fitting of a station ({@link Fittings#has}). {@code belt} is the
+ * cartridge belt as a few frames of one link's travel; it turns with the mount.
  *
  * @param muzzle the muzzle's distance ahead of the trunnion, mm
  */
-public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cradle, List<Part> base) {
+public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cradle, List<Part> base, List<List<Part>> belt) {
 
     public enum Role { NONE, BARREL, MUZZLE, POST }
 
@@ -38,7 +42,7 @@ public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cra
      * of {@code faces} (corners in order; null for the others).
      */
     public record Part(boolean prism, Vector3f from, Vector3f to, Vector3f rotate, float r0, float r1, int sides,
-                       int color, boolean paint, Role role, List<Vector3f[]> faces, boolean closed) {}
+                       int color, boolean paint, Role role, List<Vector3f[]> faces, boolean closed, String when) {}
 
     /**
      * One face: four corners in model pixels and the outward normal; a triangle repeats its last corner. A painted face
@@ -81,7 +85,7 @@ public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cra
             if (i == steps - 1 && to - from < 360) quad(faces, at(b + Math.PI / 2, 1, 0), color, ib, ob, oB, iB);
         }
         List<Quad> out = new ArrayList<>();
-        paint(out, faces, Collections.nCopies(faces.size(), 0), false);
+        paint(out, faces, Collections.nCopies(faces.size(), 0), part -> false);
         return List.copyOf(out);
     }
 
@@ -93,20 +97,22 @@ public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cra
     private static final float BEVEL = 0.4F;
 
     /** The faces of each group, in model pixels about the pivot. */
-    public record Baked(List<Quad> base, List<Quad> cradle, List<Quad> gun) {}
+    public record Baked(List<Quad> base, List<Quad> cradle, List<Quad> gun, List<List<Quad>> belt) {}
 
     /**
      * The faces for a profile whose muzzle is {@code muzzlePx} model pixels ahead of the pivot and whose mount stands
      * {@code floorPx} below it.
      */
-    public Baked bake(float muzzlePx, float floorPx) {
+    public Baked bake(float muzzlePx, float floorPx, Fittings fittings) {
         float k = scale * 16 / 1000F;
         float shift = muzzlePx / k - muzzle;
         float floor = -floorPx / k;
-        return new Baked(bake(base, k, shift, floor), bake(cradle, k, shift, floor), bake(gun, k, shift, floor));
+        return new Baked(bake(base, k, shift, floor, fittings), bake(cradle, k, shift, floor, fittings),
+                bake(gun, k, shift, floor, fittings), belt.stream().map(f -> bake(f, k, shift, floor, fittings)).toList());
     }
 
-    private static List<Quad> bake(List<Part> parts, float k, float shift, float floor) {
+    private static List<Quad> bake(List<Part> all, float k, float shift, float floor, Fittings fittings) {
+        List<Part> parts = all.stream().filter(p -> fittings.has(p.when)).toList();
         List<Quad> out = new ArrayList<>(), painted = new ArrayList<>();
         List<Integer> of = new ArrayList<>();
         for (int i = 0; i < parts.size(); i++) {
@@ -134,22 +140,37 @@ public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cra
             for (Quad q : part) {
                 for (Vector3f c : q.corners) c.mul(k);
             }
+            if (fittings.mirrored()) part.replaceAll(GunModel::mirror);
             if (p.paint) {
                 painted.addAll(part);
                 of.addAll(Collections.nCopies(part.size(), i));
-            } else for (Quad q : part) out.addAll(bevel(q));
+            } else if (p.faces != null) out.addAll(part);
+            else for (Quad q : part) out.addAll(bevel(q));
         }
-        paint(out, painted, of, true);
+        paint(out, painted, of, part -> parts.get(part).faces == null);
         return List.copyOf(out);
     }
 
     /** Gives painted faces the extent of the patch they are in: a cover is laid over it whole ({@link Cover}). */
-    private static void paint(List<Quad> out, List<Quad> faces, List<Integer> parts, boolean bevel) {
+    private static void paint(List<Quad> out, List<Quad> faces, List<Integer> parts, IntPredicate bevel) {
         float[][] extents = Cover.extents(faces.stream().map(Quad::blocks).toList(), faces.stream().map(Quad::normal).toList(), parts);
         for (int i = 0; i < extents.length; i++) {
             Quad q = faces.get(i);
-            for (Quad piece : bevel ? bevel(q) : List.of(q)) out.add(new Quad(piece.corners, piece.normal, piece.color, extents[i], piece.light));
+            for (Quad piece : bevel.test(parts.get(i)) ? bevel(q) : List.of(q)) out.add(new Quad(piece.corners, piece.normal, piece.color, extents[i], piece.light));
         }
+    }
+
+    private static Quad mirror(Quad q) {
+        Vector3f[] c = q.corners;
+        Vector3f[] out = new Vector3f[4];
+        // the first corner stays first, so a triangle still repeats its last one
+        for (int i = 0; i < 4; i++) out[i] = new Vector3f(c[(4 - i) % 4]).mul(-1, 1, 1);
+        if (c[2].equals(c[3])) {
+            out[1] = new Vector3f(c[2]).mul(-1, 1, 1);
+            out[2] = new Vector3f(c[1]).mul(-1, 1, 1);
+            out[3] = new Vector3f(out[2]);
+        }
+        return new Quad(out, new Vector3f(q.normal).mul(-1, 1, 1), q.color, q.extent, q.light);
     }
 
     /**
@@ -284,19 +305,33 @@ public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cra
         if (muzzle <= 0) throw new IllegalArgumentException("a gun model needs its muzzle");
         return new GunModel(scale, muzzle, group(json, "parts", parent == null ? List.of() : parent.gun, palette),
                 group(json, "cradle", parent == null ? List.of() : parent.cradle, palette),
-                group(json, "base", parent == null ? List.of() : parent.base, palette));
+                group(json, "base", parent == null ? List.of() : parent.base, palette),
+                belt(json, parent == null ? List.of() : parent.belt, palette));
+    }
+
+    private static List<List<Part>> belt(JsonObject json, List<List<Part>> inherited, Palette palette) {
+        if (!json.has("belt")) return inherited;
+        List<List<Part>> frames = new ArrayList<>();
+        for (JsonElement frame : GsonHelper.getAsJsonArray(json, "belt")) frames.add(parts(frame.getAsJsonArray(), palette));
+        return List.copyOf(frames);
+    }
+
+    private static List<Part> parts(JsonArray json, Palette palette) {
+        List<Part> parts = new ArrayList<>();
+        for (JsonElement e : json) parts.add(part(e.getAsJsonObject(), palette));
+        return parts;
     }
 
     private static List<Part> group(JsonObject json, String key, List<Part> inherited, Palette palette) {
         List<Part> parts = new ArrayList<>(inherited);
-        if (json.has(key)) {
-            for (JsonElement e : GsonHelper.getAsJsonArray(json, key)) parts.add(part(e.getAsJsonObject(), palette));
-        }
+        if (json.has(key)) parts.addAll(parts(GsonHelper.getAsJsonArray(json, key), palette));
         return List.copyOf(parts);
     }
 
     private static Part part(JsonObject p, Palette palette) {
         String color = GsonHelper.getAsString(p, "color");
+        String when = GsonHelper.getAsString(p, "when", "");
+        Fittings.DEFAULT.has(when);
         if (p.has("faces")) {
             List<Vector3f> vertices = new ArrayList<>();
             for (JsonElement v : GsonHelper.getAsJsonArray(p, "vertices")) vertices.add(vec(v.getAsJsonArray()));
@@ -308,7 +343,7 @@ public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cra
                 faces.add(corners);
             }
             return new Part(false, new Vector3f(), new Vector3f(), new Vector3f(), 0, 0, 0, color(color, palette),
-                    palette.painted(color), Role.NONE, List.copyOf(faces), GsonHelper.getAsBoolean(p, "closed", false));
+                    palette.painted(color), Role.NONE, List.copyOf(faces), GsonHelper.getAsBoolean(p, "closed", false), when);
         }
         boolean prism = p.has("r") || p.has("r0");
         float r0 = GsonHelper.getAsFloat(p, "r0", GsonHelper.getAsFloat(p, "r", 0));
@@ -316,7 +351,7 @@ public record GunModel(float scale, float muzzle, List<Part> gun, List<Part> cra
                 p.has("rotate") ? vec(GsonHelper.getAsJsonArray(p, "rotate")) : new Vector3f(), r0,
                 GsonHelper.getAsFloat(p, "r1", r0), GsonHelper.getAsInt(p, "sides", 8),
                 color(color, palette), palette.painted(color),
-                Role.valueOf(GsonHelper.getAsString(p, "role", "none").toUpperCase()), null, true);
+                Role.valueOf(GsonHelper.getAsString(p, "role", "none").toUpperCase()), null, true, when);
     }
 
     private static int color(String name, Palette palette) {

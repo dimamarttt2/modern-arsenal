@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.JsonElement;
 import com.mojang.logging.LogUtils;
 import dev.modernarsenal.ModernArsenal;
+import dev.modernarsenal.weapons.Fittings;
 import dev.modernarsenal.weapons.MachineGunProfile;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
@@ -53,11 +54,12 @@ public final class GunModels extends SimpleJsonResourceReloadListener {
     }
 
     /** The profile's model, baked for its muzzle and for a mount {@code floorPx} below the pivot; empty when no pack has it. */
-    public static Optional<GunModel.Baked> baked(MachineGunProfile p, float floorPx) {
+    public static Optional<GunModel.Baked> baked(MachineGunProfile p, float floorPx, Fittings fittings) {
         GunModel model = models.get(p.model());
         if (model == null) return Optional.empty();
         float muzzle = p.muzzle() * 16;
-        return Optional.of(BAKED.computeIfAbsent(p.model() + "@" + muzzle + "@" + floorPx, k -> model.bake(muzzle, floorPx)));
+        return Optional.of(BAKED.computeIfAbsent(p.model() + "@" + muzzle + "@" + floorPx + "@" + fittings.bits(),
+                k -> model.bake(muzzle, floorPx, fittings)));
     }
 
     @Override

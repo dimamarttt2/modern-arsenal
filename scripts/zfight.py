@@ -90,7 +90,7 @@ def fights(faces):
             continue
         d = sum(n[k] * f[0][0][k] for k in range(3))
         key = tuple(round(c, 2) for c in n)
-        drop = max(range(3), key=lambda k: abs(n[k]))
+        drop = max(range(3), key=lambda k: abs(key[k]))  # rounded: at 45 degrees both faces must drop the same axis
         flat = [(p[(drop + 1) % 3], p[(drop + 2) % 3]) for p in f[0]]
         box = (min(p[0] for p in flat), min(p[1] for p in flat), max(p[0] for p in flat), max(p[1] for p in flat))
         groups.setdefault(key, []).append((d, flat, box, f))

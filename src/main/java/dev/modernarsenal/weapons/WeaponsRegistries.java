@@ -52,7 +52,7 @@ public final class WeaponsRegistries {
     public static final DeferredBlock<MachineGunBlock> RAIL_MG = MARegistries.BLOCKS.registerBlock("rail_machine_gun",
             p -> new MachineGunBlock(p, MachineGunBlock.RING, MachineGunProfile.Mount.RAIL, "7_62", "m240_skate"), METAL);
     public static final DeferredBlock<MachineGunBlock> STATION_MG = MARegistries.BLOCKS.registerBlock("weapon_station",
-            p -> new MachineGunBlock(p, Block.box(2, 0, 2, 14, 14, 14), MachineGunProfile.Mount.STATION, "12_7", "m2_crows"), METAL);
+            p -> new MachineGunBlock(p, Block.box(2, 0, 2, 14, 14, 14), MachineGunProfile.Mount.STATION, "12_7", "station_12_7"), METAL);
     /** The variant a machine gun item carries. */
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<ResourceLocation>> VARIANT =
             MARegistries.DATA_COMPONENTS.registerComponentType("variant",

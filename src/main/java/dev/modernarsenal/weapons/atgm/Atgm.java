@@ -127,6 +127,7 @@ public final class Atgm {
 
     static void gone(UUID missile) {
         CHANNELS.remove(missile);
+        AtgmScript.gone(missile);
     }
 
     static Guide guide() {

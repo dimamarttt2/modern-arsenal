@@ -157,6 +157,16 @@ Jade нужен как API: подсказка с бронёй блока (FEATU
 - Synaxis 1.6.3: чужому BE лицо Synaxis даёт `foundation.blockentity.NetworkBlockEntityAccess` (миксином, как `CbcMountNetworkMixin`): `networkSupport()`, `uiSchema()`, `canPlayerUse`, тик и `write`/`read` через `NetworkBlockEntitySupport` (`afterServerTick`, `writeAfterSuper`, `readAfterSuper`). Экран открывает `openSettings(ServerPlayer)` → LDLib `BlockUIMenuType.openUI`, а тот требует, чтобы **блок** был `BlockUIMenuType$BlockUI`. Готовая реализация — `foundation.ui.ldlib.NetworkBlockEntityBlockUi` (default `createUI`, `stillValid`, `getUIDisplayName`); вешается миксином на класс блока (`CbcMountBlockUiMixin`).
 - BnT CE: высоту катка в покое физика берёт из `BntSuspension.arm(BlockEntity)` → `Arm.ride` (сжатие пружины = m·g/k + rise − ride), с пределами `upCap` / `downCap`. `BntArmMixin` сдвигает `ride` на значение с шины (`TuningOverride.modernarsenal$ride`) — это гидропневматика по высоте.
 
+### Сборка 6.9.6 и BnT 3.2.0 (по jar и исходникам, 2026-12-30)
+
+- 6.9.6 (zip, 124 мода): BnT 3.0.4, aeronautics 1.3.3, sable 2.0.6, vestalihy 2.6.0, shaolib 0.1.3, let_it_walk 1.0.0; Synaxis остался 1.5.0, `synaxis_patchpack` 1.0.0 на месте. Убраны tfmg, cbc-realistic-ballistics, cbcmsmwcompat. Наш код компилируется с этими jar, цели миксинов на месте; миксины к убранным модам необязательные. В игре не запускали.
+- Аддоны сборки (control_engineering 1.4.8a, synaxisplus 1.0.10, synaxis_limits 1.0.1, synaxis-dbw-labels) не ссылаются на классы и методы, которых нет в Synaxis 1.7.0.
+- BnT 3.0.4: `BntTuning`, `Arm` и `KineticBlockEntityPhysicsAccess`, на которых стоит `TrackPort`, для нас не изменились.
+- BnT 3.2.0 (28.12.2026, в 6.9.6 его нет): у record `BntSuspension.Arm` девятое поле `Vec3 up`. Поэтому `ArmRide` копирует его по компонентам и годится для любой версии (проверено запуском на 3.0.0 и 3.2.0); до 0.38.0 мод на 3.2.0 падал бы с `NoSuchMethodError` при записи `travel` или `pitch`.
+- BnT 3.2.0, блок Suspension Controller (`BntSuspensionControllerBlockEntity`): каналы `HEIGHT`, `PITCH`, `ROLL`, каждый −1…1; источник — ползунок (16 шагов), редстоун (сзади высота, справа от водителя тангаж, слева крен; 8 — нейтраль) или `program(owner, channel, value)` / `releaseProgram(owner)`, через которые работает CC-периферия `suspension_controller`. Скорость хода — `|об/мин| / 256 × 0,08` за тик, без вращения стоит. Действует на все катки с подвеской своего тела через `BntRideControl.adjust` внутри `arm(BlockEntity)`. Своего порта Synaxis у блока нет, его даёт наш `SuspensionControllerPort` (`bnt_suspension`), только при BnT ≥ 3.2.0. Если на той же машине есть и `bnt_track`, сдвиги складываются.
+- Компилируем с BnT 3.2.0 с Modrinth (`bits_n_tracks_version`), а не с версией из сборки: классы контроллера можно трогать только из `BntCompat.Controller` и `SuspensionControllerPort`.
+- Synaxis: имена входов и выходов порта не должны совпадать (`Duplicate component port`). Неподключённый вход Plant Proxy каждый тик пишет значение по умолчанию; NaN по умолчанию значит «не управляется».
+
 ### Тепловизор Vestalihy 2.5.6 (по jar, 2026-12-01)
 
 - Вкл/выкл: `com.vestalihy.client.AimingHandler.isThermalVisionActive()`.

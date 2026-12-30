@@ -133,10 +133,11 @@ public class WeaponStationBlockEntity extends OpticsModuleBlockEntity implements
         gun.followSightUi(ui);
     }
 
-    /** The belt and the variant on the main page. */
+    /** The belt, the variant and the fittings on the main page. */
     @Override
     protected void mainUi(UiSchema.Builder ui) {
         gun.beltUi(ui);
+        gun.fittingsUi(ui);
     }
 
     @Override
