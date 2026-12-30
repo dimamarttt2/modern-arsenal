@@ -6,6 +6,8 @@ import dev.modernarsenal.compat.Integrations;
 import dev.modernarsenal.optics.ballistics.FarShells;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import dev.modernarsenal.core.module.Modules;
+import dev.modernarsenal.client.ItemTooltips;
+import dev.modernarsenal.client.StationClicks;
 import dev.modernarsenal.offset.OffsetFeature;
 import dev.modernarsenal.registry.MARegistries;
 import dev.modernarsenal.synaxis.PlantPorts;
@@ -13,6 +15,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.fml.config.ModConfig;
 import org.slf4j.Logger;
 
@@ -27,6 +30,10 @@ public final class ModernArsenal {
         container.registerConfig(ModConfig.Type.SERVER, MAConfig.SERVER_SPEC);
         MARegistries.register(modBus);
         PlantPorts.init(modBus);
+        if (FMLEnvironment.dist.isClient()) {
+            StationClicks.init();
+            ItemTooltips.init(modBus);
+        }
         OffsetFeature.init(modBus);
         Modules.init(modBus);
         FarShells.init(modBus);

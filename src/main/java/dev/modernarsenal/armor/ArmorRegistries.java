@@ -79,6 +79,8 @@ public final class ArmorRegistries {
     public static final DeferredItem<EraCellItem> ERA_CELL_DUAL = cell("dual");
     public static final DeferredItem<EraCellItem> ERA_CELL_CUTTER = cell("cutter");
     public static final DeferredItem<EraCellItem> ERA_CELL_VOLLEY = cell("volley");
+    public static final List<DeferredItem<EraCellItem>> CELLS =
+            List.of(ERA_CELL_PLATES, ERA_CELL_HEAVY, ERA_CELL_DUAL, ERA_CELL_CUTTER, ERA_CELL_VOLLEY);
 
     public static final DeferredItem<Item> EXPLOSIVE_MIX = MARegistries.ITEMS.registerSimpleItem("explosive_mix");
     public static final DeferredItem<Item> EXPLOSIVE_SHEET = MARegistries.ITEMS.registerSimpleItem("explosive_sheet");
@@ -91,8 +93,7 @@ public final class ArmorRegistries {
     }
 
     public static List<EraCellItem> cells() {
-        return List.of(ERA_CELL_PLATES.get(), ERA_CELL_HEAVY.get(), ERA_CELL_DUAL.get(), ERA_CELL_CUTTER.get(),
-                ERA_CELL_VOLLEY.get());
+        return CELLS.stream().map(DeferredItem::get).toList();
     }
 
     public static List<EraStandItem> stands() {

@@ -113,7 +113,7 @@ public class EraNodeBlockEntity extends BlockEntity {
     }
 
     /** The parts to change in place, for a batch of edits; {@link #commit()} after. */
-    List<EraPart> editable() {
+    public List<EraPart> editable() {
         return parts;
     }
 

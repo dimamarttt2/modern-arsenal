@@ -16,14 +16,11 @@
     },
     "P": {
       "item": "create:precision_mechanism"
-    },
-    "W": {
-      "item": "qmodeling:workspace"
     }
   },
   "pattern": [
     "GAG",
-    "PWP"
+    "P P"
   ],
   "result": {
     "id": "modernarsenal:vertical_mount",

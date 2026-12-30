@@ -59,7 +59,7 @@ import java.util.Optional;
  */
 public final class ConnectorOverlay {
 
-    private static final float OUTLINE = 1 / 16F;
+    public static final float OUTLINE = 1 / 16F;
     private static final float ARROW = 1 / 16F;
     private static final int WHITE = 0xFFFFFF;
     private static final int LIGHT = 0xF000F0;
@@ -79,7 +79,7 @@ public final class ConnectorOverlay {
         NeoForge.EVENT_BUS.addListener(ConnectorOverlay::onRender);
     }
 
-    static int color(LinkType type) {
+    public static int color(LinkType type) {
         return switch (type) {
             case MODULE -> 0x7FCDE0;
             case TURRET_BEARING -> 0xFFAA33;
@@ -130,31 +130,38 @@ public final class ConnectorOverlay {
         Optional<ItemStack> stack = connector();
         if (mc.options.hideGui || mc.level == null || stack.isEmpty() || SightSession.active()) return;
         ConnectorTool tool = OpticsConnectorItem.tool(stack.get());
+        LinkType mode = OpticsConnectorItem.mode(stack.get());
+        switch (tool) {
+            case ATGM -> hud(graphics, tool, mode, OpticsConnectorItem.pickedLauncher(stack.get()) != null, 0, 0);
+            case MOUNT -> hud(graphics, tool, mode, OpticsConnectorItem.pickedMount(stack.get()) != null, 0, 0);
+            case OPTICS -> {
+                BlockPos picked = OpticsConnectorItem.pickedSight(stack.get());
+                if (picked == null || !(mc.level.getBlockEntity(picked) instanceof SightBlockEntity sight)) {
+                    hud(graphics, tool, mode, false, 0, 0);
+                } else {
+                    int number = OpticsConnectorItem.activeStation(sight, stack.get()).map(s -> OpticsConnectorItem.number(sight, s)).orElse(1);
+                    hud(graphics, tool, mode, true, number, sight.stations().size());
+                }
+            }
+        }
+    }
+
+    /** {@code picked}: the sight, first launcher or mount is chosen; {@code channel} of {@code channels} is the active one. */
+    public static void hud(GuiGraphics graphics, ConnectorTool tool, LinkType mode, boolean picked, int channel, int channels) {
         int y = graphics.guiHeight() - 100;
         hudLine(graphics, y - 11, Component.translatable("optics.modernarsenal.connector.tool", Component.translatable(tool.translationKey())),
                 Component.translatable("optics.modernarsenal.hud.tool_hint"), tool.color);
         if (tool != ConnectorTool.OPTICS) {
-            BlockPos first = tool == ConnectorTool.ATGM ? OpticsConnectorItem.pickedLauncher(stack.get()) : OpticsConnectorItem.pickedMount(stack.get());
             hudLine(graphics, y, Component.translatable("optics.modernarsenal.hud." + (tool == ConnectorTool.ATGM ? "atgm" : "mount")
-                    + (first == null ? "_first" : "_next")), null, WHITE);
+                    + (picked ? "_next" : "_first")), null, WHITE);
             return;
         }
-        LinkType mode = OpticsConnectorItem.mode(stack.get());
-        Component type = Component.translatable("optics.modernarsenal.hud.type", Component.translatable(mode.translationKey()));
-        Component module;
-        Component moduleHint = null;
-        BlockPos picked = OpticsConnectorItem.pickedSight(stack.get());
-        if (picked == null || !(mc.level.getBlockEntity(picked) instanceof SightBlockEntity sight)) {
-            module = Component.translatable("optics.modernarsenal.hud.no_sight");
-        } else if (sight.stations().isEmpty()) {
-            module = Component.translatable("optics.modernarsenal.hud.no_module");
-        } else {
-            int number = OpticsConnectorItem.activeStation(sight, stack.get()).map(s -> OpticsConnectorItem.number(sight, s)).orElse(1);
-            module = Component.translatable("optics.modernarsenal.hud.module", number, sight.stations().size());
-            moduleHint = Component.translatable("optics.modernarsenal.hud.module_hint");
-        }
-        hudLine(graphics, y, type, Component.translatable("optics.modernarsenal.hud.type_hint"), color(mode));
-        hudLine(graphics, y + 11, module, moduleHint, color(LinkType.MODULE));
+        hudLine(graphics, y, Component.translatable("optics.modernarsenal.hud.type", Component.translatable(mode.translationKey())),
+                Component.translatable("optics.modernarsenal.hud.type_hint"), color(mode));
+        Component module = !picked ? Component.translatable("optics.modernarsenal.hud.no_sight")
+                : channels == 0 ? Component.translatable("optics.modernarsenal.hud.no_module")
+                : Component.translatable("optics.modernarsenal.hud.module", channel, channels);
+        hudLine(graphics, y + 11, module, channels == 0 ? null : Component.translatable("optics.modernarsenal.hud.module_hint"), color(LinkType.MODULE));
     }
 
     private static void hudLine(GuiGraphics graphics, int y, Component text, Component hint, int color) {
@@ -202,10 +209,14 @@ public final class ConnectorOverlay {
     }
 
     private static void outline(Level level, Object key, BlockPos pos, int color) {
+        Outliner.getInstance().showAABB(key, box(level, pos)).colored(color).lineWidth(OUTLINE);
+    }
+
+    /** What a linked block is framed by. */
+    public static AABB box(Level level, BlockPos pos) {
         BlockState state = level.getBlockState(pos);
         VoxelShape shape = state.getShape(level, pos);
-        AABB box = shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
-        Outliner.getInstance().showAABB(key, box).colored(color).lineWidth(OUTLINE);
+        return shape.isEmpty() ? new AABB(pos) : shape.bounds().move(pos);
     }
 
     private static BlockPos hovered() {
@@ -323,20 +334,26 @@ public final class ConnectorOverlay {
         }
         if (!(level.getBlockEntity(pos) instanceof AbstractDynamicMotorBlockEntity motor)) return;
         Vector3f axis = rotate(level, pos, direction(motor.renderAxis()), pt);
+        if (type == LinkType.GUN_BEARING && barrel == null) return;
+        turnArrow(m, quads, type, c, axis, barrel, up, color);
+        label(level, ps, buffers, camera, pos, 1.2, Component.translatable(
+                type == LinkType.TURRET_BEARING ? "optics.modernarsenal.hint.turret" : "optics.modernarsenal.hint.gun",
+                name, number), color, pt);
+    }
+
+    /** The turn of a bearing at {@code centre} that moves the barrel right, or for the gun's raises it. */
+    public static void turnArrow(Matrix4f m, VertexConsumer quads, LinkType type, Vec3 centre, Vector3f axis, Vector3f barrel,
+                                 Vector3f up, int color) {
         float sense;
         if (type == LinkType.TURRET_BEARING) {
             // turning right is clockwise seen from above: negative about the upward axis
             sense = axis.dot(up) >= 0 ? -1F : 1F;
         } else {
-            if (barrel == null) return;
             // a positive turn moves the barrel along axis x barrel; Y+ is the sense that raises it
             sense = new Vector3f(axis).cross(barrel).dot(up) >= 0 ? 1F : -1F;
         }
-        Vec3 hub = c.add(axis.x * 0.6, axis.y * 0.6, axis.z * 0.6);
+        Vec3 hub = centre.add(axis.x * 0.6, axis.y * 0.6, axis.z * 0.6);
         arcArrow(m, quads, hub, axis, 0.9F, sense, color);
-        label(level, ps, buffers, camera, pos, 1.2, Component.translatable(
-                type == LinkType.TURRET_BEARING ? "optics.modernarsenal.hint.turret" : "optics.modernarsenal.hint.gun",
-                name, number), color, pt);
     }
 
     /** The station's turret bearing axis turned to point up, or the world up without one. */
@@ -350,7 +367,7 @@ public final class ConnectorOverlay {
         return new Vector3f(0, 1, 0);
     }
 
-    private static void straightArrow(Matrix4f m, VertexConsumer quads, Vec3 from, Vector3f dir, float length, int color) {
+    public static void straightArrow(Matrix4f m, VertexConsumer quads, Vec3 from, Vector3f dir, float length, int color) {
         Vec3 d = new Vec3(dir.x, dir.y, dir.z).normalize();
         Vec3 tip = from.add(d.scale(length));
         segment(m, quads, from, tip, color);

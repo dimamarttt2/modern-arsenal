@@ -111,7 +111,7 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
     }
 
     /** Adds a tube beside the others, the pack growing as a square: right and up. False past where a part may be moved. */
-    boolean addTube(AtgmTubeBlock kind) {
+    public boolean addTube(AtgmTubeBlock kind) {
         Vec3 right = Vec3.atLowerCornerOf(facing().getClockWise().getNormal());
         for (int slot = 0; ; slot++) {
             // shell s of the square: up its right column, then along its top row
@@ -293,7 +293,7 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
     }
 
     /** Puts one missile into the first empty tube that takes it; false when there is none. */
-    boolean load(ItemStack missile) {
+    public boolean load(ItemStack missile) {
         for (int i = 0; i < capacity(); i++) {
             if (items.getStackInSlot(i).isEmpty() && takes(i, missile)) {
                 items.setStackInSlot(i, missile);
@@ -304,7 +304,7 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
     }
 
     /** Takes the last loaded missile out. */
-    ItemStack unload() {
+    public ItemStack unload() {
         for (int i = capacity() - 1; i >= 0; i--) {
             if (!items.getStackInSlot(i).isEmpty()) return items.extractItem(i, 1, false);
         }

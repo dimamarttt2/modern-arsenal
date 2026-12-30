@@ -41,7 +41,7 @@ import java.util.Map;
  */
 public class AtgmTubeBlock extends OffsetBlock {
 
-    static final IntegerProperty LOADED = IntegerProperty.create("ammo", 0, 1);
+    public static final IntegerProperty LOADED = IntegerProperty.create("ammo", 0, 1);
 
     private final DeferredItem<?> round;
     private final TagKey<Item> alsoTakes;

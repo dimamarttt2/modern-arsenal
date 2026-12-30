@@ -55,7 +55,7 @@ def optics():
         shaped(f"commander_{commander}", ["C", "P", "T"], {"C": MA + channel, "P": PRECISION, "T": TURNTABLE})
     shaped("sight", ["BLB", "BTB", " C "], {"B": BRASS, "L": LENS, "T": TUBE, "C": CASING})
     shaped("laser_receiver", ["LIL", "RTR", " C "], {"L": LENS, "I": IRON, "R": REDSTONE, "T": TUBE, "C": CASING})
-    shaped("vertical_mount", ["GAG", "PWP"], {"G": "create:cogwheel", "A": ARMOR, "P": PRECISION, "W": "qmodeling:workspace"}, mods=("qmodeling",))
+    shaped("vertical_mount", ["GAG", "P P"], {"G": "create:cogwheel", "A": ARMOR, "P": PRECISION}, mods=("qmodeling",))
     shaped("full_mount", ["V", "T", "A"], {"V": MA + "vertical_mount", "T": TURNTABLE, "A": ARMOR}, mods=("qmodeling",))
     shaped("optics_connector", ["T", "R", "I"], {"T": TUBE, "R": REDSTONE, "I": IRON})
     shaped("binoculars", ["L L", "BTB", "I I"], {"L": LENS, "B": BRASS, "T": TUBE, "I": IRON})

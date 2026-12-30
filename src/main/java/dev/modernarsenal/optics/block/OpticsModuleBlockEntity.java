@@ -104,8 +104,8 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     public static final double DEFAULT_PITCH_RATE = 45.0;
     public static final double MIN_RATE = 1.0;
     public static final double MAX_RATE = 360.0;
-    /** Gaze group 0 is the module's own gaze; modules of one sight with the same group 1..4 share one. */
-    public static final int MAX_GAZE_GROUP = 10;
+    /** Gaze group 0 is the module's own gaze; modules of one sight with the same group share one. */
+    public static final int MAX_GAZE_GROUP = 20;
     /** The client is told of a laser source's way in steps of this, radians. */
     private static final float ALERT_STEP = (float) Math.toRadians(0.5);
     private static final int BEAM_INTERVAL = 10;

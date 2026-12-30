@@ -25,7 +25,7 @@ public final class AtgmLaunchers {
             tube("ataka", 3, 4, -17, 35),
             tube("spike", 5, 6, -10, 24),
             tube("spike_er", 6, 7, -14, 32));
-    private static final List<DeferredItem<BlockItem>> TUBE_ITEMS =
+    public static final List<DeferredItem<BlockItem>> TUBE_ITEMS =
             TUBES.stream().map(MARegistries.ITEMS::registerSimpleBlockItem).toList();
     public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<AtgmLauncherBlockEntity>> LAUNCHER_BE =
             MARegistries.BLOCK_ENTITIES.register("atgm_launcher",

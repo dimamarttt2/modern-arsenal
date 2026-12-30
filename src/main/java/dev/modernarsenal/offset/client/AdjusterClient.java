@@ -22,6 +22,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,9 +41,10 @@ import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 /**
- * The adjuster, like a gizmo in a 3D editor: arrows move a part, rings turn it (5 degree steps, 1 with sneak). The player's view ray picks offset parts (optics modules, machine guns)
+ * The adjuster, like a gizmo in a 3D editor: arrows move a part, rings turn it (5 degree steps, 1 with sneak). The player's view ray picks offset parts (sights, optics modules, machine guns)
  * through walls, so a part buried in blocks can still be selected: right-click picks the part under the crosshair,
  * left-click on an axis arrow drags it along the axis in 1/16 steps, on a ring turns it about that axis, sneak +
  * right-click puts it back to the centre, unturned.
@@ -62,6 +64,8 @@ public final class AdjusterClient {
     private static final float THICK = 1 / 32F;
     private static final int[] AXIS_COLOR = {0xE84848, 0x4CD84C, 0x4C8CF0};
     private static final int HOT = 0xFFE040;
+    private static final float HOME_THICK = 1 / 160F;
+    private static final int HOME_ALPHA = 80;
     private static final int SEND_INTERVAL_MS = 50;
 
     /** A part in the level ({@code entity} -1) or one carried by the contraption entity {@code entity}. */
@@ -220,10 +224,13 @@ public final class AdjusterClient {
         ps.translate(-cam.x, -cam.y, -cam.z);
         Matrix4f m = ps.last().pose();
         BufferBuilder quads = Lines.begin();
-        if (hovered != null && !hovered.equals(selected)) outline(level, m, quads, hovered, 0xFFFFFF, pt);
-        if (selected != null) {
-            outline(level, m, quads, selected, HOT, pt);
-            gizmo(level, m, quads, pt);
+        if (hovered != null && !hovered.equals(selected) && resolve(level, hovered) instanceof OffsetBlockEntity module) {
+            outline(m, quads, module, hovered, p -> toWorld(level, hovered, p, pt), 0xFFFFFF);
+        }
+        if (selected != null && resolve(level, selected) instanceof OffsetBlockEntity module) {
+            Vec3[] axes = new Vec3[3];
+            for (int a = 0; a < 3; a++) axes[a] = axis(level, selected, a, pt);
+            select(m, quads, module, selected, p -> toWorld(level, selected, p, pt), axes, hoveredAxis, hoveredRing);
         }
         ps.popPose();
         Lines.draw(quads);
@@ -420,16 +427,27 @@ public final class AdjusterClient {
         return q.subtract(look.scale(t)).length();
     }
 
-    private static void gizmo(Level level, Matrix4f m, BufferBuilder quads, float pt) {
-        if (!(resolve(level, selected) instanceof OffsetBlockEntity module)) return;
-        Vec3 o = toWorld(level, selected, centre(module, selected), pt);
+    /** A selected part with its handles in its own block space, for a scene of a guide; {@code axis} is held, -1 for none. */
+    public static void show(Matrix4f m, BufferBuilder quads, OffsetBlockEntity module, int axis, boolean ring) {
+        select(m, quads, module, new Part(-1, module.getBlockPos(), -1), UnaryOperator.identity(),
+                new Vec3[]{new Vec3(1, 0, 0), new Vec3(0, 1, 0), new Vec3(0, 0, 1)}, axis, ring);
+    }
+
+    private static void select(Matrix4f m, BufferBuilder quads, OffsetBlockEntity module, Part part, UnaryOperator<Vec3> place,
+                               Vec3[] axes, int axis, boolean ring) {
+        home(m, quads, module, place);
+        outline(m, quads, module, part, place, HOT);
+        gizmo(m, quads, place.apply(centre(module, part)), axes, axis, ring);
+    }
+
+    private static void gizmo(Matrix4f m, BufferBuilder quads, Vec3 o, Vec3[] axes, int hot, boolean ring) {
         for (int a = 0; a < 3; a++) {
-            Vec3 dir = axis(level, selected, a, pt);
-            int color = a == hoveredAxis && !hoveredRing ? HOT : AXIS_COLOR[a];
+            Vec3 dir = axes[a];
+            int color = a == hot && !ring ? HOT : AXIS_COLOR[a];
             Vec3 tip = o.add(dir.scale(ARROW));
             Lines.segment(m, quads, o, tip, THICK, color);
             Lines.segment(m, quads, tip.subtract(dir.scale(0.12)), tip.add(dir.scale(0.06)), THICK * 3, color);
-            int rim = a == hoveredAxis && hoveredRing ? HOT : AXIS_COLOR[a];
+            int rim = a == hot && ring ? HOT : AXIS_COLOR[a];
             Vec3 u = across(dir).scale(RING);
             Vec3 v = dir.cross(u);
             Vec3 last = o.add(u);
@@ -442,47 +460,71 @@ public final class AdjusterClient {
         }
     }
 
-    private static void outline(Level level, Matrix4f m, BufferBuilder quads, Part part, int color, float pt) {
-        if (!(resolve(level, part) instanceof OffsetBlockEntity module)) return;
+    private static void outline(Matrix4f m, BufferBuilder quads, OffsetBlockEntity module, Part part, UnaryOperator<Vec3> place, int color) {
         Vec3 centre = centre(module, part);
         Quaternionf turn = rotation(module, part);
         for (AABB box : boxes(module, part)) {
-            Lines.box(m, quads, box, p -> toWorld(level, part, around(p, Vec3.ZERO, turn).add(centre), pt), THICK / 2, color);
+            Lines.box(m, quads, box, p -> place.apply(around(p, Vec3.ZERO, turn).add(centre)), THICK / 2, color);
+        }
+    }
+
+    /** The whole part's hitbox where it stands with no offset and no turn: the place it was moved from. */
+    private static void home(Matrix4f m, BufferBuilder quads, OffsetBlockEntity module, UnaryOperator<Vec3> place) {
+        Vec3 centre = module.getBlockPos().getCenter().add(module.carried(Vec3.ZERO, 1));
+        Quaternionf turn = module.carried(new Quaternionf(), 1);
+        for (AABB box : boxes(module, new Part(-1, module.getBlockPos(), -1))) {
+            Lines.box(m, quads, box, p -> place.apply(around(p, Vec3.ZERO, turn).add(centre)), HOME_THICK, 0xFFFFFF, HOME_ALPHA);
         }
     }
 
     public static void renderHud(GuiGraphics graphics, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui || mc.level == null || !holding()) return;
-        net.minecraft.network.chat.MutableComponent line;
-        if (selected != null && resolve(mc.level, selected) instanceof OffsetBlockEntity module) {
+        if (selected == null || !(resolve(mc.level, selected) instanceof OffsetBlockEntity module)) {
+            hud(graphics, null);
+        } else {
             int[] o = drag != null && preview != null && drag.module.equals(selected)
                     ? preview : selected.piece < 0 ? new int[]{module.offsetX(), module.offsetY(), module.offsetZ()}
                     : ((Assembly) module).at(selected.piece);
-            Vector3f angles = (selected.piece < 0 ? restTurn(module) : pieceTurn(module, selected.piece)).getEulerAnglesYXZ(new Vector3f());
-            line = Component.translatable("optics.modernarsenal.adjuster.offset", o[0], o[1], o[2],
-                    degrees(angles.x), degrees(angles.y), degrees(angles.z));
-            if (selected.piece >= 0) {
-                line = Component.translatable("optics.modernarsenal.adjuster.piece", selected.piece + 1).append(line);
-            }
-        } else {
-            line = Component.translatable("optics.modernarsenal.adjuster.pick");
+            Component line = readout(o, selected.piece < 0 ? restTurn(module) : pieceTurn(module, selected.piece));
+            lines(graphics, selected.piece < 0 ? line
+                    : Component.translatable("optics.modernarsenal.adjuster.piece", selected.piece + 1).append(line));
         }
-        Font font = mc.font;
+    }
+
+    /** The lines over the hotbar for a part as a whole, null when none is selected. */
+    public static void hud(GuiGraphics graphics, OffsetBlockEntity module) {
+        lines(graphics, module == null ? Component.translatable("optics.modernarsenal.adjuster.pick")
+                : readout(new int[]{module.offsetX(), module.offsetY(), module.offsetZ()}, module.restTurn()));
+    }
+
+    private static Component readout(int[] offset, Quaternionf turn) {
+        Vector3f angles = turn.getEulerAnglesYXZ(new Vector3f());
+        return Component.translatable("optics.modernarsenal.adjuster.offset", offset[0], offset[1], offset[2],
+                degrees(angles.x), degrees(angles.y), degrees(angles.z));
+    }
+
+    private static void lines(GuiGraphics graphics, Component line) {
         int y = graphics.guiHeight() - 100;
-        centered(graphics, font, line, y, 0xFFFFFF);
-        centered(graphics, font, Component.translatable("optics.modernarsenal.adjuster.hint"), y + 11, 0xA0A0A0);
+        y = centered(graphics, line, y, 0xFFFFFF);
+        centered(graphics, Component.translatable("optics.modernarsenal.adjuster.hint"), y, 0xA0A0A0);
     }
 
     private static int degrees(float radians) {
         return Math.round((float) Math.toDegrees(radians));
     }
 
-    private static void centered(GuiGraphics graphics, Font font, Component text, int y, int color) {
-        int width = font.width(text);
-        int x = (graphics.guiWidth() - width) / 2;
-        graphics.fill(x - 3, y - 2, x + width + 3, y + 9, 0x60000000);
-        graphics.drawString(font, text, x, y, 0xFF000000 | color, true);
+    /** Wraps what is wider than the screen; returns where the next line goes. */
+    private static int centered(GuiGraphics graphics, Component text, int y, int color) {
+        Font font = Minecraft.getInstance().font;
+        for (FormattedCharSequence line : font.split(text, graphics.guiWidth() - 20)) {
+            int width = font.width(line);
+            int x = (graphics.guiWidth() - width) / 2;
+            graphics.fill(x - 3, y - 2, x + width + 3, y + 9, 0x60000000);
+            graphics.drawString(font, line, x, y, 0xFF000000 | color, true);
+            y += 11;
+        }
+        return y;
     }
 
     /** World direction of the block axis {@code a} (0 x, 1 y, 2 z) of the body or contraption carrying the part. */

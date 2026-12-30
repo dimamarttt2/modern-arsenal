@@ -56,12 +56,6 @@ public final class WeaponsClient {
         NeoForge.EVENT_BUS.addListener((RenderGuiLayerEvent.Pre e) -> {
             if (GunnerSession.active() && !GunnerOverlay.ID.equals(e.getName())) e.setCanceled(true);
         });
-        // the attack key is the trigger: it must not also hit blocks, and nothing else may take the clicks
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (InputEvent.InteractionKeyMappingTriggered e) -> {
-            if (!GunnerSession.active()) return;
-            e.setCanceled(true);
-            e.setSwingHand(false);
-        });
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, WeaponsClient::onBeltUse);
         NeoForge.EVENT_BUS.addListener((InputEvent.MouseScrollingEvent e) -> {
             if (GunnerSession.active()) e.setCanceled(true);

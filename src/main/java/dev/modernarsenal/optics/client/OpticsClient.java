@@ -1,5 +1,6 @@
 package dev.modernarsenal.optics.client;
 
+import dev.modernarsenal.offset.client.PartRenderer;
 import dev.modernarsenal.optics.net.RangePacket;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.minecraft.client.gui.screens.Screen;
@@ -68,7 +69,9 @@ public final class OpticsClient {
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerBlockEntityRenderer(OpticsRegistries.OPTICS_MODULE_BE.get(), OpticsModuleRenderer::new));
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
-                e.registerBlockEntityRenderer(OpticsRegistries.LASER_RECEIVER_BE.get(), LaserReceiverRenderer::new));
+                e.registerBlockEntityRenderer(OpticsRegistries.LASER_RECEIVER_BE.get(), PartRenderer::new));
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerBlockEntityRenderer(OpticsRegistries.SIGHT_BE.get(), PartRenderer::new));
         modBus.addListener((FMLClientSetupEvent e) ->
                 e.enqueueWork(() -> ViewSources.register(CAMERA_PRIORITY, OpticsCamera::view)));
 
@@ -85,7 +88,6 @@ public final class OpticsClient {
                 ? SightSession.lookInWorld() : null;
         // Before Create, which takes right-clicks for a contraption (a CBC barrel) in the way of the aimed block
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, OpticsClient::onConnectorUse);
-        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, OpticsClient::onSightClick);
         NeoForge.EVENT_BUS.addListener(OpticsClient::onTickPre);
         NeoForge.EVENT_BUS.addListener(OpticsClient::onTick);
         NeoForge.EVENT_BUS.addListener(OpticsClient::onKey);
@@ -93,16 +95,6 @@ public final class OpticsClient {
         NeoForge.EVENT_BUS.addListener(OpticsClient::onGuiLayer);
         NeoForge.EVENT_BUS.addListener(OpticsClient::onScroll);
         NeoForge.EVENT_BUS.addListener(OpticsClient::onFov);
-    }
-
-    /**
-     * Looking through the sight the hands are on the controls: mouse buttons break, place, pick and use nothing.
-     * The chair bindings on them still work, they are read from the mouse directly.
-     */
-    private static void onSightClick(InputEvent.InteractionKeyMappingTriggered event) {
-        if (!SightSession.active()) return;
-        event.setCanceled(true);
-        event.setSwingHand(false);
     }
 
     /** The connector links the block under the crosshair even through a contraption. */

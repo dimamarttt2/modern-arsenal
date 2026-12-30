@@ -19,6 +19,8 @@ import dev.modernarsenal.optics.client.BinocularsRangeClient;
 import dev.modernarsenal.optics.fcs.Fcs;
 import dev.modernarsenal.optics.client.BinocularsScreen;
 import dev.modernarsenal.optics.client.OpticsClient;
+import dev.modernarsenal.ponder.PonderScenes;
+import net.createmod.ponder.foundation.PonderIndex;
 import dev.modernarsenal.registry.TabSection;
 import dev.modernarsenal.optics.net.ConnectorScrollPacket;
 import dev.modernarsenal.optics.net.ChairViewPacket;
@@ -105,5 +107,6 @@ public final class OpticsModule implements MAModule {
     @Override
     public void initClient(IEventBus modBus) {
         OpticsClient.init(modBus);
+        PonderIndex.addPlugin(new PonderScenes());
     }
 }

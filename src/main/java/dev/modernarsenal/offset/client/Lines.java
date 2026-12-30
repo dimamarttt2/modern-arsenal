@@ -35,8 +35,14 @@ public final class Lines {
         RenderSystem.disableBlend();
     }
 
-    /** The twelve edges of a box, each corner placed by {@code toWorld}. */
+    private static final int ALPHA = 230;
+
     public static void box(Matrix4f m, BufferBuilder quads, AABB box, UnaryOperator<Vec3> toWorld, float thick, int color) {
+        box(m, quads, box, toWorld, thick, color, ALPHA);
+    }
+
+    /** The twelve edges of a box, each corner placed by {@code toWorld}. */
+    public static void box(Matrix4f m, BufferBuilder quads, AABB box, UnaryOperator<Vec3> toWorld, float thick, int color, int alpha) {
         Vec3[] c = new Vec3[8];
         for (int i = 0; i < 8; i++) {
             c[i] = toWorld.apply(new Vec3((i & 1) == 0 ? box.minX : box.maxX, (i & 2) == 0 ? box.minY : box.maxY,
@@ -44,13 +50,17 @@ public final class Lines {
         }
         for (int i = 0; i < 8; i++) {
             for (int bit = 1; bit < 8; bit <<= 1) {
-                if ((i & bit) == 0) segment(m, quads, c[i], c[i | bit], thick, color);
+                if ((i & bit) == 0) segment(m, quads, c[i], c[i | bit], thick, color, alpha);
             }
         }
     }
 
-    /** A thick line: a square prism, culling off so both sides show. */
     public static void segment(Matrix4f m, BufferBuilder quads, Vec3 a, Vec3 b, float thick, int color) {
+        segment(m, quads, a, b, thick, color, ALPHA);
+    }
+
+    /** A thick line: a square prism, culling off so both sides show. */
+    public static void segment(Matrix4f m, BufferBuilder quads, Vec3 a, Vec3 b, float thick, int color, int alpha) {
         Vec3 d = b.subtract(a);
         if (d.lengthSqr() < 1.0e-8) return;
         Vec3 dir = d.normalize();
@@ -63,7 +73,7 @@ public final class Lines {
             Vec3 c0 = corners[i];
             Vec3 c1 = corners[(i + 1) % 4];
             for (Vec3 v : new Vec3[]{a.add(c0), b.add(c0), b.add(c1), a.add(c1)}) {
-                quads.addVertex(m, (float) v.x, (float) v.y, (float) v.z).setColor(r, g, bl, 230);
+                quads.addVertex(m, (float) v.x, (float) v.y, (float) v.z).setColor(r, g, bl, alpha);
             }
         }
     }

@@ -5,6 +5,7 @@ import dev.modernarsenal.mount.MountPart;
 import dev.modernarsenal.optics.item.ConnectorTool;
 import dev.modernarsenal.optics.item.OpticsConnectorItem;
 import net.createmod.catnip.outliner.Outliner;
+import net.createmod.ponder.api.level.PonderLevel;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.item.ItemStack;
@@ -19,7 +20,8 @@ import java.util.Set;
 
 public final class MountClient {
 
-    private static final int MOUNT = 0xFFFFFF, WEAPON = 0xFF6666, OPTICS = 0x66CCFF, PIVOT = 0xFFDD55;
+    private static final int MOUNT = 0xFFFFFF, OPTICS = 0x66CCFF;
+    public static final int WEAPON = 0xFF6666, PIVOT = 0xFFDD55;
     /** Ticks between looks at a cannon's blocks. */
     private static final int SURVEY_INTERVAL = 10;
 
@@ -27,7 +29,12 @@ public final class MountClient {
     private static long surveyedAt;
     private static Set<BlockPos> cannon = Set.of();
 
+    public static int color(MountPart.Slot slot) {
+        return slot == MountPart.Slot.WEAPON ? WEAPON : OPTICS;
+    }
+
     public static void init() {
+        Mount.staged = level -> level instanceof PonderLevel;
         NeoForge.EVENT_BUS.addListener(MountClient::onTick);
     }
 
@@ -44,7 +51,7 @@ public final class MountClient {
             BlockPos at = mount.part(slot);
             var be = at == null ? null : mc.level.getBlockEntity(at);
             MountPart.of(be).ifPresent(kind -> kind.members(be).forEach(pos ->
-                    outline(mc.level, pos, slot == MountPart.Slot.WEAPON ? WEAPON : OPTICS)));
+                    outline(mc.level, pos, color(slot))));
         }
         // the cannon on the mount, or the one a click would put on it
         BlockPos weapon = mount.part(MountPart.Slot.WEAPON);

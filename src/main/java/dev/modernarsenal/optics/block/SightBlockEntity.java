@@ -2,16 +2,16 @@ package dev.modernarsenal.optics.block;
 
 import com.verr1.synaxis.content.blocks.kinetic.resistor.KineticResistorBlockEntity;
 import com.verr1.synaxis.content.blocks.motor.AbstractDynamicMotorBlockEntity;
-import com.verr1.synaxis.foundation.blockentity.OnPhysicsBodyBlockEntity;
 import com.verr1.synaxis.foundation.cimulink.core.component.ComponentSchema;
 import com.verr1.synaxis.foundation.cimulink.core.component.ComponentTypeId;
 import com.verr1.synaxis.foundation.cimulink.core.signal.PortDef;
 import com.verr1.synaxis.foundation.cimulink.core.signal.SignalType;
 import com.verr1.synaxis.foundation.cimulink.core.signal.SignalValue;
 import com.verr1.synaxis.foundation.cimulink.game.endpoint.EndpointId;
-import com.verr1.synaxis.foundation.state.StateSchema;
 import com.verr1.synaxis.foundation.ui.SynaxisUiText;
 import com.verr1.synaxis.foundation.ui.UiSchema;
+import dev.modernarsenal.offset.OffsetBlockEntity;
+import dev.modernarsenal.solid.Solid;
 import dev.modernarsenal.MAConfig;
 import dev.modernarsenal.optics.OpticsRegistries;
 import dev.modernarsenal.optics.ResistorDrive;
@@ -53,9 +53,9 @@ import java.util.UUID;
  * with the bearings it drives; every setting lives in the module itself. Its own settings are its device name and the order of the stations. On the
  * Synaxis bus it shows the controls of whichever module is looked through, plus debug outputs.
  */
-public class SightBlockEntity extends OnPhysicsBodyBlockEntity {
+public class SightBlockEntity extends OffsetBlockEntity {
 
-    public static final int MAX_STATIONS = 4;
+    public static final int MAX_STATIONS = 20;
 
     public record Link(LinkType type, BlockPos pos) {}
 
@@ -218,7 +218,9 @@ public class SightBlockEntity extends OnPhysicsBodyBlockEntity {
     }
 
     @Override
-    protected void defineBodyState(StateSchema.Builder builder) {}
+    protected List<Solid> solids() {
+        return List.of(new Solid(SightBlock.plate(getBlockState()), restTurn(), restOffset()));
+    }
 
     /** Moves a station to another place in the order. */
     public void moveStation(BlockPos module, int to) {
@@ -654,12 +656,12 @@ public class SightBlockEntity extends OnPhysicsBodyBlockEntity {
         }
 
         private SignalValue stationOutput(String name) {
-            int split = name.indexOf('_');
-            if (name.charAt(0) != 's' || split != 2) return null;
-            Optional<Station> station = blockEntity.station(name.charAt(1) - '1');
+            int slot = slot(name);
+            if (slot < 0) return null;
+            Optional<Station> station = blockEntity.station(slot);
             Aim aim = station.map(Station::aim).orElse(Aim.IDLE);
             Optional<OpticsModuleBlockEntity> module = station.flatMap(s -> s.settings(blockEntity.level));
-            return switch (name.substring(3)) {
+            return switch (field(name)) {
                 case "aiming" -> new SignalValue.Bool(aim.aiming());
                 case "looked" -> new SignalValue.Bool(aim.looked());
                 case "ready" -> new SignalValue.Bool(aim.looked() && module.map(OpticsModuleBlockEntity::ready).orElse(false));
@@ -677,6 +679,23 @@ public class SightBlockEntity extends OnPhysicsBodyBlockEntity {
                 case "weapons" -> new SignalValue.Real(module.map(m -> m.weapons().size()).orElse(0));
                 default -> null;
             };
+        }
+
+        /** The station's place in the order from a port name {@code s<n>_<field>}, below 0 for any other name. */
+        private static int slot(String name) {
+            int split = name.indexOf('_');
+            if (split < 2 || split > 3 || name.charAt(0) != 's') return -1;
+            int n = 0;
+            for (int i = 1; i < split; i++) {
+                int digit = name.charAt(i) - '0';
+                if (digit < 0 || digit > 9) return -1;
+                n = n * 10 + digit;
+            }
+            return n - 1;
+        }
+
+        private static String field(String name) {
+            return name.substring(name.indexOf('_') + 1);
         }
 
         private static SignalValue vec(Vector3d v) {
@@ -697,10 +716,10 @@ public class SightBlockEntity extends OnPhysicsBodyBlockEntity {
             return SCHEMA;
         }
 
-        // inputs: s1_range_set ... s4_range_set (REAL, metres)
+        // inputs of every station: s<n>_range_set (REAL, metres) and so on
         private static List<PortDef> inputs() {
             List<PortDef> in = new ArrayList<>();
-            for (int i = 1; i <= 4; i++) {
+            for (int i = 1; i <= MAX_STATIONS; i++) {
                 in.add(PortDef.input("s" + i + "_range_set", SignalType.REAL));
                 // a world point the station lays the gun on by itself, every tick, with its ballistics and its
                 // stabiliser, until released: the script only has to move the point when the target moves
@@ -721,13 +740,12 @@ public class SightBlockEntity extends OnPhysicsBodyBlockEntity {
 
         @Override
         public void applyInput(String name, SignalValue value) {
-            if (name.length() < 4 || name.charAt(0) != 's' || name.charAt(2) != '_') return;
             SightBlockEntity sight = blockEntity;
-            var station = sight.station(name.charAt(1) - '1').orElse(null);
+            var station = sight.station(slot(name)).orElse(null);
             if (station == null) return;
             var module = station.settings(sight.getLevel()).orElse(null);
             if (module == null) return;
-            switch (name.substring(3)) {
+            switch (field(name)) {
                 case "range_set" -> {
                     if (value instanceof SignalValue.Real real) module.setRangeAbs(real.value());
                 }

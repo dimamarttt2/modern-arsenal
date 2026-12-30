@@ -48,6 +48,7 @@ import java.util.Set;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -146,6 +147,8 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
     private static final float FOLLOW = 0.5F;
 
     private static HeldCannon.Kind cannons;
+    /** Levels of a guide's scenes: nobody looks mounts up there, and no one says when such a level is gone. */
+    public static Predicate<Level> staged = level -> false;
 
     private final BlockEntity host;
     private final NetworkBlockEntitySupport support;
@@ -486,7 +489,7 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
         if (level == null) return;
         support.ensureDefined();
         heading = heading(level);
-        if (channel() != null) CHANNELS.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(channel(), this);
+        if (channel() != null && !staged.test(level)) CHANNELS.computeIfAbsent(level, l -> new ConcurrentHashMap<>()).put(channel(), this);
         prevYaw = yaw;
         prevPitch = pitch;
         if (assembled) turnAxes();
@@ -672,7 +675,7 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
             if (!seat.equals(now.get(pos))) letGo(seat);
         });
         for (Seat seat : now.values()) {
-            seat.take();
+            if (!staged.test(level)) seat.take();
             if (seat.pos().equals(pos())) {
                 cannon.carry(seat);
                 continue;
