@@ -5,6 +5,7 @@ import dev.modernarsenal.weapons.navy.SonarView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -15,11 +16,11 @@ public final class SonarScreen extends Screen {
 
     private static final String KEY = "screen.modernarsenal.sonar.";
     private static final int BACK = SonarPicture.BACK, EDGE = SonarPicture.EDGE, DIM = SonarPicture.DIM, TEXT = SonarPicture.TEXT, WARN = SonarPicture.WARN;
-    private static final int LIST = 176, PAD = 8, ROW = 22, HINT = 40;
+    private static final int LIST = 176, AUTO = 60, PAD = 8, ROW = 22, HINT = 40;
 
     private final SonarPicture picture = new SonarPicture();
     private SonarView view;
-    private Button ping;
+    private Button ping, auto;
     private int ticks;
 
     private SonarScreen(SonarView view) {
@@ -61,11 +62,19 @@ public final class SonarScreen extends Screen {
     @Override
     protected void init() {
         ping = addRenderableWidget(Button.builder(Component.translatable(KEY + "ping"), b -> ping())
-                .bounds(listX(), bottom() - PAD - 20, LIST, 20).build());
+                .bounds(listX(), bottom() - PAD - 20, LIST - AUTO - 4, 20).build());
+        auto = addRenderableWidget(Button.builder(autoText(), b -> PacketDistributor.sendToServer(new SonarAsk(view.pos(), SonarAsk.Act.AUTO)))
+                .bounds(listX() + LIST - AUTO, bottom() - PAD - 20, AUTO, 20)
+                .tooltip(Tooltip.create(Component.translatable("screen.modernarsenal.monitor.hint.auto"))).build());
     }
 
     private void ping() {
-        PacketDistributor.sendToServer(new SonarAsk(view.pos(), true));
+        PacketDistributor.sendToServer(new SonarAsk(view.pos(), SonarAsk.Act.PING));
+    }
+
+    private Component autoText() {
+        String key = "screen.modernarsenal.monitor.";
+        return Component.translatable(key + "auto").append(": ").append(Component.translatable(key + (view.auto() ? "on" : "off")));
     }
 
     @Override
@@ -83,7 +92,8 @@ public final class SonarScreen extends Screen {
 
     @Override
     public void tick() {
-        if (++ticks % 20 == 0) PacketDistributor.sendToServer(new SonarAsk(view.pos(), false));
+        if (++ticks % 20 == 0) PacketDistributor.sendToServer(new SonarAsk(view.pos(), SonarAsk.Act.WATCH));
+        auto.setMessage(autoText());
         ping.active = view.works() && view.pause() == 0;
         ping.setMessage(view.works() && view.pause() > 0 ? Component.translatable(KEY + "wait", (view.pause() + 19) / 20)
                 : Component.translatable(KEY + "ping"));

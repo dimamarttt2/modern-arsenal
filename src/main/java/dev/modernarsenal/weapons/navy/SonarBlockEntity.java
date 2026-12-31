@@ -7,6 +7,8 @@ import dev.modernarsenal.weapons.atgm.Torpedo;
 import dev.ryanhcode.sable.api.SubLevelHelper;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
@@ -66,6 +68,8 @@ public class SonarBlockEntity extends Station {
 
     private final Map<UUID, Contact> contacts = new HashMap<>();
     private int ids;
+    /** Pings again as soon as the last one has died away. */
+    private boolean auto;
     private long pinged = Long.MIN_VALUE / 2, alarmed = Long.MIN_VALUE / 2;
 
     public SonarBlockEntity(BlockPos pos, BlockState state) {
@@ -164,6 +168,16 @@ public class SonarBlockEntity extends Station {
         return true;
     }
 
+    boolean auto() {
+        return auto;
+    }
+
+    void auto(boolean on) {
+        if (auto == on) return;
+        auto = on;
+        setChanged();
+    }
+
     private void echo(UUID source, Kind kind, Vec3 mark, Vec3 at) {
         Contact c = hear(source, kind, mark, at, Math.max(0, 1 - mark.distanceTo(at) / PING_RANGE));
         c.echo = mark;
@@ -187,7 +201,7 @@ public class SonarBlockEntity extends Station {
 
     @Override
     MonitorView.Source source(double heading) {
-        return new MonitorView.Source(sort(), works(), 0, pause());
+        return new MonitorView.Source(sort(), works(), 0, pause(), auto);
     }
 
     @Override
@@ -212,6 +226,7 @@ public class SonarBlockEntity extends Station {
         long now = level.getGameTime();
         contacts.values().removeIf(c -> now - c.tick > (c.echo != null ? ECHO_KEPT : KEPT));
         for (Contact c : contacts.values()) if (c.echo != null && now - c.echoed > ECHO_KEPT) c.echo = null;
+        if (auto) ping();
         if ((now + worldPosition.asLong()) % LISTEN != 0) return;
         if (works()) listen(level, inWorld());
         if (now - alarmed >= 20 && contacts.values().stream().anyMatch(c -> c.kind == Kind.TORPEDO)) {
@@ -223,5 +238,17 @@ public class SonarBlockEntity extends Station {
     @Override
     protected void gone() {
         ALL.remove(this);
+    }
+
+    @Override
+    protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+        super.write(tag, registries, clientPacket);
+        tag.putBoolean("auto", auto);
+    }
+
+    @Override
+    protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
+        super.read(tag, registries, clientPacket);
+        auto = tag.getBoolean("auto");
     }
 }

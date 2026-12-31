@@ -16,8 +16,8 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
 
     public enum Station { SEARCH, TRACK, SONAR, WARNER }
 
-    /** {@code on}: it sees now; {@code azimuth} of its own bow mark; {@code pause} in ticks before the next ping. */
-    public record Source(Station station, boolean on, float azimuth, int pause) {}
+    /** {@code on}: it sees now; {@code azimuth} of its own bow mark; {@code pause} in ticks before the next ping, {@code auto}: it pings by itself. */
+    public record Source(Station station, boolean on, float azimuth, int pause, boolean auto) {}
 
     /** {@code distance} -1 for a direction alone, {@code speed} -1 when neither it nor the {@code height} is known, {@code depth} -1 likewise. */
     public record Mark(int id, MonitorBlockEntity.Kind kind, boolean friend, float azimuth, float distance, float height, float speed,
@@ -28,7 +28,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
         buf.writeBlockPos(view.pos).writeFloat(view.heading).writeFloat(view.range).writeBoolean(view.fitted);
         buf.writeByte(view.filters).writeBoolean(view.auto);
         buf.writeVarInt(view.guns).writeVarInt(view.chosen);
-        buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth));
+        buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth).writeBoolean(s.auto));
         buf.writeCollection(view.marks, (b, m) -> {
             b.writeVarInt(m.id).writeEnum(m.kind).writeVarInt(m.age).writeBoolean(m.friend).writeFloat(m.azimuth).writeFloat(m.distance);
             b.writeFloat(m.height).writeFloat(m.speed).writeFloat(m.depth).writeFloat(m.strength);
@@ -37,7 +37,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
             buf.readVarInt(), buf.readVarInt(), buf.readList(b -> {
                 Station station = b.readEnum(Station.class);
                 int pause = b.readVarInt();
-                return new Source(station, b.readBoolean(), b.readFloat(), pause);
+                return new Source(station, b.readBoolean(), b.readFloat(), pause, b.readBoolean());
             }), buf.readList(b -> {
                 int id = b.readVarInt();
                 MonitorBlockEntity.Kind kind = b.readEnum(MonitorBlockEntity.Kind.class);

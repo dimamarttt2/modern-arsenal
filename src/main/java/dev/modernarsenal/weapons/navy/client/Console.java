@@ -23,7 +23,7 @@ final class Console {
     private static final String KEY = "screen.modernarsenal.monitor.";
     private static final int BACK = 0xFF07110F, PANE = 0xFF0B1A17, EDGE = 0xFF35685A, GRID = 0xFF1D433A, DIM = 0xFF7DA79A, TEXT = 0xFFCDF5E6,
             WARN = 0xFFFF7A5A, FRIEND = 0xFF6BE07A;
-    private static final int BAR = 13, LINE = 10, ROW = 21, NEAR = 7;
+    private static final int BAR = 13, LINE = 10, ROW = 21, NEAR = 7, AUTO = 32;
     /** A pane beside the scope from this width, the keys of the filters from this height. */
     private static final int PANE_LEAST = 90, KEYS_LEAST = 200;
 
@@ -122,18 +122,23 @@ final class Console {
         if (!window) add(wide - 14, 1, 13, Component.literal("□"), TEXT, false, null, 0, "window");
     }
 
-    /** Down a column, or in a row; returns where they end. */
+    /** Down a column, or in a row; a sonar has a second key, to ping by itself. Returns where they end. */
     private int stations(int x, int y, int wide, boolean column) {
         List<MonitorView.Source> all = view.sources();
         if (all.isEmpty()) return column ? y : y + BAR;
-        int each = column ? wide : wide / Math.min(all.size(), 4);
+        int cells = all.stream().limit(4).mapToInt(s -> s.station() == MonitorView.Station.SONAR ? 2 : 1).sum();
+        int each = wide / cells, cell = 0;
         for (int i = 0; i < Math.min(all.size(), column ? 6 : 4); i++) {
             MonitorView.Source s = all.get(i);
             String name = s.station().name().toLowerCase(Locale.ROOT);
             MutableComponent text = Component.translatable(KEY + "station." + name + (column ? "" : ".short"));
             if (s.pause() > 0) text.append(" " + (s.pause() + 19) / 20);
             else if (column) text.append(" · ").append(Component.translatable(KEY + (s.station() == MonitorView.Station.SONAR && s.on() ? "ping" : s.on() ? "on" : "off")));
-            add(column ? x : x + i * each, y, column ? wide : each - 1, text, s.on() ? TEXT : WARN, s.on(), MonitorAsk.Act.STATION, i, "station." + name);
+            boolean sonar = s.station() == MonitorView.Station.SONAR;
+            int left = column ? x : x + cell * each, first = !column ? each - 1 : sonar ? wide - AUTO - 1 : wide;
+            add(left, y, first, text, s.on() ? TEXT : WARN, s.on(), MonitorAsk.Act.STATION, i, "station." + name);
+            if (sonar) add(left + first + 1, y, column ? AUTO : each - 1, Component.translatable(KEY + "auto"), s.auto() ? TEXT : DIM, s.auto(), MonitorAsk.Act.PINGING, i, "auto");
+            cell += sonar ? 2 : 1;
             if (column) y += BAR;
         }
         return column ? y : y + BAR;
@@ -164,7 +169,7 @@ final class Console {
         }
         if (has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK, MonitorView.Station.SONAR)) {
             boolean friend = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
-            keys.add(key("auto", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
+            keys.add(key("nearest", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
             if (view.chosen() != 0) keys.add(key("friend", FRIEND, friend, MonitorAsk.Act.FRIEND, 0));
         }
         if (keys.isEmpty()) return y;

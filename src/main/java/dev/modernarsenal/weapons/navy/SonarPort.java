@@ -13,7 +13,7 @@ import org.joml.Vector3d;
 import java.util.List;
 
 /**
- * {@code ping} sends a pulse when it goes on; {@code contact} picks one of {@code contacts}, 0 is the most dangerous.
+ * {@code ping} sends a pulse when it goes on, {@code auto} one after another while it is on; {@code contact} picks one of {@code contacts}, 0 is the most dangerous.
  * Of that one: {@code kind} (0 torpedo, 1 someone's ping, 2 submarine, 3 ship, 4 own torpedo, -1 none), {@code azimuth}
  * from the bow (+ right, degrees), level world {@code direction}, {@code loudness} 0..1; and from the last ping, else
  * -1 or zeroes: {@code distance}, {@code depth}, world {@code position}. {@code torpedo}, {@code pinged}: heard now.
@@ -21,13 +21,13 @@ import java.util.List;
 final class SonarPort extends BlockPlantPort<SonarBlockEntity> {
 
     private static final class Memory {
-        boolean ping;
+        boolean ping, auto;
         int contact;
     }
 
     private static final ComponentTypeId TYPE = ComponentTypeId.of("modernarsenal:plant/sonar");
     private static final ComponentSchema SCHEMA = ComponentSchema.of(
-            List.of(PortDef.input("ping", SignalType.BOOLEAN), PortDef.input("contact", SignalType.REAL)),
+            List.of(PortDef.input("ping", SignalType.BOOLEAN), PortDef.input("auto", SignalType.BOOLEAN), PortDef.input("contact", SignalType.REAL)),
             List.of(PortDef.output("contacts", SignalType.REAL), PortDef.output("torpedo", SignalType.BOOLEAN),
                     PortDef.output("pinged", SignalType.BOOLEAN), PortDef.output("kind", SignalType.REAL),
                     PortDef.output("azimuth", SignalType.REAL), PortDef.output("direction", SignalType.VEC3),
@@ -58,6 +58,12 @@ final class SonarPort extends BlockPlantPort<SonarBlockEntity> {
     @Override
     public void applyInput(String name, SignalValue value) {
         if (name.equals("contact")) memory.contact = (int) real(value);
+        if (name.equals("auto")) {
+            boolean auto = bool(value);
+            // a wire at rest leaves the key on the display alone
+            if (auto != memory.auto) blockEntity.auto(auto);
+            memory.auto = auto;
+        }
         if (!name.equals("ping")) return;
         boolean on = bool(value);
         if (on && !memory.ping) blockEntity.ping();

@@ -489,6 +489,10 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
                 if (shown.get(arg) instanceof SonarBlockEntity sonar) sonar.ping();
                 return;
             }
+            case PINGING -> {
+                if (arg >= 0 && arg < shown.size() && shown.get(arg) instanceof SonarBlockEntity sonar) sonar.auto(!sonar.auto());
+                return;
+            }
         }
         changed();
     }

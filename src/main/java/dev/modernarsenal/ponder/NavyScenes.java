@@ -122,6 +122,9 @@ final class NavyScenes {
         scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.OUTPUT).pointAt(stands).placeNearTarget()
                 .text("Space on the display sends a ping. It finds silent ships as well, up to 320 blocks away: a dot with the distance and the depth");
         scene.idle(120);
+        scene.overlay().showText(80).pointAt(dome).placeNearTarget()
+                .text("The Auto key, here or on a monitor, makes the sonar ping by itself, one ping after another");
+        scene.idle(90);
         scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.RED).pointAt(dome).placeNearTarget()
                 .text("But every sonar within 640 blocks hears where the ping came from. Listening gives nothing away");
         scene.idle(110);

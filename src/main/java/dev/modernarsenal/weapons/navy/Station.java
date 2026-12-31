@@ -117,7 +117,7 @@ public abstract class Station extends OffsetBlockEntity {
     }
 
     MonitorView.Source source(double heading) {
-        return new MonitorView.Source(sort(), sees(), (float) Math.IEEEremainder(heading() - heading, 360), 0);
+        return new MonitorView.Source(sort(), sees(), (float) Math.IEEEremainder(heading() - heading, 360), 0, false);
     }
 
     boolean near(ServerPlayer player) {
