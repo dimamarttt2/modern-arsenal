@@ -1,0 +1,24 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "modernarsenal:era/armor_plate"
+    },
+    "P": {
+      "item": "create:fluid_pipe"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    }
+  },
+  "pattern": [
+    "AAA",
+    "P T",
+    "AAA"
+  ],
+  "result": {
+    "id": "modernarsenal:torpedo_tube",
+    "count": 1
+  }
+}

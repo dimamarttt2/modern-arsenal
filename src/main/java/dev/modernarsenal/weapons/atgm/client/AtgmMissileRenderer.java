@@ -29,7 +29,8 @@ public final class AtgmMissileRenderer extends EntityRenderer<AtgmMissile> {
     private static final float SCALE = 1.7f;
     /** Where the engine's flame and the wire leave the missile, blocks behind its middle. */
     static final double NOZZLE = 1.04;
-    private static final List<String> TYPES = List.of("kornet", "konkurs", "tow2a", "ataka", "spike", "spike_er", "invar");
+    private static final List<String> TYPES = List.of("kornet", "konkurs", "tow2a", "ataka", "spike", "spike_er", "invar",
+            "torpedo_straight", "torpedo_acoustic");
 
     private static ModelResourceLocation model(String name) {
         return ModelResourceLocation.standalone(ResourceLocation.fromNamespaceAndPath(ModernArsenal.MOD_ID, "entity/" + name));
@@ -87,6 +88,7 @@ public final class AtgmMissileRenderer extends EntityRenderer<AtgmMissile> {
             case "atgm_9m113m" -> "konkurs";
             case "atgm_bgm71e", "atgm_bgm71f" -> "tow2a";
             case "atgm_9m120" -> "ataka";
+            case "torpedo_straight", "torpedo_acoustic" -> name;
             case "atgm_9m119m" -> "invar";
             case "atgm_spike", "atgm_spike_direct" -> "spike";
             case "atgm_spike_er", "atgm_spike_er_direct" -> "spike_er";

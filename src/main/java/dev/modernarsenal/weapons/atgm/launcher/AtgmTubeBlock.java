@@ -16,7 +16,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.Shapes;
 import org.jetbrains.annotations.Nullable;
 import dev.modernarsenal.offset.OffsetBlock;
-import dev.modernarsenal.weapons.atgm.Atgm;
 import net.minecraft.core.Direction;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -47,15 +46,17 @@ public class AtgmTubeBlock extends OffsetBlock {
     private final TagKey<Item> alsoTakes;
     /** The muzzle, in pixels of a north-facing tube (negative: ahead of its cell). */
     private final int muzzleZ;
+    private final int width;
     private final Map<Direction, VoxelShape> shapes;
 
     /** A tube {@code width} px across from {@code z0} to {@code z1}, as its model in scripts/item_models.py. */
-    AtgmTubeBlock(Properties properties, String kind, int round, int width, int z0, int z1) {
+    AtgmTubeBlock(Properties properties, String kind, DeferredItem<?> round, int width, int z0, int z1) {
         super(properties);
         registerDefaultState(defaultBlockState().setValue(LOADED, 0));
-        this.round = Atgm.ROUNDS.get(round);
+        this.round = round;
         this.alsoTakes = ItemTags.create(ModernArsenal.id("atgm_tube/" + kind));
         this.muzzleZ = z0;
+        this.width = width;
         double h = width / 2.0 + 1;
         this.shapes = byFacing(Block.box(8 - h, 8 - h, z0, 8 + h, 8 + h, z1));
     }
@@ -74,6 +75,10 @@ public class AtgmTubeBlock extends OffsetBlock {
 
     boolean takes(ItemStack missile) {
         return missile.is(round.get()) || missile.is(alsoTakes);
+    }
+
+    int width() {
+        return width;
     }
 
     /** Where a north-facing tube lets its missile out, in blocks from the centre: right of the facing, up, ahead. */

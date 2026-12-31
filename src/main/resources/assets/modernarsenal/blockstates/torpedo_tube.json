@@ -1,0 +1,82 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north",
+        "ammo": "0"
+      },
+      "apply": {
+        "model": "modernarsenal:block/torpedo_tube"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "ammo": "0"
+      },
+      "apply": {
+        "model": "modernarsenal:block/torpedo_tube",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "ammo": "0"
+      },
+      "apply": {
+        "model": "modernarsenal:block/torpedo_tube",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "ammo": "0"
+      },
+      "apply": {
+        "model": "modernarsenal:block/torpedo_tube",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "ammo": "1"
+      },
+      "apply": {
+        "model": "modernarsenal:block/torpedo_tube_loaded"
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "ammo": "1"
+      },
+      "apply": {
+        "model": "modernarsenal:block/torpedo_tube_loaded",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "ammo": "1"
+      },
+      "apply": {
+        "model": "modernarsenal:block/torpedo_tube_loaded",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "ammo": "1"
+      },
+      "apply": {
+        "model": "modernarsenal:block/torpedo_tube_loaded",
+        "y": 270
+      }
+    }
+  ]
+}

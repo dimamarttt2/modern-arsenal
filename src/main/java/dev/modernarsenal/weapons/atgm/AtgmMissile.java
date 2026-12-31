@@ -57,7 +57,7 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
 
     private ResourceLocation typeId;
     private int age;
-    private double speed;
+    double speed;
     /** Blocks flown so far. */
     private double flown;
     /** Where the guidance sends it this tick, null without guidance. */
@@ -79,8 +79,8 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
         noPhysics = true;
     }
 
-    AtgmMissile(ServerLevel level, AtgmType type, ItemStack round, Vec3 muzzle, Vec3 dir, Vec3 anchor) {
-        this(Atgm.MISSILE.get(), level);
+    AtgmMissile(EntityType<? extends AtgmMissile> entity, ServerLevel level, AtgmType type, ItemStack round, Vec3 muzzle, Vec3 dir, Vec3 anchor) {
+        this(entity, level);
         typeId = type.id();
         speed = type.launchSpeed();
         entityData.set(ROUND, round.copyWithCount(1));
@@ -111,6 +111,14 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
     /** What the engine does, for the client's flame, smoke and sound. */
     public int motor() {
         return entityData.get(MOTOR);
+    }
+
+    void motor(int motor) {
+        entityData.set(MOTOR, (byte) motor);
+    }
+
+    double flown() {
+        return flown;
     }
 
     /** The way the nose points. */
@@ -144,7 +152,7 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
             return;
         }
         if (++age > type.lifeTicks()) {
-            AtgmWarhead.burst(level, this, position(), position(), getDeltaMovement().normalize(), 0, "ran out of time");
+            expire(level);
             return;
         }
         Vec3 velocity = fly(level, type);
@@ -156,6 +164,10 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
         setDeltaMovement(velocity);
         setPos(to);
         face(velocity);
+    }
+
+    void expire(ServerLevel level) {
+        AtgmWarhead.burst(level, this, position(), position(), getDeltaMovement().normalize(), 0, "ran out of time");
     }
 
     /** A top-attack missile over a vehicle goes off down into its roof, unless it runs into something before that. */
@@ -171,7 +183,8 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
         return off;
     }
 
-    private Vec3 fly(ServerLevel level, AtgmType type) {
+    /** How far it goes this tick. */
+    Vec3 fly(ServerLevel level, AtgmType type) {
         Vec3 dir = getDeltaMovement().normalize();
         if (age <= type.boostTicks()) speed += type.boostAccel();
         else if (age <= type.sustainTicks()) speed += type.sustainAccel();
@@ -258,7 +271,7 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
     }
 
     /** The point to fly at to meet a target moving on as it does now. */
-    private Vec3 lead(Atgm.Target target) {
+    Vec3 lead(Atgm.Target target) {
         Vec3 aim = target.point();
         for (int i = 0; i < 2; i++) {
             double ticks = aim.distanceTo(position()) / Math.max(speed, 0.1);
@@ -268,7 +281,7 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
     }
 
     /** {@code dir} turned toward {@code want} by at most {@code max} radians. */
-    private static Vec3 turn(Vec3 dir, Vec3 want, double max) {
+    static Vec3 turn(Vec3 dir, Vec3 want, double max) {
         double cos = Mth.clamp(dir.dot(want), -1, 1);
         if (Math.acos(cos) <= max) return want;
         Vec3 side = want.subtract(dir.scale(cos));
@@ -280,7 +293,7 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
      * What the missile meets on {@code from → to}: reactive armour, an entity or a block; true if it went off. With
      * {@code above} it goes off at {@code from} already, its jet flying the rest.
      */
-    private boolean hit(ServerLevel level, AtgmType type, Vec3 from, Vec3 to, boolean above) {
+    boolean hit(ServerLevel level, AtgmType type, Vec3 from, Vec3 to, boolean above) {
         Vec3 dir = to.subtract(from).normalize();
         String how = above ? "from above into " : "into ";
         double pen = type.penetrationMm() / Atgm.MM_PER_TOUGHNESS;
@@ -310,7 +323,7 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
         return true;
     }
 
-    private static Vec3 toWorld(ServerLevel level, BlockHitResult hit) {
+    static Vec3 toWorld(ServerLevel level, BlockHitResult hit) {
         // by the block, not the point: a point on its face may lie outside the body's plot
         SubLevel body = Sable.HELPER.getContaining(level, hit.getBlockPos());
         return body == null ? hit.getLocation() : body.logicalPose().transformPosition(hit.getLocation());

@@ -1,8 +1,10 @@
 package dev.modernarsenal.weapons.atgm;
 
 import com.google.gson.JsonObject;
+import dev.modernarsenal.weapons.navy.UnderwaterBlast;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.GsonHelper;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * A kind of guided missile, from {@code data/<ns>/modernarsenal_atgm/<id>.json}. Speeds are in blocks per tick,
@@ -16,11 +18,26 @@ import net.minecraft.util.GsonHelper;
  * ({@link AtgmOverfly}), once it is {@code armDistance} blocks out. A {@code fireAndForget} one takes the lock on a
  * Sable body and follows it without the sight: with {@code overfly} a top-attack one climbs to an arch that crests
  * {@code overfly} blocks over the target and dives steeply onto it; without {@code overfly} it flies straight at it.
+ * One with a {@code torpedo} part runs in water ({@link Torpedo}) and has no jet.
  */
 public record AtgmType(ResourceLocation id, ResourceLocation ammo, double launchSpeed, int boostTicks, double boostAccel,
                        int sustainTicks, double sustainAccel, double maxSpeed, int lifeTicks, double maxG,
                        double penetrationMm, boolean tandem, float blast, boolean wire, double overfly, double armDistance,
-                       boolean fireAndForget, boolean laser) {
+                       boolean fireAndForget, boolean laser, @Nullable Torpedo torpedo) {
+
+    /**
+     * Runs {@code depth} blocks under the surface and is armed after {@code arm} blocks; {@code seekerRange} 0 is a
+     * straight runner, else it hears hulls that far within the cone; {@code fuse} blocks under a keel it goes off.
+     */
+    public record Torpedo(double depth, double arm, double seekerRange, double seekerCos, double fuse, UnderwaterBlast.Charge charge) {
+
+        private static Torpedo parse(JsonObject o) {
+            return new Torpedo(GsonHelper.getAsDouble(o, "depth"), GsonHelper.getAsDouble(o, "arm_distance"),
+                    GsonHelper.getAsDouble(o, "seeker_range", 0), Math.cos(Math.toRadians(GsonHelper.getAsDouble(o, "seeker_cone", 90) / 2)),
+                    GsonHelper.getAsDouble(o, "fuse"), new UnderwaterBlast.Charge(GsonHelper.getAsDouble(o, "blast_radius"),
+                    GsonHelper.getAsDouble(o, "blast_pressure"), GsonHelper.getAsDouble(o, "blast_energy")));
+        }
+    }
 
     static AtgmType parse(ResourceLocation id, JsonObject o) {
         return new AtgmType(id, ResourceLocation.parse(GsonHelper.getAsString(o, "ammo")),
@@ -32,6 +49,7 @@ public record AtgmType(ResourceLocation id, ResourceLocation ammo, double launch
                 GsonHelper.getAsBoolean(o, "tandem"), GsonHelper.getAsFloat(o, "blast", 1.5f),
                 GsonHelper.getAsBoolean(o, "wire", false),
                 GsonHelper.getAsDouble(o, "overfly", 0), GsonHelper.getAsDouble(o, "arm_distance", 0),
-                GsonHelper.getAsBoolean(o, "fire_and_forget", false), GsonHelper.getAsBoolean(o, "laser", false));
+                GsonHelper.getAsBoolean(o, "fire_and_forget", false), GsonHelper.getAsBoolean(o, "laser", false),
+                o.has("torpedo") ? Torpedo.parse(GsonHelper.getAsJsonObject(o, "torpedo")) : null);
     }
 }

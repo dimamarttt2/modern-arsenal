@@ -3,6 +3,7 @@ package dev.modernarsenal.optics.ballistics;
 import dev.modernarsenal.MAConfig;
 import dev.modernarsenal.optics.ballistics.client.FarShellsClient;
 import dev.modernarsenal.weapons.atgm.AtgmMissile;
+import dev.modernarsenal.weapons.atgm.Torpedo;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -73,6 +74,8 @@ public final class FarShells {
                     Vec3 p = pos.add(velocity.scale(t));
                     chunks.add(ChunkPos.asLong(Mth.floor(p.x) >> 4, Mth.floor(p.z) >> 4));
                 }
+                // under water there is nothing to see from afar
+                if (shell instanceof Torpedo) continue;
                 if (pos.distanceToSqr(shell.xo, shell.yo, shell.zo) < 1e-6) continue;
                 moving.add(new FarShellPacket.Shell(shell.getId(), BuiltInRegistries.ENTITY_TYPE.getId(shell.getType()),
                         shell instanceof AtgmMissile missile ? Item.getId(missile.getItem().getItem()) : 0,

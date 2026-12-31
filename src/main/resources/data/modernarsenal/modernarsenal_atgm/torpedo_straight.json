@@ -1,0 +1,22 @@
+{
+  "ammo": "modernarsenal:torpedo_straight",
+  "launch_speed": 0.8,
+  "boost_ticks": 0,
+  "boost_accel": 0,
+  "sustain_ticks": 0,
+  "sustain_accel": 0.03,
+  "penetration_mm": 0,
+  "tandem": false,
+  "max_speed": 1.5,
+  "life_ticks": 600,
+  "max_g": 3,
+  "blast": 8.0,
+  "torpedo": {
+    "depth": 3,
+    "arm_distance": 12,
+    "fuse": 3,
+    "blast_radius": 6,
+    "blast_pressure": 80,
+    "blast_energy": 1400
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "ammo": "modernarsenal:torpedo_acoustic",
+  "launch_speed": 0.8,
+  "boost_ticks": 0,
+  "boost_accel": 0,
+  "sustain_ticks": 0,
+  "sustain_accel": 0.03,
+  "penetration_mm": 0,
+  "tandem": false,
+  "max_speed": 1.15,
+  "life_ticks": 900,
+  "max_g": 4,
+  "blast": 6.0,
+  "torpedo": {
+    "depth": 4,
+    "arm_distance": 16,
+    "seeker_range": 96,
+    "seeker_cone": 120,
+    "fuse": 3,
+    "blast_radius": 5,
+    "blast_pressure": 65,
+    "blast_energy": 900
+  }
+}

@@ -18,6 +18,8 @@ public final class AtgmClient {
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerEntityRenderer(Atgm.MISSILE.get(), AtgmMissileRenderer::new));
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
+                e.registerEntityRenderer(Atgm.TORPEDO.get(), AtgmMissileRenderer::new));
+        modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerBlockEntityRenderer(AtgmLaunchers.LAUNCHER_BE.get(), AtgmMountRenderer::new));
         modBus.addListener((ModelEvent.RegisterAdditional e) -> AtgmMissileRenderer.models().forEach(e::register));
     }

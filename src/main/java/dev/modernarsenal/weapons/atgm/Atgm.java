@@ -71,6 +71,9 @@ public final class Atgm {
     public static final DeferredHolder<EntityType<?>, EntityType<AtgmMissile>> MISSILE = ENTITIES.register("atgm",
             () -> EntityType.Builder.<AtgmMissile>of(AtgmMissile::new, MobCategory.MISC).sized(0.3f, 0.3f)
                     .clientTrackingRange(16).updateInterval(1).build("atgm"));
+    public static final DeferredHolder<EntityType<?>, EntityType<Torpedo>> TORPEDO = ENTITIES.register("torpedo",
+            () -> EntityType.Builder.<Torpedo>of(Torpedo::new, MobCategory.MISC).sized(0.6f, 0.6f)
+                    .clientTrackingRange(16).updateInterval(1).build("torpedo"));
     public static final List<DeferredItem<Item>> ROUNDS = List.of(
             MARegistries.ITEMS.registerSimpleItem("atgm_9m133", new Item.Properties().stacksTo(4)),
             MARegistries.ITEMS.registerSimpleItem("atgm_9m113m", new Item.Properties().stacksTo(4)),
@@ -81,6 +84,9 @@ public final class Atgm {
             MARegistries.ITEMS.registerSimpleItem("atgm_spike_er", new Item.Properties().stacksTo(4)),
             MARegistries.ITEMS.registerSimpleItem("atgm_spike_direct", new Item.Properties().stacksTo(4)),
             MARegistries.ITEMS.registerSimpleItem("atgm_spike_er_direct", new Item.Properties().stacksTo(4)));
+
+    public static final DeferredItem<Item> STRAIGHT_TORPEDO = MARegistries.ITEMS.registerSimpleItem("torpedo_straight", new Item.Properties().stacksTo(1));
+    public static final DeferredItem<Item> ACOUSTIC_TORPEDO = MARegistries.ITEMS.registerSimpleItem("torpedo_acoustic", new Item.Properties().stacksTo(1));
 
     public static final List<DeferredItem<Item>> PARTS = List.of(
             MARegistries.ITEMS.registerSimpleItem("atgm_warhead"),
@@ -110,7 +116,9 @@ public final class Atgm {
     public static void init(IEventBus modBus) {
         ENTITIES.register(modBus);
         ROUNDS.forEach(TabSection.ATGM.items::add);
+        TabSection.NAVY.items.addAll(List.of(STRAIGHT_TORPEDO, ACOUSTIC_TORPEDO));
         EraShots.ownHook(AtgmMissile.class);
+        EraShots.ownHook(Torpedo.class);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent e) -> e.addListener(new Types()));
         if (FMLEnvironment.dist.isClient()) AtgmClient.init(modBus);
     }
@@ -134,7 +142,7 @@ public final class Atgm {
         return guide;
     }
 
-    static double toughness(ServerLevel level, BlockState state, BlockPos pos) {
+    public static double toughness(ServerLevel level, BlockState state, BlockPos pos) {
         return toughness.of(level, state, pos);
     }
 
@@ -156,7 +164,9 @@ public final class Atgm {
     public static Optional<UUID> launch(ServerLevel level, Vec3 muzzle, Vec3 dir, ItemStack round, BlockPos channel, Vec3 anchor) {
         Optional<AtgmType> type = typeOf(round);
         if (type.isEmpty() || dir.lengthSqr() < 1e-8) return Optional.empty();
-        AtgmMissile missile = new AtgmMissile(level, type.get(), round, muzzle, dir.normalize(), anchor);
+        AtgmMissile missile = type.get().torpedo() == null
+                ? new AtgmMissile(MISSILE.get(), level, type.get(), round, muzzle, dir.normalize(), anchor)
+                : new Torpedo(level, type.get(), round, muzzle, dir.normalize(), anchor);
         if (!level.addFreshEntity(missile)) return Optional.empty();
         FarShells.track(missile);
         BlockPos guiding = channel != null ? channel : Guidance.claim(level, muzzle).orElse(null);

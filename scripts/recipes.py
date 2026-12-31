@@ -108,8 +108,17 @@ def atgm():
                 "result": {"id": MA + b, "count": 1}})
 
 
+def navy():
+    shaped("torpedo_tube", ["AAA", "P T", "AAA"], {"A": ARMOR, "P": "create:fluid_pipe", "T": TUBE})
+    k = {"W": WARHEAD, "I": IRON, "A": ARMOR, "S": "create:shaft", "P": "create:propeller"}
+    crafters("torpedo_straight", [" A ", "WWW", "WWW", "IBI", "ISI", " P "], k | {"B": "minecraft:blaze_powder"}, 2)
+    crafters("torpedo_acoustic", ["CNC", "WGW", "WWW", "IRI", "ISI", " P "],
+             k | {"C": COPPER, "N": "minecraft:note_block", "G": GUIDANCE, "R": "#c:storage_blocks/redstone"}, 2)
+
+
 if __name__ == "__main__":
     parts()
     optics()
     machine_guns()
+    navy()
     atgm()

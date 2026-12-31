@@ -47,7 +47,7 @@ public final class PonderScenes implements PonderPlugin {
                         WeaponsRegistries.CARTRIDGES_12_7.getId())
                 .addStoryBoard("machine_gun/pintle", WeaponScenes::machineGun);
         helper.forComponents(WeaponsRegistries.STATION_MG_ITEM.getId()).addStoryBoard("machine_gun/station", WeaponScenes::station);
-        helper.forComponents(Stream.concat(Atgm.ROUNDS.stream(), AtgmLaunchers.TUBE_ITEMS.stream()).map(DeferredHolder::getId).toList())
+        helper.forComponents(Stream.concat(Atgm.ROUNDS.stream(), AtgmLaunchers.TUBE_ITEMS.stream().filter(tube -> tube.getId().getPath().startsWith("atgm"))).map(DeferredHolder::getId).toList())
                 .addStoryBoard("atgm/tubes", WeaponScenes::tubes);
         helper.forComponents(Stream.concat(Stream.of(ArmorRegistries.ERA_NODE_ITEM), ArmorRegistries.CELLS.stream()).map(DeferredHolder::getId).toList())
                 .addStoryBoard("era", ArmorScenes::placing)

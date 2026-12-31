@@ -7,11 +7,13 @@ import dev.modernarsenal.optics.bus.PortRegistration;
 import dev.modernarsenal.weapons.WeaponsRegistries;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import dev.modernarsenal.offset.Assembly;
 import dev.modernarsenal.offset.OffsetBlock;
 import dev.modernarsenal.offset.OffsetBlockEntity;
 import dev.modernarsenal.weapons.atgm.Atgm;
+import dev.modernarsenal.weapons.navy.Water;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.modernarsenal.solid.Solid;
@@ -115,15 +117,17 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
 
     /** Adds a tube beside the others, the pack growing as a square: right and up. False past where a part may be moved. */
     public boolean addTube(AtgmTubeBlock kind) {
+        int widest = Math.max(kind.width(), bundle.stream().mapToInt(t -> t.kind.width()).max().orElse(0));
+        int spacing = widest > SPACING ? widest + 2 : SPACING;
         Vec3 right = Vec3.atLowerCornerOf(facing().getClockWise().getNormal());
         for (int slot = 0; ; slot++) {
             // shell s of the square: up its right column, then along its top row
             int s = (int) Math.sqrt(slot), at = slot - s * s;
             int column = at < s ? s : at - s, row = Math.min(at, s);
-            if (s * SPACING > MAX_OFFSET) return false;
-            int x = (int) right.x * column * SPACING, y = row * SPACING, z = (int) right.z * column * SPACING;
-            boolean taken = bundle.stream().anyMatch(t -> Math.abs(t.x - x) < SPACING - 2
-                    && Math.abs(t.y - y) < SPACING - 2 && Math.abs(t.z - z) < SPACING - 2);
+            if (s * spacing > MAX_OFFSET) return false;
+            int x = (int) right.x * column * spacing, y = row * spacing, z = (int) right.z * column * spacing;
+            boolean taken = bundle.stream().anyMatch(t -> Math.abs(t.x - x) < spacing - 2
+                    && Math.abs(t.y - y) < spacing - 2 && Math.abs(t.z - z) < spacing - 2);
             if (taken) continue;
             bundle.add(new Tube(kind, x, y, z, new Quaternionf()));
             items.fit();
@@ -390,7 +394,8 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
             Optional<UUID> launched = Atgm.launch(server, muzzle[0], muzzle[1], missile, null, muzzle[2]);
             if (launched.isEmpty()) return false;
             AtgmScript.launchedFrom(server, launched.get(), groupPositions());
-            backblast(server, muzzle[0], muzzle[1]);
+            if (Atgm.typeOf(missile).filter(t -> t.torpedo() != null).isPresent()) airBlast(server, muzzle[0], muzzle[1]);
+            else backblast(server, muzzle[0], muzzle[1]);
             items.setStackInSlot(i, ItemStack.EMPTY);
             lastLaunch = server.getGameTime();
             return true;
@@ -405,6 +410,13 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
         puff(level, ParticleTypes.FLAME, muzzle.subtract(dir.scale(2.6)), dir.scale(-1), 16, 0.5);
         puff(level, ParticleTypes.CAMPFIRE_COSY_SMOKE, muzzle.subtract(dir.scale(3)), dir.scale(-1), 14, 0.35);
         puff(level, ParticleTypes.CLOUD, muzzle, dir, 12, 0.3);
+    }
+
+    /** A torpedo is pushed out with air. */
+    private static void airBlast(ServerLevel level, Vec3 muzzle, Vec3 dir) {
+        level.playSound(null, muzzle.x, muzzle.y, muzzle.z, SoundEvents.PISTON_EXTEND, SoundSource.BLOCKS, 3, 0.5f);
+        boolean wet = Water.at(level, muzzle);
+        puff(level, wet ? ParticleTypes.BUBBLE : ParticleTypes.CLOUD, muzzle, dir, 24, 0.4);
     }
 
     private static void puff(ServerLevel level, ParticleOptions kind, Vec3 at, Vec3 dir, int count, double speed) {

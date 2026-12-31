@@ -354,6 +354,46 @@ def armor(f):
     return im
 
 
+def navy(f):
+    """A torpedo runs under the waves at a warship; the hit breaks its back."""
+    im = sky("8fb4c9", "d9e6e6")
+    p = f / N
+    wave = lambda x: 7 + round(.8 * math.sin((x + f * 2) / 9) + .5 * math.sin((x - f) / 5))
+    hit = .62
+    sink = round(max(0, p - hit) * 14)
+    for y, x0, x1, c in ((5, 116, 150, "5f6b75"), (6, 114, 152, "56616a"), (7, 115, 151, "4b555e"), (8, 117, 149, "7a2f2a"), (9, 119, 147, "7a2f2a"),
+                         (4, 124, 140, "8a969f"), (3, 127, 136, "9aa6ae"), (2, 130, 133, "9aa6ae"), (1, 131, 131, "4b555e")):
+        rect(im, x0, y + sink, x1 - x0 + 1, 1, c)
+    rect(im, 118, 4 + sink, 5, 1, "4b555e")  # the bow gun
+    for x in range(W):
+        for y in range(wave(x), H):
+            depth = (y - 7) / 11
+            put(im, x, y, "1f5a78" if depth < .35 else "174560" if depth < .7 else "103247", 175 if y > wave(x) else 230)
+        if (x + f) % 7 < 2:
+            put(im, x, wave(x), "dff1f6")
+    nose = round(8 + (128 - 8) * min(p / hit, 1))
+    if p < hit:
+        rect(im, nose - 15, 12, 13, 3, "8f9aa3")
+        rect(im, nose - 15, 12, 13, 1, "c9d2d8")
+        rect(im, nose - 2, 12, 2, 3, "d8a93c")
+        rect(im, nose - 17, 11, 2, 5, "56616a")
+        put(im, nose - 18, 11 + f % 5, "e9c56a")
+        rnd = random.Random(f)
+        for i in range(26):
+            x = nose - 19 - i * 2
+            put(im, x, 13 + rnd.randrange(-1, 2) - i // 9, "dff1f6", 210 - i * 7)
+    else:
+        t = (p - hit) / (1 - hit)
+        rnd = random.Random(3)
+        for _ in range(130):  # the column of water
+            side, h = rnd.gauss(0, 3.2), rnd.random()
+            y = 12 - h * 14 * math.sin(min(1, t * 1.25) * math.pi)
+            put(im, round(130 + side * (.5 + t)), round(y), "ffffff" if h < .6 else "cfe6ee", round(235 * (1 - t * .7)))
+        if t < .3:
+            burst(im, 130, 11, t / .3 * .5, 6)
+    return im
+
+
 def vehicle(f):
     """What the section holds: a wheel on its mount over bumps, a cable carrying a signal, the adjusting key."""
     im = sky("232c33", "3d4a52")
@@ -401,7 +441,7 @@ def vehicle(f):
     return im
 
 
-SCENES = {"optics": optics, "machine_guns": machine_guns, "atgm": atgm, "armor": armor, "vehicle": vehicle}
+SCENES = {"optics": optics, "machine_guns": machine_guns, "atgm": atgm, "navy": navy, "armor": armor, "vehicle": vehicle}
 
 
 def main():

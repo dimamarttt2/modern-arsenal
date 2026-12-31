@@ -1,0 +1,26 @@
+package dev.modernarsenal.weapons.navy;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/** The world's water around a point. Sable bodies do not push it out: it is there inside a hull too. */
+public final class Water {
+
+    private static final int MOST = 96;
+
+    public static boolean at(Level level, Vec3 point) {
+        return level.getFluidState(BlockPos.containing(point)).is(FluidTags.WATER);
+    }
+
+    /** The height of the water's surface over a point in it. */
+    public static double surface(Level level, Vec3 point) {
+        BlockPos.MutableBlockPos pos = BlockPos.containing(point).mutable();
+        for (int i = 0; i < MOST && level.getFluidState(pos.move(0, 1, 0)).is(FluidTags.WATER); i++) {}
+        pos.move(0, -1, 0);
+        return pos.getY() + level.getFluidState(pos).getHeight(level, pos);
+    }
+
+    private Water() {}
+}

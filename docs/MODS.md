@@ -230,6 +230,10 @@ Jade нужен как API: подсказка с бронёй блока (FEATU
 - **shaolib_munitions 0.1.0**: своих пусковых нет, миксинов в CBC нет; его снаряды стреляют только двойные пушки CBC MS — их уже читает `DualLoaded`.
 - Память: `GunMemory` хранит последний выстрел и по виду орудия (id блока и id блока + снаряд); новое орудие того же вида берёт его сразу. `GunLayer.source()` → `LOADED` / `TABLE` / `LEARNED` / `NONE`.
 
+## Взрывы под водой: CBC Military Supplement 3.0.7, Sable 2.0.5 (проверено декомпиляцией, 2026-12-31)
+
+Торпеды MS взрываются обычным взрывом: вода гасит лучи, а `ExplosionMixin` из Sable ищет блоки тел только там, где клетка мира — воздух. Корпус под водой не страдает. Подробно и наш взрыв — [NAVY.md](NAVY.md).
+
 ## shaolib_munitions 0.1.0 — наведение (проверено javap, 2026-12-19)
 - `GuidedMissileState` (Tau, Hellfire): `setTargetPosition/clearTargetPosition`, `setTargetDirection/clearTargetDirection`, `setGuidanceRay/clearGuidanceRay`, `setTargetVelocity`, `setGuidanceStrength`.
 - `GuidedMissileBehavior.guidanceDirection`: приоритет направление → луч → точка. `onSpawn` ставит направление «вперёд», если ни направления, ни луча нет; `tickServer` копирует состояние в данные (`mirrorGuidance`). Сам мод цель задаёт только в отладке (`GuidedDebugServerSession`, `MunitionsTestGunItem`).

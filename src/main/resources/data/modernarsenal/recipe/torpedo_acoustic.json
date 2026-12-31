@@ -1,0 +1,47 @@
+{
+  "type": "create:mechanical_crafting",
+  "category": "misc",
+  "accept_mirrored": true,
+  "show_notification": false,
+  "key": {
+    "W": {
+      "item": "modernarsenal:atgm_warhead"
+    },
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "A": {
+      "tag": "modernarsenal:era/armor_plate"
+    },
+    "S": {
+      "item": "create:shaft"
+    },
+    "P": {
+      "item": "create:propeller"
+    },
+    "C": {
+      "tag": "c:plates/copper"
+    },
+    "N": {
+      "item": "minecraft:note_block"
+    },
+    "G": {
+      "item": "modernarsenal:atgm_guidance"
+    },
+    "R": {
+      "tag": "c:storage_blocks/redstone"
+    }
+  },
+  "pattern": [
+    "CNC",
+    "WGW",
+    "WWW",
+    "IRI",
+    "ISI",
+    " P "
+  ],
+  "result": {
+    "id": "modernarsenal:torpedo_acoustic",
+    "count": 2
+  }
+}

@@ -202,7 +202,7 @@ SINGLES = {
 }
 
 # Longer than 48 px: NeoForge's root transform stretches the model along the tube, about the cell's centre.
-STRETCH = {"ataka": 1.106}
+STRETCH = {"ataka": 1.106, "block/torpedo_tube": 1.5}
 
 
 def single_tube(kind):
@@ -339,6 +339,41 @@ def item_ataka():
             o = e["rotation"]["origin"]
             e["rotation"] = e["rotation"] | {"origin": [o[0], o[1], o[2] + 7]}
     return els
+
+
+def torpedo(body, nose, head):
+    """A 324 mm light torpedo, 2.6 m: a blunt round nose, the cone of the tail, four fins, two propellers one behind the other."""
+    els = [e for z0, z1, r, c in ((-13, -12.4, 1.2, nose), (-12.4, -11.6, 1.8, nose), (-11.6, -10.4, 2.3, nose), (-10.4, -3, 2.6, head),
+                                  (-3, -2.4, 2.65, "steel_dk"), (-2.4, 11, 2.6, body), (11, 11.6, 2.65, "steel_dk"), (11.6, 20, 2.6, body),
+                                  (20, 22, 2.25, body), (22, 24, 1.8, body), (24, 26, 1.3, "steel_dk"), (26, 29, 0.6, "brass"))
+           for e in cyl(8, 8, z0, z1, r, c)]
+    els += wings(21.5, 25.5, 6.4, 0.3, "steel_dk", (0, 90))
+    els += wings(26.4, 26.9, 3.8, 0.7, "brass", (0, 90)) + wings(27.8, 28.3, 3.6, 0.7, "brass")
+    return els
+
+
+def torpedo_straight():
+    return torpedo("steel_md", "brass", "olive")
+
+
+def torpedo_acoustic():
+    """The seeker's black rubber nose, a green body."""
+    return torpedo("tpk_green", "rubber", "yellow")
+
+
+def torpedo_tube():
+    """A deck tube with an open muzzle: flanged joints, the rear door with its wheel, two saddles; stretched along by STRETCH."""
+    els = cyl(8, 8, -14, 29, 5, "steel_md") + cyl(8, 8, -16, -14, 5.6, "steel_dk") + cyl(8, 8, -16.14, -16, 4.3, "black")
+    for z in (0, 14):
+        els += cyl(8, 8, z, z + 1, 5.6, "steel_dk")
+    els += cyl(8, 8, 29, 31, 5.7, "steel_dk") + cyl(8, 8, 31, 31.4, 2, "brass")
+    els += [box([4, 2, z], [12, 3.6, z + 3], "steel_dk") for z in (-8, 20)]
+    els += [box([6.6, 12.9, 3], [9.4, 14.2, 12], "olive")]
+    return els
+
+
+def torpedo_cover():
+    return cyl(8, 8, -16.5, -16.3, 4.6, "red")
 
 
 def missile_spike():
@@ -710,6 +745,18 @@ DISPLAY_BINO = {
     "firstperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 3, 2], "scale": [0.6, 0.6, 0.6]},
 }
 
+def display(scale):
+    return {
+        "gui": {"rotation": [30, 225, 0], "translation": [0, 0, 0], "scale": [scale] * 3},
+        "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [scale * 0.8] * 3},
+        "fixed": {"rotation": [0, 90, 0], "translation": [0, 0, 0], "scale": [scale] * 3},
+        "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 3, 1], "scale": [scale] * 3},
+        "firstperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 3, 0], "scale": [scale * 0.8] * 3},
+    }
+
+
+DISPLAY_LONG, DISPLAY_TUBE = display(0.5), display(0.28)
+
 MODELS = {
     "item/binoculars": (binoculars, DISPLAY_BINO),
     "item/optics_adjuster": (adjuster, DISPLAY),
@@ -737,6 +784,12 @@ MODELS = {
     "item/atgm_spike_er": (tpk_spike_er, DISPLAY_TPK),
     "item/atgm_spike_direct": (tpk_spike_direct, DISPLAY_TPK),
     "item/atgm_spike_er_direct": (tpk_spike_er_direct, DISPLAY_TPK),
+    "entity/atgm_missile_torpedo_straight": (torpedo_straight, None),
+    "entity/atgm_missile_torpedo_acoustic": (torpedo_acoustic, None),
+    "item/torpedo_straight": (torpedo_straight, DISPLAY_LONG),
+    "item/torpedo_acoustic": (torpedo_acoustic, DISPLAY_LONG),
+    "block/torpedo_tube": (torpedo_tube, DISPLAY_TUBE),
+    "block/torpedo_tube_loaded": (lambda: torpedo_tube() + torpedo_cover(), DISPLAY_TUBE),
     "block/sight": (sight, DISPLAY_SIGHT),
     "block/full_mount": (full_mount, DISPLAY),
     "block/vertical_mount": (vertical_mount, DISPLAY),
@@ -753,6 +806,7 @@ for _kind in SINGLES:
     MODELS[f"block/atgm_tube_{_kind}"] = (lambda k=_kind: single_tube(k), DISPLAY_BLOCK)
     MODELS[f"block/atgm_tube_{_kind}_loaded"] = (lambda k=_kind: single_tube(k) + single_cover(k), DISPLAY_BLOCK)
 EXTRA = {
+    "item/torpedo_tube": {"parent": "modernarsenal:block/torpedo_tube_loaded"},
     "item/sight": {"parent": "modernarsenal:block/sight"},
     "item/full_mount": {"parent": "modernarsenal:block/full_mount"},
     "item/vertical_mount": {"parent": "modernarsenal:block/vertical_mount"},
@@ -852,7 +906,7 @@ ASSEMBLIES = [
     ["item/tool/binoculars", "item/tool/binoculars_wheel"],
     ["item/tool/optics_adjuster", "item/tool/optics_adjuster_dial"],
     ["item/tool/optics_connector", "item/tool/optics_connector_jaw_l", "item/tool/optics_connector_jaw_r"],
-] + [[f"entity/atgm_missile_{k}"] for k in ("kornet", "konkurs", "tow2a", "ataka", "spike", "spike_er")]
+] + [[f"entity/atgm_missile_{k}"] for k in ("kornet", "konkurs", "tow2a", "ataka", "spike", "spike_er", "torpedo_straight", "torpedo_acoustic")]
 
 
 def built():
@@ -889,7 +943,7 @@ def write_models():
                     faces[d] = {"uv": [x * k, y * k, (x + w) * k, (y + h) * k], "texture": "#0"}
                 out.append({key: v for key, v in e.items() if key != "_c"} | {"faces": faces})
             data = {"textures": {"0": tex, "particle": tex}, "elements": out}
-            stretch = STRETCH.get(name.removeprefix("block/atgm_tube_").removesuffix("_loaded"))
+            stretch = STRETCH.get(name.removesuffix("_loaded")) or STRETCH.get(name.removeprefix("block/atgm_tube_").removesuffix("_loaded"))
             if stretch:
                 data["transform"] = {"origin": "center", "scale": [1, 1, stretch]}
         if disp:
