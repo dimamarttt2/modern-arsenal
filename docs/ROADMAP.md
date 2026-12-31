@@ -65,8 +65,8 @@
 ## Релиз 1.0.0
 
 - До команды пользователя версии идут 0.x (2026-12-30); каждая выкладывается на GitHub, список изменений — `docs/changelog/<версия>.md`. `1.0.0.md` — заготовка.
-- Страницы: Modrinth `modernarsenal` (черновик), CurseForge, проект 1920644. Заливка: `scripts/publish-modrinth.ps1`, `scripts/publish-curseforge.ps1`, список изменений — `docs/changelog/<версия>.md`, тексты страниц — `docs/description_*.md`.
-- На Modrinth идёт jar с Synaxis внутри, на CurseForge — `-slim`, Synaxis там отдельная зависимость.
+- Страницы: Modrinth `modernarsenal` (на проверке у модераторов с 2026-12-31), CurseForge, проект 1920644. Заливка: `scripts/publish-modrinth.ps1`, `scripts/publish-curseforge.ps1`, список изменений — `docs/changelog/<версия>.md`, тексты страниц — `docs/description_*.md`.
+- На обе площадки идёт `-slim`, Synaxis там обязательная зависимость. Каждая версия с 0.49.0 — и туда. После одобрения заменить ими ссылки на GitHub.
 - Осталось: проверка в игре обоих jar и новой станции 12.7 мм, разрешение Rew1nd на встроенный Synaxis. Чужих моделей в моде больше нет (2026-12-30), но они остались в истории и прошлых релизах на GitHub.
 
 ## 4. Дальше
