@@ -46,6 +46,7 @@ import java.util.Optional;
 public final class SettingsScreen extends Screen {
 
     private static final int ROW = 20, GROUP = 18, HEADER = 26, TABS = 104, TAB = 18, PAD = 8, LINE = 10;
+    private static final int BROWSE = 18;
     private static final int PREVIEW_W = 170, PREVIEW_H = 96, PREVIEW = PREVIEW_H + 4;
     private static final int CONTROL = 170, BOX = 46, UNIT = 26, SWITCH = 22, LIST_ROW = 13, LIST_ROWS = 12;
     private static final int REFRESH_TICKS = 5;
@@ -637,16 +638,23 @@ public final class SettingsScreen extends Screen {
         void click(double x, double mouseY) {
             if (!editable() || x < controlLeft()) return;
             SettingsScreen.this.click();
-            if (isSight(field)) pickSight();
+            if (isSight(field)) pickSight(false);
             else if (isButton(field)) pickButton();
             else list = new OptionList(this);
         }
 
         @SuppressWarnings("unchecked")
-        void pickSight() {
+        void pickSight(boolean browse) {
             boolean thermal = field.id().equals("thermal_reticle");
+            String id = thermal ? "custom_thermal_sight" : "custom_sight";
+            UiFieldElement link = null;
+            for (UiPage p : pages) for (UiGroup g : p.groups()) for (UiElementDef e : g.elements()) {
+                if (e.id().equals(id)) link = (UiFieldElement) e;
+            }
+            UiFieldElement own = link;
             minecraft.setScreen(new SightPickerScreen(SettingsScreen.this, field.label(), (List<Integer>) options.values(),
-                    (Integer) value(), customSight(thermal), thermal, this::set));
+                    (Integer) value(), customSight(thermal), thermal, this::set,
+                    file -> { if (own != null) own.command().ifPresent(command -> send(command, file)); }, browse));
         }
 
         private void pickButton() {
@@ -704,7 +712,7 @@ public final class SettingsScreen extends Screen {
         void click(double x, double mouseY) {
             if (!of.editable() || x < left()) return;
             SettingsScreen.this.click();
-            of.pickSight();
+            of.pickSight(false);
         }
 
         @Override
@@ -772,9 +780,30 @@ public final class SettingsScreen extends Screen {
             return controlLeft();
         }
 
+        /** The link of a sight has a button to the files beside it. */
+        private boolean browses() {
+            return field.id().equals("custom_sight") || field.id().equals("custom_thermal_sight");
+        }
+
         @Override
         int boxRight() {
-            return contentRight() - 4;
+            return contentRight() - 4 - (browses() ? BROWSE + 2 : 0);
+        }
+
+        @Override
+        void click(double x, double mouseY) {
+            if (!browses() || x < boxRight()) {
+                super.click(x, mouseY);
+                return;
+            }
+            String id = field.id().equals("custom_thermal_sight") ? "thermal_reticle" : "reticle";
+            for (Row row : rows) {
+                if (row instanceof OptionRow option && option.field.id().equals(id)) {
+                    SettingsScreen.this.click();
+                    option.pickSight(true);
+                    return;
+                }
+            }
         }
 
         @Override
@@ -786,6 +815,10 @@ public final class SettingsScreen extends Screen {
         void draw(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             label(g, controlLeft());
             super.draw(g, mouseX, mouseY, partialTick);
+            if (!browses()) return;
+            int x = contentRight() - 4 - BROWSE;
+            g.fill(x, y + 2, x + BROWSE, y + ROW - 2, in(mouseX, mouseY, x, y, BROWSE, ROW) ? 0xFF50555A : 0xFF3A3E42);
+            g.drawCenteredString(font, "…", x + BROWSE / 2, y + 6, 0xFFFFFF);
         }
     }
 
