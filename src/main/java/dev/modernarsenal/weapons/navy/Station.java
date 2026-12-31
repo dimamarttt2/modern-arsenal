@@ -22,11 +22,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-import java.util.Collections;
-import java.util.Comparator;
-import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.Consumer;
@@ -37,10 +33,8 @@ public abstract class Station extends OffsetBlockEntity {
     /** Ticks between two pictures for the display, and after which a silent watcher is forgotten. */
     protected static final int PICTURE = 5;
     private static final int WATCHED = 40;
-    private static final double REACH = 64;
 
     private final PortRegistration port = new PortRegistration();
-    private static final Set<Station> ALL = Collections.newSetFromMap(new WeakHashMap<>());
 
     private final Map<ServerPlayer, Long> watching = new WeakHashMap<>();
 
@@ -113,15 +107,6 @@ public abstract class Station extends OffsetBlockEntity {
         PacketDistributor.sendToPlayer(player, view(true));
     }
 
-    /** Every one of a monitor's vehicle or, on land, within {@link #REACH}: radars first, then the nearest. */
-    static List<Station> around(ServerLevel level, BlockPos monitor) {
-        SubLevel body = Sable.HELPER.getContaining(level, monitor);
-        Vec3 from = Vec3.atCenterOf(monitor);
-        return ALL.stream().filter(s -> s.level == level && !s.isRemoved() && (body == null ? s.body() == null && s.inWorld().distanceTo(from) < REACH
-                : Hulls.joined(body, s.own()))).sorted(Comparator.<Station, MonitorView.Station>comparing(Station::sort)
-                .thenComparing(s -> s.worldPosition)).toList();
-    }
-
     protected abstract MonitorView.Station sort();
 
     /** For a monitor: what it sees now. */
@@ -146,7 +131,6 @@ public abstract class Station extends OffsetBlockEntity {
     @Override
     protected void serverTick() {
         super.serverTick();
-        ALL.add(this);
         long now = level.getGameTime();
         work((ServerLevel) level);
         if ((now + worldPosition.asLong()) % PICTURE == 0) {

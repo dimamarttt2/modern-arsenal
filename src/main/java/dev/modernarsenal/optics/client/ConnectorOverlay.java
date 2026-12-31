@@ -51,6 +51,7 @@ import org.joml.Vector3f;
 
 import java.util.HashMap;
 import java.util.Map;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -73,7 +74,7 @@ public final class ConnectorOverlay {
     private static final Map<BlockPos, Double> STACK = new HashMap<>();
 
     public static final ResourceLocation HUD = ModernArsenal.id("connector_hud");
-    private static final int HINT = 0xA0A0A0, MONITOR = 0x6BE0A0;
+    private static final int HINT = 0xA0A0A0;
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(ConnectorOverlay::onScroll);
@@ -131,16 +132,12 @@ public final class ConnectorOverlay {
         Minecraft mc = Minecraft.getInstance();
         Optional<ItemStack> stack = connector();
         if (mc.options.hideGui || mc.level == null || stack.isEmpty() || SightSession.active()) return;
-        if (OpticsConnectorItem.pickedMonitor(stack.get()) != null) {
-            hudLine(graphics, graphics.guiHeight() - 100, Component.translatable("optics.modernarsenal.hud.monitor"),
-                    Component.translatable("optics.modernarsenal.hud.monitor_hint"), MONITOR);
-            return;
-        }
         ConnectorTool tool = OpticsConnectorItem.tool(stack.get());
         LinkType mode = OpticsConnectorItem.mode(stack.get());
         switch (tool) {
             case ATGM -> hud(graphics, tool, mode, OpticsConnectorItem.pickedLauncher(stack.get()) != null, 0, 0);
             case MOUNT -> hud(graphics, tool, mode, OpticsConnectorItem.pickedMount(stack.get()) != null, 0, 0);
+            case RADAR -> hud(graphics, tool, mode, OpticsConnectorItem.pickedMonitor(stack.get()) != null, 0, 0);
             case OPTICS -> {
                 BlockPos picked = OpticsConnectorItem.pickedSight(stack.get());
                 if (picked == null || !(mc.level.getBlockEntity(picked) instanceof SightBlockEntity sight)) {
@@ -159,7 +156,7 @@ public final class ConnectorOverlay {
         hudLine(graphics, y - 11, Component.translatable("optics.modernarsenal.connector.tool", Component.translatable(tool.translationKey())),
                 Component.translatable("optics.modernarsenal.hud.tool_hint"), tool.color);
         if (tool != ConnectorTool.OPTICS) {
-            hudLine(graphics, y, Component.translatable("optics.modernarsenal.hud." + (tool == ConnectorTool.ATGM ? "atgm" : "mount")
+            hudLine(graphics, y, Component.translatable("optics.modernarsenal.hud." + tool.name().toLowerCase(Locale.ROOT)
                     + (picked ? "_next" : "_first")), null, WHITE);
             return;
         }
@@ -185,9 +182,9 @@ public final class ConnectorOverlay {
         Level level = Minecraft.getInstance().level;
         Optional<ItemStack> stack = connector();
         if (level == null || stack.isEmpty()) return;
-        BlockPos picked = OpticsConnectorItem.pickedMonitor(stack.get());
-        if (picked != null) {
-            if (level.getBlockEntity(picked) instanceof MonitorBlockEntity monitor) monitor(level, monitor.main());
+        if (OpticsConnectorItem.tool(stack.get()) == ConnectorTool.RADAR) {
+            BlockPos picked = OpticsConnectorItem.pickedMonitor(stack.get()), pos = picked != null ? picked : hovered();
+            if (pos != null && level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) monitor(level, monitor.main());
             return;
         }
         if (OpticsConnectorItem.tool(stack.get()) == ConnectorTool.ATGM) launchers(level, stack.get());
@@ -214,7 +211,7 @@ public final class ConnectorOverlay {
     private static void monitor(Level level, MonitorBlockEntity monitor) {
         BlockPos far = monitor.mainPos().relative(monitor.right(), monitor.wide() - 1).above(monitor.high() - 1);
         Outliner.getInstance().showAABB("monitor", box(level, monitor.getBlockPos()).minmax(box(level, far))).colored(WHITE).lineWidth(OUTLINE);
-        for (BlockPos pos : monitor.stations()) if (level.isLoaded(pos)) outline(level, "station" + pos.asLong(), pos, MONITOR);
+        for (BlockPos pos : monitor.stations()) if (level.isLoaded(pos)) outline(level, "station" + pos.asLong(), pos, ConnectorTool.RADAR.color);
         for (BlockPos pos : monitor.guns()) if (level.isLoaded(pos)) outline(level, "laid" + pos.asLong(), pos, color(LinkType.TURRET_BEARING));
         BlockPos hovered = hovered();
         if (hovered != null && (level.getBlockEntity(hovered) instanceof Station || level.getBlockEntity(hovered) instanceof OpticsModuleBlockEntity)) outline(level, "hover", hovered, WHITE);
@@ -251,7 +248,7 @@ public final class ConnectorOverlay {
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
         Optional<ItemStack> stack = optics();
-        if (level == null || stack.isEmpty() || OpticsConnectorItem.pickedMonitor(stack.get()) != null || pickedSight(level, stack.get()).isEmpty()) return;
+        if (level == null || stack.isEmpty() || OpticsConnectorItem.tool(stack.get()) != ConnectorTool.OPTICS || pickedSight(level, stack.get()).isEmpty()) return;
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Camera camera = event.getCamera();
         STACK.clear();

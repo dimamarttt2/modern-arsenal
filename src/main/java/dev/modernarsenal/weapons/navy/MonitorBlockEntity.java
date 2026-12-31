@@ -91,6 +91,8 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     private final Set<UUID> friends = new LinkedHashSet<>();
     private int zoom = FITTED, filters = Filter.ALL;
     private boolean auto;
+    /** Where this block stood when its links were saved. */
+    private BlockPos linkedAt;
 
     // this block's place on the screen
     private int cellX, cellY, wide = 1, high = 1;
@@ -200,6 +202,8 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     boolean take(MonitorBlockEntity other) {
         boolean set = other.zoom != FITTED || other.filters != Filter.ALL || other.auto;
         if (!set && other.stations.isEmpty() && other.guns.isEmpty() && other.friends.isEmpty()) return false;
+        other.follow();
+        follow();
         stations.addAll(other.stations);
         guns.addAll(other.guns);
         friends.addAll(other.friends);
@@ -268,12 +272,28 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         changed();
     }
 
-    /** The linked ones, or every one of its vehicle. */
+    /** A vehicle put together or taken apart carries its blocks elsewhere: links to those carried along go with the monitor. */
+    private void follow() {
+        BlockPos from = linkedAt;
+        linkedAt = worldPosition;
+        if (from == null || from.equals(worldPosition)) return;
+        BlockPos way = worldPosition.subtract(from);
+        carry(stations, way, Station.class);
+        carry(guns, way, OpticsModuleBlockEntity.class);
+        changed();
+    }
+
+    private void carry(Set<BlockPos> links, BlockPos way, Class<?> kind) {
+        List<BlockPos> moved = links.stream().map(pos -> kind.isInstance(level.getBlockEntity(pos.offset(way))) ? pos.offset(way) : pos).toList();
+        links.clear();
+        links.addAll(moved);
+    }
+
+    /** The linked ones that are there. */
     private List<Station> find(ServerLevel level) {
-        // a vehicle put together or taken apart has moved its blocks: those links lead nowhere
+        follow();
         if (stations.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof Station))
                 | guns.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity))) changed();
-        if (stations.isEmpty()) return Station.around(level, worldPosition).stream().limit(MOST_LINKS).toList();
         return stations.stream().filter(level::isLoaded).map(pos -> level.getBlockEntity(pos) instanceof Station s ? s : null)
                 .filter(Objects::nonNull).toList();
     }
@@ -507,6 +527,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         ListTag list = new ListTag();
         friends.forEach(f -> list.add(NbtUtils.createUUID(f)));
         tag.put("friends", list);
+        if (!stations.isEmpty() || !guns.isEmpty()) tag.putLong("linkedAt", (linkedAt == null ? worldPosition : linkedAt).asLong());
         tag.putInt("zoom", zoom);
         tag.putInt("filters", filters);
         tag.putBoolean("auto", auto);
@@ -522,6 +543,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         if (clientPacket) return;
         friends.clear();
         for (Tag friend : tag.getList("friends", Tag.TAG_INT_ARRAY)) friends.add(NbtUtils.loadUUID(friend));
+        linkedAt = tag.contains("linkedAt") ? BlockPos.of(tag.getLong("linkedAt")) : null;
         zoom = tag.contains("zoom") ? Math.clamp(tag.getInt("zoom"), FITTED, RANGES.length - 1) : FITTED;
         filters = tag.contains("filters") ? tag.getInt("filters") : Filter.ALL;
         auto = tag.getBoolean("auto");
@@ -529,6 +551,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
 
     /** For a schematic: the positions after placing. */
     public static void remapLinks(CompoundTag tag, LinkRemap map) {
+        tag.remove("linkedAt");
         for (String name : new String[]{"stations", "guns"}) {
             tag.putLongArray(name, Arrays.stream(tag.getLongArray(name)).mapToObj(map::map).filter(Objects::nonNull).mapToLong(Long::longValue).toArray());
         }

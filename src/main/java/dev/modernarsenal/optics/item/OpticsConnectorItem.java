@@ -35,7 +35,7 @@ import java.util.Locale;
 import java.util.Optional;
 
 /**
- * Three tools in one, sneak + right-click in the air changes them; a click only ever does the job of the one in use.
+ * Four tools in one, sneak + right-click in the air changes them; a click only ever does the job of the one in use.
  * Optics: right-click a sight to pick it, then right-click what to link (type shown on the item).
  * Modules become stations of the sight; bearings and other parts go to the active station, which is
  * the module linked or right-clicked last. Right-click the same target again to unlink.
@@ -44,8 +44,7 @@ import java.util.Optional;
  * while the connector is put away. A click on a mount means the channel on it, or the weapon with the mount as its drives.
  * ATGM: launchers are joined into one. Mount: a mount is picked, then a weapon or a channel is attached or taken off;
  * the mount again ends.
- * Whatever the tool, a click on a monitor picks it: then stations and optics channels are linked to it, until it is
- * clicked again.
+ * Radar: a monitor is picked, then stations and optics channels are linked to it; the monitor again ends.
  */
 public class OpticsConnectorItem extends Item {
 
@@ -83,6 +82,7 @@ public class OpticsConnectorItem extends Item {
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
         Level level = context.getLevel();
         Player player = context.getPlayer();
+        if (tool(stack) != ConnectorTool.RADAR) return InteractionResult.PASS;
         BlockEntity clicked = level.getBlockEntity(context.getClickedPos());
         BlockPos pos = pickedMonitor(stack);
         boolean monitor = clicked instanceof MonitorBlockEntity, station = clicked instanceof Station;
@@ -96,7 +96,7 @@ public class OpticsConnectorItem extends Item {
         } else {
             boolean linked = station ? picked.toggleStation(clicked.getBlockPos()) : picked.toggleGun(clicked.getBlockPos());
             Component name = clicked.getBlockState().getBlock().getName();
-            if (station) message(player, "block.modernarsenal.monitor." + (linked ? "linked" : picked.stations().isEmpty() ? "all" : "unlinked"), name);
+            if (station) message(player, "block.modernarsenal.monitor." + (linked ? "linked" : "unlinked"), name);
             else if (linked && !((OpticsModuleBlockEntity) clicked).hasSight()) message(player, "block.modernarsenal.monitor.no_sight");
             else message(player, "block.modernarsenal.monitor." + (linked ? "gun" : "gun_off"), name);
         }
@@ -131,12 +131,6 @@ public class OpticsConnectorItem extends Item {
 
         ItemStack stack = context.getItemInHand();
         BlockPos clicked = context.getClickedPos();
-        BlockPos screen = pickedMonitor(stack);
-        if (screen != null && !(level.getBlockEntity(screen) instanceof MonitorBlockEntity)) edit(stack, tag -> tag.remove(MONITOR));
-        else if (screen != null) {
-            message(player, "block.modernarsenal.monitor.what");
-            return InteractionResult.FAIL;
-        }
 
         switch (tool(stack)) {
             case MOUNT -> {
@@ -146,6 +140,12 @@ public class OpticsConnectorItem extends Item {
             case ATGM -> {
                 if (level.getBlockEntity(clicked) instanceof AtgmLauncherBlockEntity launcher) group(stack, player, level, launcher);
                 else message(player, "optics.modernarsenal.connector.not_launcher");
+                return InteractionResult.CONSUME;
+            }
+            case RADAR -> {
+                BlockPos monitor = pickedMonitor(stack);
+                boolean picked = monitor != null && level.getBlockEntity(monitor) instanceof MonitorBlockEntity;
+                message(player, "block.modernarsenal.monitor." + (picked ? "what" : "first"));
                 return InteractionResult.CONSUME;
             }
             case OPTICS -> {}

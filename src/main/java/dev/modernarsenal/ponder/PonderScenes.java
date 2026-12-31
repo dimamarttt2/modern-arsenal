@@ -38,7 +38,8 @@ public final class PonderScenes implements PonderPlugin {
         helper.forComponents(OffsetFeature.ADJUSTER.getId()).addStoryBoard("optics_adjuster", ToolScenes::adjuster);
         MultiSceneBuilder connector = helper.forComponents(OpticsRegistries.OPTICS_CONNECTOR.getId())
                 .addStoryBoard("optics_connector/linking", ToolScenes::linking)
-                .addStoryBoard("optics_connector/modes", ToolScenes::modes);
+                .addStoryBoard("optics_connector/modes", ToolScenes::modes)
+                .addStoryBoard("navy/monitor", NavyScenes::monitor);
         helper.forComponents(OpticsRegistries.LASER_RECEIVER_ITEM.getId()).addStoryBoard("laser_receiver", GearScenes::laserReceiver);
         MultiSceneBuilder binoculars = helper.forComponents(OpticsRegistries.BINOCULARS.getId()).addStoryBoard("binoculars", GearScenes::binoculars);
         if (ModList.get().isLoaded("createbigcannons")) binoculars.addStoryBoard("binoculars_battery", WeaponScenes::battery);

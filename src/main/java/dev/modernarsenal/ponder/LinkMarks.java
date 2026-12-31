@@ -55,7 +55,8 @@ final class LinkMarks extends PonderElementBase implements PonderSceneElement, P
     private final List<BlockPos> launchers = new ArrayList<>();
     private final Map<MountPart.Slot, BlockPos> carried = new EnumMap<>(MountPart.Slot.class);
     private BlockPos mount, pivot;
-    private AABB cannon;
+    private AABB cannon, monitor;
+    private final List<BlockPos> stations = new ArrayList<>();
     private int active;
     /** What the lines over the hotbar say; null when the scene goes without them. */
     private ConnectorTool tool;
@@ -77,6 +78,8 @@ final class LinkMarks extends PonderElementBase implements PonderSceneElement, P
         carried.clear();
         mount = null;
         cannon = null;
+        monitor = null;
+        stations.clear();
         sight = null;
         active = 1;
     }
@@ -108,6 +111,14 @@ final class LinkMarks extends PonderElementBase implements PonderSceneElement, P
         carried.put(slot, pos);
     }
 
+    void monitor(AABB screen) {
+        monitor = screen;
+    }
+
+    void station(BlockPos pos) {
+        stations.add(pos);
+    }
+
     void sight(BlockPos pos) {
         sight = pos;
     }
@@ -126,6 +137,8 @@ final class LinkMarks extends PonderElementBase implements PonderSceneElement, P
         if (sight != null) outline(scene, sight, WHITE);
         for (Mark mark : marks) outline(scene, mark.pos, ConnectorOverlay.color(mark.type));
         for (BlockPos launcher : launchers) outline(scene, launcher, ConnectorTool.ATGM.color);
+        for (BlockPos station : stations) outline(scene, station, ConnectorTool.RADAR.color);
+        if (monitor != null) scene.getOutliner().showAABB(List.of(this, "monitor"), monitor).colored(WHITE).lineWidth(ConnectorOverlay.OUTLINE);
         if (mount != null) outline(scene, mount, WHITE);
         carried.forEach((slot, pos) -> outline(scene, pos, MountClient.color(slot)));
         if (cannon == null) return;
@@ -184,7 +197,7 @@ final class LinkMarks extends PonderElementBase implements PonderSceneElement, P
         int channels = (int) marks.stream().filter(mark -> mark.type == LinkType.MODULE).count();
         graphics.pose().pushPose();
         graphics.pose().translate(0, 0, 400);
-        ConnectorOverlay.hud(graphics, tool, mode, sight != null || !launchers.isEmpty() || mount != null, active, channels);
+        ConnectorOverlay.hud(graphics, tool, mode, sight != null || !launchers.isEmpty() || mount != null || monitor != null, active, channels);
         graphics.pose().popPose();
     }
 

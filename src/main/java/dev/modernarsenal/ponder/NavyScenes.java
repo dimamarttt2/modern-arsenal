@@ -1,6 +1,6 @@
 package dev.modernarsenal.ponder;
 
-import dev.modernarsenal.optics.OpticsRegistries;
+import dev.modernarsenal.optics.item.ConnectorTool;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
@@ -17,7 +17,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+
+import static dev.modernarsenal.ponder.OpticsChannelScenes.connect;
+import static dev.modernarsenal.ponder.OpticsChannelScenes.marks;
+import static dev.modernarsenal.ponder.OpticsChannelScenes.run;
 
 /** What ships fire at each other and find each other with. */
 final class NavyScenes {
@@ -274,16 +279,8 @@ final class NavyScenes {
         scene.world().showSection(util.select().fromTo(1, 1, 7, 1, 3, 7), Direction.DOWN);
         scene.world().showSection(util.select().fromTo(1, 1, 4, 1, 2, 4), Direction.DOWN);
         scene.idle(15);
-        radiate(scene, search);
-        radiate(scene, track);
         scene.world().showSection(util.select().position(first), Direction.SOUTH);
-        scene.idle(10);
-        scene.overlay().showText(100).attachKeyFrame().pointAt(glass).placeNearTarget()
-                .text("Just place the monitor: it finds every radar, sonar and warning receiver of its vehicle by itself");
-        scene.overlay().showLine(PonderPalette.GREEN, antenna, glass, 90);
-        scene.overlay().showLine(PonderPalette.GREEN, util.vector().centerOf(track), glass, 90);
-        scene.idle(110);
-
+        scene.idle(15);
         scene.overlay().showControls(glass, Pointing.DOWN, 40).rightClick().withItem(Navy.MONITOR_ITEM.toStack());
         scene.overlay().showText(90).attachKeyFrame().pointAt(glass).placeNearTarget()
                 .text("Right-click a monitor with another one: they grow into one screen, up to 8 by 8, of any rectangular shape");
@@ -299,7 +296,38 @@ final class NavyScenes {
             scene.idle(5);
         }
         scene.idle(45);
-        Vec3 middle = util.vector().of(5.5, 3, 6.8);
+        Vec3 middle = util.vector().of(5.5, 3, 6.8), air = util.vector().of(0.5, 3, 0.5);
+        LinkMarks marks = marks(scene, Vec3.ZERO);
+        run(scene, () -> marks.tool(ConnectorTool.OPTICS));
+        ToolScenes.change(scene, air, () -> marks.tool(ConnectorTool.RADAR));
+        scene.overlay().showText(90).attachKeyFrame().independent(20)
+                .text("A monitor shows only what is linked to it. Take the connector and Shift + right-click in the air until the mode is radars and monitor");
+        scene.idle(100);
+        connect(scene, middle, Pointing.DOWN, () -> marks.monitor(new AABB(4, 2, 6, 7, 4, 7)));
+        scene.overlay().showText(60).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("Right-click the monitor to select it...");
+        scene.idle(70);
+        connect(scene, antenna, Pointing.DOWN, () -> marks.station(search));
+        radiate(scene, search);
+        connect(scene, util.vector().centerOf(track), Pointing.DOWN, () -> marks.station(track));
+        radiate(scene, track);
+        scene.overlay().showText(90).pointAt(antenna).placeNearTarget()
+                .text("...then the radars, sonars and warning receivers. One more click on a linked one unlinks it");
+        scene.idle(100);
+
+        BlockPos channel = util.grid().at(7, 2, 2);
+        Vec3 lens = util.vector().centerOf(channel);
+        scene.world().showSection(util.select().fromTo(7, 1, 2, 7, 2, 2), Direction.DOWN);
+        scene.idle(15);
+        connect(scene, lens, Pointing.DOWN, () -> marks.station(channel));
+        scene.overlay().showText(110).attachKeyFrame().pointAt(lens).placeNearTarget()
+                .text("Link the optics channel of a gun too, and it follows the target chosen on the monitor until somebody looks through the channel");
+        scene.idle(120);
+        connect(scene, middle, Pointing.DOWN, marks::clear);
+        scene.overlay().showText(60).pointAt(middle).placeNearTarget()
+                .text("Right-click the monitor again to finish");
+        scene.idle(70);
+
         scene.overlay().showText(90).attachKeyFrame().pointAt(middle).placeNearTarget()
                 .text("The bow is up, the own vehicle in the middle. What several stations see is one mark, and everyone near sees the picture");
         scene.idle(100);
@@ -307,25 +335,6 @@ final class NavyScenes {
         scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
                 .text("Touch the glass with a right-click: a mark to choose the target, keys to change the scale, switch a radar on or send a ping. An empty place opens it in a window");
         scene.idle(120);
-
-        BlockPos channel = util.grid().at(7, 2, 2);
-        Vec3 lens = util.vector().centerOf(channel);
-        scene.world().showSection(util.select().fromTo(7, 1, 2, 7, 2, 2), Direction.DOWN);
-        scene.idle(10);
-        scene.overlay().showControls(middle, Pointing.DOWN, 35).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
-        scene.overlay().showText(80).attachKeyFrame().pointAt(middle).placeNearTarget()
-                .text("To lay guns on the target, right-click the monitor with the optics connector...");
-        scene.idle(50);
-        scene.overlay().showControls(lens, Pointing.DOWN, 35).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
-        scene.overlay().showLine(PonderPalette.OUTPUT, middle, lens, 110);
-        scene.idle(40);
-        scene.overlay().showText(110).attachKeyFrame().pointAt(lens).placeNearTarget()
-                .text("...then the optics channel of the gun. It follows the target chosen on the monitor until somebody looks through the channel");
-        scene.idle(120);
-        scene.overlay().showControls(antenna, Pointing.DOWN, 50).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
-        scene.overlay().showText(100).attachKeyFrame().pointAt(antenna).placeNearTarget()
-                .text("Link a station the same way and the monitor shows only the linked ones");
-        scene.idle(110);
         scene.markAsFinished();
     }
 

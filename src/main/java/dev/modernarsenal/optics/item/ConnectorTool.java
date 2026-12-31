@@ -9,7 +9,9 @@ public enum ConnectorTool {
     /** ATGM launchers joined into one. */
     ATGM(0xFFAA33),
     /** A weapon and a channel put on a mount. */
-    MOUNT(0xFF6666);
+    MOUNT(0xFF6666),
+    /** Stations and optics channels put on a monitor. */
+    RADAR(0x6BE0A0);
 
     public final int color;
 
