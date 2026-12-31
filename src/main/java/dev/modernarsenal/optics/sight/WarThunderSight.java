@@ -29,8 +29,11 @@ import java.util.Set;
 public record WarThunderSight(String json, List<String> notes, List<String> skipped, int dropped) {
 
     private static final int MAX_LINES = 12_000, MAX_FIGURES = 2_500, MAX_MARKS = 600, MAX_TEXT = 60;
-    /** The game keeps a vehicle's own magnifications, the file has none. */
-    private static final double[] ZOOM = {3, 12};
+    /**
+     * The game keeps a vehicle's own magnifications, the file has none. From 2.5, which most old sights have: a file that
+     * mixes thousandths with parts of the screen fits together at its own magnification only.
+     */
+    private static final double[] ZOOM = {2.5, 12};
     /** Screen heights are the unit of what is not in thousandths. */
     private static final double SCREEN = 1080;
     /** Of a text and a line of size 1, pixels. */
