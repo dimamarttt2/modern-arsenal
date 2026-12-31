@@ -45,7 +45,7 @@ public final class MAConfig {
                 .comment("Sight links survive a removed or replaced block: a link is dropped only if its place is empty when someone enters the sight. Off = dropped as soon as the block is gone.")
                 .define("keepLinks", true);
         OPTICS_CUSTOM_SIGHTS = server
-                .comment("Sights offered in every channel's sight list, as \"Name=link\": an https address of a sight's JSON or pack zip that every player's game downloads. |day or |thermal picks a sight of a pack.")
+                .comment("Sights offered in every channel's sight list, as \"Name=link\": an https address of a sight's JSON, pack zip or War Thunder .blk that every player's game downloads. |day or |thermal picks a sight of a pack.")
                 .defineListAllowEmpty("customSights", List.of(), () -> "", o -> o instanceof String s && s.indexOf('=') > 0);
         OPTICS_JOINT_GAIN_P = server
                 .comment("Joint Gain P of the turret bearing. The bearings run as joint servos in angle mode; a stiff joint rocks the hull.")

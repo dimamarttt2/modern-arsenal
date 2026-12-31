@@ -98,7 +98,11 @@ public final class SightOverlay {
         if (style.vignette() != null) texture(graphics, style.vignette(), w, h, 0, 0, 1, true);
         OpticsModuleBlockEntity m = module.orElse(null);
         CustomSights.Loaded custom = SightSession.custom();
-        if (custom != null) CustomSightDraw.draw(graphics, custom, m, h, w / 2F, h / 2F, shift[1], LINE);
+        if (custom != null) {
+            CustomSightDraw.draw(graphics, custom, m, h, w / 2F, h / 2F, shift[1], LINE);
+            float y = h * 0.7F;
+            for (Component note : custom.shownNotes()) text(graphics, note.getString(), w / 2F, y += 9, 7, TEXT);
+        }
         else if (m != null && SightSession.reticle().linked()) {
             boolean thermal = ThermalView.active();
             text(graphics, CustomSights.status(SightSession.link(m, thermal), thermal), w / 2F, h * 0.8F, 9, TEXT);

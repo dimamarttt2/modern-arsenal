@@ -7,8 +7,10 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.logging.LogUtils;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.sight.Sight;
+import dev.modernarsenal.optics.sight.WarThunderSight;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.fml.loading.FMLPaths;
 import org.jetbrains.annotations.Nullable;
@@ -21,34 +23,51 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.HexFormat;
+import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
 /**
  * Sights a channel names by a link: an https address or a local file (relative to {@code <game>/modernarsenal/sights}),
- * either a sight's JSON or a pack zip (tools/sight/store.js). {@code |name} picks a sight of a pack, {@code #sha256}
- * checks the file.
+ * a sight's JSON, a pack zip (tools/sight/store.js) or a player's sight of War Thunder, as a .blk or a zip with some.
+ * {@code |name} picks a sight of a pack, {@code |3,12} sets the magnifications of a .blk, {@code #sha256} checks the file.
  */
 final class CustomSights {
 
     private static final Logger LOG = LogUtils.getLogger();
+    private static final int MAX_BLK = 2 << 20;
+    /** How long the notes on a War Thunder sight stay on the screen. */
+    private static final long NOTES_MILLIS = 15_000;
+    private static final String BLK = "blk/";
     private static final int MAX_FILE = 8 << 20, MAX_ALL = 32 << 20, MAX_FILES = 100;
+    private static final Pattern ZOOM = Pattern.compile("\\d{1,3}(\\.\\d+)?(\\s*,\\s*\\d{1,3}(\\.\\d+)?){0,11}");
     /** A link that failed is tried again after this long. */
     private static final long RETRY_MILLIS = 30_000;
     private static final Pattern ENTRY = Pattern.compile("pack\\.json|sights/[a-z0-9_]{1,40}\\.json|(preview|textures)/[a-z0-9_]{1,40}\\.png");
 
-    record Loaded(Sight sight, SightStyle style, Map<String, ResourceLocation> textures) {}
+    /** @param notes what to tell of a War Thunder sight, shown until {@code until} */
+    record Loaded(Sight sight, SightStyle style, Map<String, ResourceLocation> textures, List<Component> notes, long until) {
+
+        List<Component> shownNotes() {
+            return System.currentTimeMillis() < until ? notes : List.of();
+        }
+    }
 
     /** A link being read: {@code sight} once it is there, {@code error} if it failed. */
     private static final class Slot {
@@ -94,7 +113,7 @@ final class CustomSights {
         CompletableFuture.supplyAsync(() -> read(link)).whenComplete((files, failure) -> Minecraft.getInstance().execute(() -> {
             try {
                 if (failure != null) throw failure;
-                fresh.sight = build(files, thermal);
+                fresh.sight = build(files, zoom(link), thermal);
                 release(old);
             } catch (Throwable e) {
                 Throwable cause = e.getCause() == null ? e : e.getCause();
@@ -130,18 +149,19 @@ final class CustomSights {
     /** The files of the link; a single sight comes as {@code sights/<pick>.json} alone. */
     private static Map<String, byte[]> read(String link) {
         try {
-            String[] picked = link.split("\\|", 2);
+            String[] picked = link.split("\\|");
             String[] summed = picked[0].strip().split("#(?=[0-9a-fA-F]{64}$)", 2);
             byte[] data = summed[0].startsWith("https://") ? download(summed[0])
                     : summed[0].startsWith("builtin:") ? shipped(summed[0].substring(8)) : local(summed[0]);
             if (summed.length > 1 && !summed[1].equalsIgnoreCase(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data))))
                 throw new IOException("the file differs from the one that was shared");
             Map<String, byte[]> files = data.length > 1 && data[0] == 'P' && data[1] == 'K'
-                    ? unzip(data) : new HashMap<>(Map.of("sights/sight.json", data));
-            if (picked.length > 1) {
-                String name = "sights/" + picked[1].strip() + ".json";
-                if (!files.containsKey(name)) throw new IOException("no sight " + picked[1].strip() + " in the pack");
-                files.keySet().removeIf(n -> n.startsWith("sights/") && !n.equals(name));
+                    ? unzip(data) : new HashMap<>(Map.of(text(data).stripLeading().startsWith("{") ? "sights/sight.json" : BLK + "sight", data));
+            for (int i = 1; i < picked.length; i++) {
+                String pick = picked[i].strip(), name = "sights/" + pick + ".json", blk = BLK + pick.toLowerCase(Locale.ROOT);
+                if (ZOOM.matcher(pick).matches()) continue;
+                if (!files.containsKey(name) && !files.containsKey(blk)) throw new IOException("no sight " + pick + " in the pack");
+                files.keySet().removeIf(n -> (n.startsWith("sights/") || n.startsWith(BLK)) && !n.equals(name) && !n.equals(blk));
             }
             return files;
         } catch (IOException | NoSuchAlgorithmException | IllegalArgumentException e) {
@@ -150,6 +170,17 @@ final class CustomSights {
             Thread.currentThread().interrupt();
             throw new IllegalStateException(e);
         }
+    }
+
+    /** The magnifications a link gives a sight that has none of its own, null for the usual ones. */
+    @Nullable
+    private static double[] zoom(String link) {
+        for (String part : link.split("\\|")) {
+            if (!ZOOM.matcher(part.strip()).matches()) continue;
+            double[] zoom = Arrays.stream(part.split(",")).mapToDouble(z -> Double.parseDouble(z.strip())).sorted().distinct().toArray();
+            if (zoom[0] >= 1 && zoom[zoom.length - 1] <= 100) return zoom;
+        }
+        return null;
     }
 
     private static byte[] download(String url) throws IOException, InterruptedException {
@@ -184,24 +215,41 @@ final class CustomSights {
         return data;
     }
 
-    /** Only the paths a pack has, within the size limits; somebody else may have made it. */
+    /** Only the paths a pack has, or the .blk of a War Thunder archive, within the size limits; somebody else may have made it. */
     private static Map<String, byte[]> unzip(byte[] zip) throws IOException {
         Map<String, byte[]> files = new HashMap<>();
         int all = 0;
-        try (var in = new ZipInputStream(new ByteArrayInputStream(zip))) {
+        boolean foreign = false, war = false;
+        // names in an old code page must not stop it
+        try (var in = new ZipInputStream(new ByteArrayInputStream(zip), StandardCharsets.ISO_8859_1)) {
             for (ZipEntry entry; (entry = in.getNextEntry()) != null; ) {
                 if (entry.isDirectory()) continue;
-                if (!ENTRY.matcher(entry.getName()).matches() || files.size() >= MAX_FILES) throw new IOException("not a sight pack");
+                if (files.size() >= MAX_FILES) throw new IOException("too many files in the pack");
                 byte[] data = in.readNBytes(MAX_ALL - all + 1);
                 if ((all += data.length) > MAX_ALL) throw new IOException("the pack is too large when unpacked");
-                files.put(entry.getName(), data);
+                String name = entry.getName(), blk = name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('\\')) + 1).toLowerCase(Locale.ROOT);
+                if (blk.endsWith(".blk")) {
+                    files.put(BLK + blk.substring(0, blk.length() - 4), data);
+                    war = true;
+                } else if (ENTRY.matcher(name).matches()) files.put(name, data);
+                else foreign = true;
             }
         }
+        if (foreign && !war) throw new IOException("not a sight pack");
         return files;
     }
 
     /** On the game thread: a pack's thermal or day sight by its name, else the first of its list. */
-    private static Loaded build(Map<String, byte[]> files, boolean thermal) throws IOException {
+    private static Loaded build(Map<String, byte[]> files, @Nullable double[] zoom, boolean thermal) throws IOException {
+        String blk = files.keySet().stream().filter(n -> n.startsWith(BLK)).sorted().findFirst().orElse(null);
+        if (blk != null) {
+            byte[] data = files.get(blk);
+            if (data.length > MAX_BLK) throw new IOException("the .blk is larger than 2 MB");
+            WarThunderSight war = WarThunderSight.convert(text(data), zoom, thermal);
+            Sight sight = Sight.parse(war.json());
+            LOG.info("War Thunder sight {}: {}, not drawn: {}, figures left out: {}", blk.substring(BLK.length()), war.notes(), war.skipped(), war.dropped());
+            return new Loaded(sight, style(sight), Map.of(), notes(war), System.currentTimeMillis() + NOTES_MILLIS);
+        }
         String name = "sights/" + (thermal ? "thermal" : "day") + ".json";
         if (!files.containsKey(name)) {
             byte[] pack = files.get("pack.json");
@@ -220,11 +268,25 @@ final class CustomSights {
             Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
             textures.put(file.getKey(), id);
         }
-        return new Loaded(sight, style(sight), textures);
+        return new Loaded(sight, style(sight), textures, List.of(), 0);
+    }
+
+    private static List<Component> notes(WarThunderSight war) {
+        List<Component> notes = new ArrayList<>();
+        for (String note : war.notes()) notes.add(Component.translatable("optics.modernarsenal.wt." + note));
+        if (!war.skipped().isEmpty()) {
+            String names = war.skipped().stream().limit(4).map(n -> n.equals("rangefinder") || n.equals("radial")
+                    ? Component.translatable("optics.modernarsenal.wt.skipped." + n).getString() : n).collect(Collectors.joining(", "));
+            notes.add(Component.translatable("optics.modernarsenal.wt.skipped", war.skipped().size() > 4 ? names + "..." : names));
+        }
+        if (war.dropped() > 0) notes.add(Component.translatable("optics.modernarsenal.wt.dropped", war.dropped()));
+        return notes;
     }
 
     private static String text(byte[] data) {
-        return new String(data, StandardCharsets.UTF_8).replace("\uFEFF", "");
+        String text = new String(data, StandardCharsets.UTF_8).replace("\uFEFF", "");
+        // players' files may be in the old Russian code page
+        return text.indexOf('\uFFFD') < 0 ? text : new String(data, Charset.forName("windows-1251"));
     }
 
     private static JsonObject json(byte[] data) {
