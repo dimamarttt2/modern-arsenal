@@ -398,6 +398,8 @@ public final class SightOverlay {
             rect(g, x0, y0, x1, y1, on ? 0xFFF0F0F0 : 0x80000000);
             g.drawString(font, names[i], (int) x0 + 5, (int) y0 + 4, on ? 0xFF101010 : 0xA0F0F0F0, false);
             if (loader.loaded(i) != null) loaded(g, font, loader.loaded(i), x1 - room, y0, on);
+            int battery = m.batteryState(i);
+            if (battery > 0) rect(g, x1 - 3, y0, x1, y1, BATTERY_COLORS[battery - 1]);
             if (i != loading) {
                 y1 = y0 - 2;
                 continue;
@@ -405,6 +407,15 @@ public final class SightOverlay {
             if (!on) rect(g, x0, y0, x0 + 2, y1, 0xFFF0F0F0);
             rounds(g, font, loader, i, x0 - 3, y1);
             y1 = y0 - 2;
+        }
+        int ready = 0, members = 0;
+        for (int i = 0; i < count; i++) {
+            if (m.batteryState(i) > 0) members++;
+            if (m.batteryState(i) == 2) ready++;
+        }
+        if (members > 0) {
+            String tally = ready + "/" + members;
+            g.drawString(font, tally, (int) x0 + 3, (int) (y1 - font.lineHeight - 1), BATTERY_COLORS[1]);
         }
         if (count < 2 || key == null) return;
         int kw = font.width(key) + 6;
@@ -426,6 +437,8 @@ public final class SightOverlay {
     /** Room for the loaded round's item in a weapon's row, before the name of its kind, GUI pixels. */
     private static final int LOADED_ITEM = 14;
     private static final float TABLE_SCALE = 0.75F;
+    /** A battery gun's mark: laying, ready, out of its sector or reach, the own vehicle ahead. */
+    private static final int[] BATTERY_COLORS = {0xFFE8C040, 0xFF50D060, 0xFF808080, 0xFFE05030};
     /** How long the loading runs on without news from the server, ticks. */
     private static final float MAX_AHEAD = 10;
     private static LoadProgress timed;

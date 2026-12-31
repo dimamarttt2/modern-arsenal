@@ -162,6 +162,13 @@ final class CustomSightDraw implements SightPainter {
         v.put("loaded", loaded != null);
         v.put("reload", loaded != null || !arms ? 1.0 : loader.loading() == null ? 0.0 : (double) loader.loading().fill());
         v.put("queue", (double) loader.pending());
+        int ready = 0, members = 0;
+        for (int i = 0; i < m.cannonCount(); i++) {
+            if (m.batteryState(i) > 0) members++;
+            if (m.batteryState(i) == 2) ready++;
+        }
+        v.put("guns_ready", (double) ready);
+        v.put("guns_total", (double) members);
         RoundStats stats = loaded != null ? loaded.stats() : coming != null ? coming.stats() : null;
         if (stats != null) {
             v.put("round_name", (loaded != null ? loaded.item() : coming.round()).getHoverName().getString());

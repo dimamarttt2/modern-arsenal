@@ -157,10 +157,19 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     private static final StateKey<Double> THERMAL_ROWS = doubleKey("thermal_rows", DEFAULT_THERMAL_ROWS);
     private static final StateKey<Double> THERMAL_NOISE = doubleKey("thermal_noise", 0.0);
     /** Cannons of a station that may have their own coaxial-gun button. */
-    public static final int MAX_CANNONS = 6;
+    public static final int MAX_CANNONS = 16;
     /** Weapons the sight lists and works the ballistics out for: the linked cannons, then the machine guns; keys 1..9, 0. */
-    public static final int MAX_WEAPONS = 10;
+    public static final int MAX_WEAPONS = 24;
+    /** Longest pause between the guns of a battery firing in turn, ticks. */
+    private static final int MAX_INTERVAL = 100;
     public static final int MAX_NAME = 24;
+    /** The other cannons of the channel lay on the chosen one's point and fire together, see {@link Battery}. */
+    private static final StateKey<Boolean> BATTERY = StateKey.bool(ModernArsenal.id("optics_module/battery"), false);
+    private static final StateKey<Integer> BATTERY_BUTTON = StateKey.integer(ModernArsenal.id("optics_module/battery_button"), -1);
+    private static final StateKey<Integer> BATTERY_INTERVAL = StateKey.integer(ModernArsenal.id("optics_module/battery_interval"), 0);
+    /** Per cannon, whether it takes part in the battery. */
+    private static final List<StateKey<Boolean>> BATTERY_GUNS = IntStream.range(0, MAX_CANNONS)
+            .mapToObj(i -> StateKey.bool(ModernArsenal.id("optics_module/battery_gun_" + i), true)).toList();
     private static final CommandKey<Unit> OPEN_MANAGER = CommandKey.of(ModernArsenal.id("optics_module/manager"), StreamCodec.unit(Unit.INSTANCE));
     /** Per cannon, the button b0..b31 that fires the machine guns on it; -1 is none. */
     private static final List<StateKey<Integer>> COAX_BUTTONS = IntStream.range(0, MAX_CANNONS)
@@ -177,6 +186,11 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     private static final CommandKey<Double> SET_YAW_RATE = command("yaw_rate", YAW_RATE);
     private static final CommandKey<Double> SET_PITCH_RATE = command("pitch_rate", PITCH_RATE);
     private static final CommandKey<Boolean> SET_DRIVE = command("drive", DRIVE);
+    private static final CommandKey<Boolean> SET_BATTERY = command("battery", BATTERY);
+    private static final CommandKey<Integer> SET_BATTERY_BUTTON = command("battery_button", BATTERY_BUTTON);
+    private static final CommandKey<Integer> SET_BATTERY_INTERVAL = command("battery_interval", BATTERY_INTERVAL);
+    private static final List<CommandKey<Boolean>> SET_BATTERY_GUNS = IntStream.range(0, MAX_CANNONS)
+            .mapToObj(i -> command("battery_gun_" + i, BATTERY_GUNS.get(i))).toList();
     private static final CommandKey<Boolean> SET_AUTOALIGN = command("autoalign", AUTOALIGN);
     private static final CommandKey<Integer> SET_GAZE_GROUP = command("gaze_group", GAZE_GROUP);
     private static final CommandKey<Integer> SET_THERMAL_PALETTE = command("thermal_palette", THERMAL_PALETTE);
@@ -272,6 +286,11 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     private int cannonCount;
     private boolean weaponNextWas;
     private int mgButton = -1;
+    private boolean battery;
+    private int batteryButton = -1, batteryInterval;
+    /** Bit i: the station's i-th linked cannon is left out of the battery. */
+    private int batterySkip;
+    private final Battery guns = new Battery(this);
     /** Bit i: the station's cannon i carries machine guns. Worked out on the server, synced for the settings screen. */
     private int coaxCannons;
     private int laseButton = -1;
@@ -786,6 +805,32 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         changed();
     }
 
+    public boolean battery() {
+        return battery;
+    }
+
+    int batteryInterval() {
+        return batteryInterval;
+    }
+
+    /** Whether the weapon at this place of the list takes part in the battery. */
+    boolean inBattery(int index) {
+        List<BlockPos> weapons = weapons();
+        int i = index < weapons.size() ? parts(LinkType.CANNON).indexOf(weapons.get(index)) : -1;
+        return i >= 0 && i < MAX_CANNONS && (batterySkip >>> i & 1) == 0;
+    }
+
+    /** The battery's state of the weapon at this place, 0 when it takes no part; see {@link Battery}. */
+    public int batteryState(int index) {
+        byte[] states = guns.states();
+        return index < states.length ? states[index] : 0;
+    }
+
+    /** Whether the battery lays this mount, so the station leaves it alone. */
+    public boolean batteryTakes(Mount mount) {
+        return guns.takes(mount);
+    }
+
     private static <T> void move(List<T> list, int from, int to) {
         Collections.rotate(list.subList(Math.min(from, to), Math.max(from, to) + 1), from < to ? -1 : 1);
     }
@@ -1157,6 +1202,26 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
             button(builder, COAX_BUTTONS.get(i), () -> coaxButtons[index], v -> coaxButtons[index] = v);
         }
         button(builder, MG_BUTTON, () -> mgButton, v -> mgButton = v);
+        builder.field(BATTERY).runtime().editable().sync(SyncTarget.UI).validate(v -> v != null)
+                .bind(() -> battery, v -> {
+                    battery = v;
+                    changed();
+                });
+        button(builder, BATTERY_BUTTON, () -> batteryButton, v -> batteryButton = v);
+        builder.field(BATTERY_INTERVAL).runtime().editable().sync(SyncTarget.UI)
+                .validate(v -> v != null && v >= 0 && v <= MAX_INTERVAL)
+                .bind(() -> batteryInterval, v -> {
+                    batteryInterval = Math.max(0, Math.min(MAX_INTERVAL, v));
+                    changed();
+                });
+        for (int i = 0; i < MAX_CANNONS; i++) {
+            int bit = 1 << i;
+            builder.field(BATTERY_GUNS.get(i)).runtime().editable().sync(SyncTarget.UI).validate(v -> v != null)
+                    .bind(() -> (batterySkip & bit) == 0, v -> {
+                        batterySkip = v ? batterySkip & ~bit : batterySkip | bit;
+                        changed();
+                    });
+        }
         builder.field(LASE_BUTTON).runtime().editable().sync(SyncTarget.UI)
                 .validate(v -> v != null && v >= -1 && v < ControlChairButton.values().length)
                 .bind(() -> laseButton, v -> {
@@ -1243,6 +1308,10 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
             ManagerPacket.send(context.player(), s, true);
         }));
         commands.registerSetField(SET_MG_BUTTON, MG_BUTTON);
+        commands.registerSetField(SET_BATTERY, BATTERY);
+        commands.registerSetField(SET_BATTERY_BUTTON, BATTERY_BUTTON);
+        commands.registerSetField(SET_BATTERY_INTERVAL, BATTERY_INTERVAL);
+        for (int i = 0; i < MAX_CANNONS; i++) commands.registerSetField(SET_BATTERY_GUNS.get(i), BATTERY_GUNS.get(i));
         commands.registerSetField(SET_LASE_BUTTON, LASE_BUTTON);
     }
 
@@ -1314,6 +1383,22 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
             ui.option(MG_BUTTON, CHAIR_BUTTONS).id("mg_button").label(Component.translatable("optics.modernarsenal.ui.mg_button"))
                     .valueTooltip(Component.translatable("optics.modernarsenal.ui.mg_button.tooltip")).command(SET_MG_BUTTON);
         }
+        List<BlockPos> batteryCannons = parts(LinkType.CANNON);
+        if (batteryCannons.size() > 1) {
+            ui.toggle(BATTERY).id("battery").label(Component.translatable("optics.modernarsenal.ui.battery"))
+                    .valueTooltip(Component.translatable("optics.modernarsenal.ui.battery.tooltip")).command(SET_BATTERY);
+            ui.option(BATTERY_BUTTON, CHAIR_BUTTONS).id("battery_button")
+                    .label(Component.translatable("optics.modernarsenal.ui.battery_button"))
+                    .valueTooltip(Component.translatable("optics.modernarsenal.ui.battery_button.tooltip")).command(SET_BATTERY_BUTTON);
+            ui.number(BATTERY_INTERVAL).id("battery_interval").label(Component.translatable("optics.modernarsenal.ui.battery_interval"))
+                    .valueTooltip(Component.translatable("optics.modernarsenal.ui.battery_interval.tooltip"))
+                    .range(0, MAX_INTERVAL).format("%.0f").command(SET_BATTERY_INTERVAL);
+            for (int i = 0; i < Math.min(MAX_CANNONS, batteryCannons.size()); i++) {
+                ui.toggle(BATTERY_GUNS.get(i)).id("battery_gun_" + i)
+                        .label(Component.translatable("optics.modernarsenal.ui.battery_gun", weapons().indexOf(batteryCannons.get(i)) + 1))
+                        .command(SET_BATTERY_GUNS.get(i));
+            }
+        }
         ui.option(LASE_BUTTON, CHAIR_BUTTONS).id("lase_button").label(Component.translatable("optics.modernarsenal.ui.lase_button"))
                 .valueTooltip(Component.translatable("optics.modernarsenal.ui.lase_button.tooltip")).command(SET_LASE_BUTTON);
         ui.group("chair", Component.translatable("optics.modernarsenal.ui.chair"));
@@ -1373,7 +1458,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
 
     private void changed() {
         setChanged();
-        for (StateKey<?> key : new StateKey<?>[]{SENSITIVITY, YAW_RATE, PITCH_RATE, DRIVE, AUTOALIGN, GAZE_GROUP, THERMAL_PALETTE, RETICLE, THERMAL_RETICLE, SIGHT_VIEW, GAZE_MODE,
+        for (StateKey<?> key : new StateKey<?>[]{BATTERY, BATTERY_BUTTON, BATTERY_INTERVAL, SENSITIVITY, YAW_RATE, PITCH_RATE, DRIVE, AUTOALIGN, GAZE_GROUP, THERMAL_PALETTE, RETICLE, THERMAL_RETICLE, SIGHT_VIEW, GAZE_MODE,
                 ZOOM_TIME, THERMAL_ROWS, THERMAL_NOISE, MG_BUTTON, LASE_BUTTON, CHAIR_IGNORE, SIGHT, TURRET, GUN}) {
             markStateDirty(key);
         }
@@ -1406,6 +1491,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         }
         steerMachineGuns(pressed(controls, mgButton));
         fireControl.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, laseButton));
+        guns.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, batteryButton));
         publishGuidance(gaze().orElse(null));
     }
 
@@ -1700,6 +1786,11 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         tag.putString("chairIgnore", ChairMask.format(chairIgnore));
         tag.putIntArray("coaxButtons", coaxButtons);
         tag.putInt("mgButton", mgButton);
+        tag.putBoolean("battery", battery);
+        tag.putInt("batteryButton", batteryButton);
+        tag.putInt("batteryInterval", batteryInterval);
+        tag.putInt("batterySkip", batterySkip);
+        if (clientPacket) tag.putByteArray("batteryGuns", guns.states());
         tag.putInt("coaxCannons", coaxCannons);
         tag.putInt("laseButton", laseButton);
         tag.putInt("weapon", weapon);
@@ -1775,6 +1866,11 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         }
         title = tag.getString("title");
         for (int i = 0; i < MAX_WEAPONS; i++) weaponNames[i] = tag.getString("weaponName" + i);
+        battery = tag.getBoolean("battery");
+        batteryButton = tag.contains("batteryButton") ? tag.getInt("batteryButton") : -1;
+        batteryInterval = tag.getInt("batteryInterval");
+        batterySkip = tag.getInt("batterySkip");
+        if (clientPacket) guns.states(tag.getByteArray("batteryGuns"));
         fireControl.read(tag, clientPacket);
         sight = tag.contains("sight") ? BlockPos.of(tag.getLong("sight")) : null;
         headTargetYaw = tag.getFloat("headTargetYaw");

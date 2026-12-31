@@ -232,6 +232,8 @@ Values (metres and blocks are the same):
 | gun_min | -6 | lowest gun_pitch the drive of the gun allows, degrees; missing when it has no limits |
 | gun_max | 14 | the highest one; missing like gun_min |
 | hull_speed | 24 | vehicle speed, km/h |
+| guns_ready | 4 | guns of the battery laid and able to fire |
+| guns_total | 9 | guns taking part in the battery, 0 when it is off |
 | round_short | APFSDS | short name of the loaded round, empty when none |
 | shell1_name | APFSDS | short name of the round under digit 1 of the game list |
 | shell1_ammo | 55 | how many of it there are |

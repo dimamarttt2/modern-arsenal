@@ -462,6 +462,21 @@ public final class FireControl {
         return vecf(flat.normalize().scale(Math.sqrt(look.x * look.x + look.z * look.z)).add(0, look.y, 0));
     }
 
+    /**
+     * The point the other guns of a battery lay on: where the chosen one's shell is going. With a laying computer
+     * that is the crosshair; without one it is where the shell comes down at the range, which the gunner's mark shows.
+     */
+    Vec3 batteryPoint(ServerLevel level, SightBlockEntity.Gaze gaze) {
+        Shot shot = shot(level);
+        Ballistics.ShotModel model = shot == null || !manual() || lockedAt(level) != null ? null : model(level, shot);
+        if (model == null) return crosshair(level, gaze);
+        Vec3 eye = toWorld(level, module.eyeLocal());
+        Vec3 axis = liveAxis(level, shot);
+        Vec3 muzzle = shot.reach() > 0 ? barrelPoint(level).add(axis.scale(shot.reach())) : fromCannon(level, shot.muzzle());
+        Vec3 at = Ballistics.at(model, muzzle, axis.scale(shot.speed()), eye, range(level, eye, vec(gaze.direction()).normalize()));
+        return at != null ? at : crosshair(level, gaze);
+    }
+
     /** The point the crosshair is on: the locked one, else along the gaze from the lens, at the range. */
     Vec3 crosshair(ServerLevel level, SightBlockEntity.Gaze gaze) {
         Vec3 lock = lockedAt(level);

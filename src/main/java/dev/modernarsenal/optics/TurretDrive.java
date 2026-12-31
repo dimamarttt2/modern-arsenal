@@ -248,7 +248,7 @@ public final class TurretDrive {
                 for (BlockPos pos : station.parts(type)) {
                     Mount mount = level.hasChunkAt(pos) ? Mount.at(level, pos).orElse(null) : null;
                     if (mount != null) {
-                        if (!mounts.get(i).add(pos)) continue;
+                        if (module.batteryTakes(mount) || !mounts.get(i).add(pos)) continue;
                         SightBlockEntity.Axis aim = axis(type, mount, module, target, type == LinkType.TURRET_BEARING || laying.contains(pos));
                         if (aims[i] == SightBlockEntity.Axis.NONE) aims[i] = aim;
                         continue;

@@ -790,7 +790,7 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
     }
 
     /** Fires the cannon the mount holds; to be called every tick while the trigger is held. */
-    void fire() {
+    public void fire() {
         fireTick = level().getGameTime();
     }
 
