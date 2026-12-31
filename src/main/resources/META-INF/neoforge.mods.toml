@@ -43,6 +43,10 @@ config = "mixins.modernarsenal.offroad.json"
 requiredMods = ["offroad"]
 
 [[mixins]]
+config = "mixins.modernarsenal.tweakedcontrollers.json"
+requiredMods = ["create_tweaked_controllers"]
+
+[[mixins]]
 config = "mixins.modernarsenal.cbcms.json"
 requiredMods = ["cbcmoreshells"]
 

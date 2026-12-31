@@ -49,7 +49,7 @@ public final class ChairButtonScreen extends Screen {
         return first.isEmpty() ? second : second.isEmpty() ? first : first + " / " + second;
     }
 
-    private static String name(DigitalBinding binding) {
+    static String name(DigitalBinding binding) {
         return switch (binding.type()) {
             case NONE -> "";
             case KEYBOARD_KEY -> modifiers(binding.modifiers())

@@ -16,6 +16,7 @@ import dev.modernarsenal.optics.SightReticle;
 import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.client.ChairButtonScreen;
+import dev.modernarsenal.optics.client.ChairMuteScreen;
 import dev.modernarsenal.optics.client.ManagerScreen;
 import dev.modernarsenal.optics.client.SightPickerScreen;
 import dev.modernarsenal.optics.client.SightPreview;
@@ -147,7 +148,7 @@ public final class SettingsScreen extends Screen {
         if (element instanceof UiActionElement action) return new ActionRow(action);
         UiFieldElement field = (UiFieldElement) element;
         return switch (field.type()) {
-            case TEXT -> new TextRow(field);
+            case TEXT -> field.id().equals("chair_ignore") ? new MuteRow(field) : new TextRow(field);
             case NUMBER -> new NumberRow(field);
             case TOGGLE -> new ToggleRow(field);
             case OPTION -> new OptionRow(field, field.options().orElseThrow());
@@ -695,6 +696,31 @@ public final class SettingsScreen extends Screen {
             boolean over = in(mouseX, mouseY, x, y, right - x, ROW);
             g.fill(x, y + 2, right, y + ROW - 2, over ? 0xFF50555A : 0xFF3A3E42);
             g.drawString(font, fit(chosen(), right - x - 20), x + 5, y + 6, 0xFFFFFF);
+            g.drawString(font, "▼", right - 11, y + 6, over ? ACCENT : DIM);
+        }
+    }
+
+    /** What the module mutes, chosen in a window of its own. */
+    private final class MuteRow extends ValueRow {
+
+        MuteRow(UiFieldElement field) {
+            super(field);
+        }
+
+        @Override
+        void click(double x, double mouseY) {
+            if (!editable() || x < controlLeft()) return;
+            SettingsScreen.this.click();
+            minecraft.setScreen(new ChairMuteScreen(SettingsScreen.this, field.label(), String.valueOf(value()), this::set));
+        }
+
+        @Override
+        void draw(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int x = controlLeft(), right = contentRight() - 4;
+            label(g, x);
+            boolean over = in(mouseX, mouseY, x, y, right - x, ROW);
+            g.fill(x, y + 2, right, y + ROW - 2, over ? 0xFF50555A : 0xFF3A3E42);
+            g.drawString(font, fit(ChairMuteScreen.summary(String.valueOf(value())).getString(), right - x - 20), x + 5, y + 6, 0xFFFFFF);
             g.drawString(font, "▼", right - 11, y + 6, over ? ACCENT : DIM);
         }
     }

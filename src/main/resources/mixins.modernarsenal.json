@@ -16,6 +16,7 @@
     "CreativeTabAccessor",
     "EraCameraMixin",
     "GameRendererPickMixin",
+    "create.LinkedControllerMuteMixin",
     "synaxis.ClientControlChairManagerMixin",
     "synaxis.ControlChairChordMatcherMixin",
     "synaxis.ControlChairClientInputMixin",

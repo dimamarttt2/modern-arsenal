@@ -373,7 +373,7 @@ final class OpticsChannelScenes {
         scene.world().modifyBlock(tube, state -> state.setValue(AtgmTubeBlock.LOADED, 0), false);
         scene.effects().emitParticles(util.vector().centerOf(tube).add(0, 0, -1), scene.effects().simpleParticleEmitter(ParticleTypes.CLOUD, new Vec3(0, 0, -0.2)), 6, 6);
         scene.overlay().showText(100).pointAt(tubeSide).placeNearTarget()
-                .text("The gunner presses b0 and the missile is off. The keys are set in the channel's settings, on the Control chair page");
+                .text("The gunner presses b0 and the missile is off. The keys are set in the channel's settings, under Weapons");
         scene.idle(110);
         scene.world().modifyBlock(lamp, state -> state.setValue(RedstoneLampBlock.LIT, false), false);
         scene.idle(20);
