@@ -32,8 +32,11 @@
 - Hydropneumatic suspension for Bits 'n' Tracks from the Synaxis bus.
 - Ponder guides for most functional blocks and tools.
 
+**Navy**
+- Torpedo tube, straight-running and homing torpedoes, sonar.
+
 **For programmers**
-- Sights, guns, launchers and suspension are on the Synaxis bus: Luacuit, Cimulink, control chair.
+- Sights, guns, launchers, sonar and suspension are on the Synaxis bus: Luacuit, Cimulink, control chair.
 - CC: Tweaked bridge and Luacuit cable.
 
 ## Requirements
@@ -43,7 +46,7 @@
 - [Sable](https://modrinth.com/mod/sable) 2.0.0+
 - [Sable Photomancy](https://modrinth.com/mod/sable-schematic-tool) 0.4.1+
 - [LDLib2](https://modrinth.com/mod/ldlib) 2.2.23+
-- Synaxis 1.7.0 is bundled. Remove any older separate Synaxis and `synaxis_patchpack` from `mods`: the mod does not start with them
+- Synaxis 1.7.0 or newer is required; the mod is tested with 1.7.0. Remove any older Synaxis and `synaxis_patchpack` from `mods`: the mod does not start with them
 
 **Optional (each integration turns on only when the mod is installed):** Create Aeronautics, Create Big Cannons and its addons, CC: Tweaked, Offroad, Tracks+, Bits 'n' Tracks, Drive-by-Wire, Tweaked Controllers, qModeling, Distant Horizons, Xaero's Minimap.
 

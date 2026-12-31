@@ -1,12 +1,12 @@
 # Uploads the built mod to CurseForge: the jar without Synaxis, which is a dependency there.
 # The API token is the only line of scripts\curseforge.token (not in git), the project's number is curseforge_project in gradle.properties.
-# Usage: .\scripts\publish-curseforge.ps1 [-Type release|beta|alpha] [-Manual] [-Force]
+# Usage: .\scripts\publish-curseforge.ps1 [-Version 0.51.0] [-Type release|beta|alpha] [-Manual] [-Force]
 #   The list of changes is docs\changelog\<version>.md, or -Notes "markdown, in English"
 #   -Check   only asks CurseForge whether the token and the version names are good
 #   -DryRun  shows what would be sent
 #   -Manual  the file waits for your click on the site after the moderators approve it
 param([string]$Notes = '', [ValidateSet('release', 'beta', 'alpha')][string]$Type = 'beta',
-    [switch]$Manual, [switch]$Force, [switch]$Check, [switch]$DryRun)
+    [switch]$Manual, [switch]$Force, [switch]$Check, [switch]$DryRun, [string]$Version = '')
 
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [Text.Encoding]::ASCII   # else a UTF-8 mark goes to curl before the first line
@@ -21,7 +21,8 @@ $optional = 'create-aeronautics', 'create-big-cannons', 'cc-tweaked', 'create-tw
     'bits-n-tracks-ce', 'drive-by-wire-with-sable', 'distant-horizons', 'xaeros-minimap'
 
 $props = ConvertFrom-StringData ((Get-Content (Join-Path $root 'gradle.properties') | Where-Object { $_ -match '^\w+=' }) -join "`n")
-if (-not $Notes) { $Notes = Get-Content (Join-Path $root "docs\changelog\$($props.mod_version).md") -Raw -Encoding UTF8 -ErrorAction SilentlyContinue }
+if (-not $Version) { $Version = $props.mod_version }
+if (-not $Notes) { $Notes = Get-Content (Join-Path $root "docs\changelog\$Version.md") -Raw -Encoding UTF8 -ErrorAction SilentlyContinue }
 $names = @($props.minecraft_version, 'NeoForge', 'Java 21', 'Client', 'Server')
 
 function Get-Token {
@@ -47,9 +48,9 @@ if ($Check) {
     exit 0
 }
 
-$jar = Get-Item (Join-Path $root "build\libs\modernarsenal-$($props.mod_version)-slim.jar")
+$jar = Get-Item (Join-Path $root "build\libs\modernarsenal-$Version-slim.jar")
 $hash = (Get-FileHash $jar.FullName).Hash
-if (-not $Force -and (Test-Path $sentFile) -and (Get-Content $sentFile -Raw).Trim() -eq $hash) {
+if (-not $Force -and (Test-Path $sentFile) -and @(Get-Content $sentFile) -contains $hash) {
     Write-Host 'This build is already on CurseForge (-Force sends it again)'
     exit 0
 }
@@ -59,7 +60,7 @@ $projects = @($required | ForEach-Object { @{ slug = $_; type = 'requiredDepende
 $metadata = @{
     changelog                = $Notes
     changelogType            = 'markdown'
-    displayName              = "$($props.mod_name) $($props.mod_version)"
+    displayName              = "$($props.mod_name) $Version"
     gameVersionNames         = $names
     releaseType              = $Type
     isMarkedForManualRelease = [bool]$Manual
@@ -71,7 +72,7 @@ if ($DryRun) {
     exit 0
 }
 if ($props.curseforge_project -notmatch '^\d+$') { throw 'Put the Project ID from the CurseForge page into curseforge_project in gradle.properties' }
-if (-not $Notes) { throw "No docs\changelog\$($props.mod_version).md and no -Notes: say what changed" }
+if (-not $Notes) { throw "No docs\changelog\$Version.md and no -Notes: say what changed" }
 
 $metadataFile = [IO.Path]::GetTempFileName()
 try {
@@ -80,5 +81,5 @@ try {
 } finally {
     Remove-Item $metadataFile
 }
-Set-Content $sentFile $hash
+Add-Content $sentFile $hash
 Write-Host "Uploaded $($jar.Name), file $($result.id): it appears on the page once the moderators approve it"

@@ -32,8 +32,11 @@
 - Гидропневматика для Bits 'n' Tracks с шины Synaxis.
 - Обучающие сцены Ponder для большинства рабочих блоков и инструментов.
 
+**Флот**
+- Торпедный аппарат, прямоходная и самонаводящаяся торпеды, гидролокатор.
+
 **Для тех, кто программирует**
-- Прицелы, орудия, пусковые и подвеска доступны по шине Synaxis: Luacuit, Cimulink, кресло управления.
+- Прицелы, орудия, пусковые, гидролокатор и подвеска доступны по шине Synaxis: Luacuit, Cimulink, кресло управления.
 - Мост в CC: Tweaked и кабель Luacuit.
 
 ## Требования
@@ -43,7 +46,7 @@
 - [Sable](https://modrinth.com/mod/sable) 2.0.0+
 - [Sable Photomancy](https://modrinth.com/mod/sable-schematic-tool) 0.4.1+
 - [LDLib2](https://modrinth.com/mod/ldlib) 2.2.23+
-- Synaxis 1.7.0 уже встроен. Уберите из `mods` старый отдельный Synaxis и `synaxis_patchpack`: с ними мод не запустится
+- Нужен Synaxis 1.7.0 или новее; мод проверяется с 1.7.0. Уберите из `mods` старый Synaxis и `synaxis_patchpack`: с ними мод не запустится
 
 **Дополнительно (каждая интеграция включается, только если мод установлен):** Create Aeronautics, Create Big Cannons и аддоны, CC: Tweaked, Offroad, Tracks+, Bits 'n' Tracks, Drive-by-Wire, Tweaked Controllers, qModeling, Distant Horizons, Xaero's Minimap.
 
