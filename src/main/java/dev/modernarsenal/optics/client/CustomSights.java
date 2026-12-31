@@ -19,17 +19,12 @@ import org.slf4j.Logger;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -37,6 +32,7 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.concurrent.CompletableFuture;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
@@ -159,7 +155,7 @@ final class CustomSights {
         try {
             String[] picked = link.split("\\|");
             String[] summed = picked[0].strip().split("#(?=[0-9a-fA-F]{64}$)", 2);
-            byte[] data = summed[0].startsWith("https://") ? download(summed[0])
+            byte[] data = summed[0].startsWith("https://") ? SightWeb.get(summed[0]).data()
                     : summed[0].startsWith("builtin:") ? shipped(summed[0].substring(8)) : local(summed[0]);
             if (summed.length > 1 && !summed[1].equalsIgnoreCase(HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data))))
                 throw new IOException("the file differs from the one that was shared");
@@ -191,17 +187,6 @@ final class CustomSights {
         return null;
     }
 
-    private static byte[] download(String url) throws IOException, InterruptedException {
-        HttpClient client = HttpClient.newBuilder().followRedirects(HttpClient.Redirect.NORMAL)
-                .connectTimeout(Duration.ofSeconds(20)).build();
-        var response = client.send(HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).build(),
-                HttpResponse.BodyHandlers.ofInputStream());
-        try (InputStream body = response.body()) {
-            if (response.statusCode() != 200) throw new IOException("the server answers " + response.statusCode());
-            return limited(body);
-        }
-    }
-
     private static byte[] shipped(String name) throws IOException {
         try (InputStream in = CustomSights.class.getResourceAsStream("/assets/modernarsenal/sight_packs/" + name)) {
             if (in == null) throw new IOException("no such file");
@@ -217,10 +202,35 @@ final class CustomSights {
         }
     }
 
-    private static byte[] limited(InputStream in) throws IOException {
+    static byte[] limited(InputStream in) throws IOException {
         byte[] data = in.readNBytes(MAX_FILE + 1);
         if (data.length > MAX_FILE) throw new IOException("the file is larger than 16 MB");
         return data;
+    }
+
+    /** The names of the sights a file holds, by which a link picks one; none when it is a single sight. */
+    static List<String> variants(byte[] data) throws IOException {
+        if (!zipped(data)) return List.of();
+        return unzip(data).keySet().stream().filter(n -> n.startsWith(BLK) || n.startsWith("sights/"))
+                .map(n -> n.startsWith(BLK) ? n.substring(BLK.length()) : n.substring(7, n.length() - 5)).sorted().toList();
+    }
+
+    /** The War Thunder sights of an archive by their names, empty for anything else. */
+    static Map<String, byte[]> warSights(byte[] data) {
+        Map<String, byte[]> sights = new TreeMap<>();
+        if (!zipped(data)) return sights;
+        try {
+            unzip(data).forEach((name, file) -> {
+                if (name.startsWith(BLK)) sights.put(name.substring(BLK.length()), file);
+            });
+        } catch (IOException e) {
+            LOG.warn("Cannot read the archive: {}", e.getMessage());
+        }
+        return sights;
+    }
+
+    private static boolean zipped(byte[] data) {
+        return data.length > 1 && data[0] == 'P' && data[1] == 'K';
     }
 
     /** Only the paths a pack has, or the .blk of a War Thunder archive, within the size limits; somebody else may have made it. */

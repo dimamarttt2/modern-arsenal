@@ -18,18 +18,22 @@ import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nullable;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 
 /**
  * The choice of a channel's sight: a searched list on the left, the sight under the mouse or the chosen one drawn on
  * the right as the eyepiece shows it, at each of its magnifications. Its second tab goes through the player's own
- * sight files; a file dropped on the window is copied there, one chosen in the system's window is shown first.
+ * sight files; a file dropped on the window or chosen in the system's one is copied there. The third takes a link,
+ * lists the sights of the file behind it, saves it or keeps the link.
  */
 public final class SightPickerScreen extends Screen {
 
@@ -46,14 +50,22 @@ public final class SightPickerScreen extends Screen {
     private final IntConsumer choose;
     private final String custom;
     private final Consumer<String> chooseFile;
-    /** The tab of the player's files is open, at this folder of theirs. */
-    private boolean files;
+    private enum Tab { SIGHTS, FILES, WEB }
+
+    /** The open tab, and the folder of the player's files. */
+    private Tab tab = Tab.SIGHTS;
     private String folder = "";
+    /** What is typed in the web tab, the link being opened, and what came of it. */
+    private String address = "", opened = "";
+    private SightWeb.Download download;
+    private List<String> variants = List.of();
+    private Component problem;
+    private int quiet;
+    private boolean saving;
+    private List<SightWeb.Link> links = List.of();
     /** The system's window is open; one at a time. */
     private static boolean asking;
-    /** The link of a file chosen outside the sights folder. */
-    private String outside = "";
-    private Button browse, add, open;
+    private Button browse, keep, save;
     private final List<Entry> all = new ArrayList<>();
     private final List<Entry> shown = new ArrayList<>();
     private Entry selected;
@@ -79,7 +91,8 @@ public final class SightPickerScreen extends Screen {
         this.custom = custom;
         this.chooseFile = chooseFile;
         boolean own = current == SightReticle.CUSTOM.ordinal() && !custom.isBlank() && SightFiles.has(custom);
-        files = browse || own;
+        boolean web = current == SightReticle.CUSTOM.ordinal() && custom.startsWith("https://");
+        tab = web ? Tab.WEB : browse || own ? Tab.FILES : Tab.SIGHTS;
         if (own && custom.lastIndexOf('/') > 0) folder = custom.substring(0, custom.lastIndexOf('/'));
         for (int value : values) {
             SightReticle.Linked linked = SightPreview.server(value);
@@ -127,7 +140,7 @@ public final class SightPickerScreen extends Screen {
     }
 
     private int previewWidth() {
-        return Math.min(left() + panelWidth() - PAD - previewLeft(), (panelHeight() - HEAD - (files ? 92 : 70)) * 16 / 9);
+        return Math.min(left() + panelWidth() - PAD - previewLeft(), (panelHeight() - HEAD - (tab == Tab.SIGHTS ? 70 : 92)) * 16 / 9);
     }
 
     private int previewHeight() {
@@ -136,49 +149,65 @@ public final class SightPickerScreen extends Screen {
 
     @Override
     protected void init() {
-        String typed = search == null ? "" : search.getValue();
-        int half = (listWidth() - 2) / 2;
-        addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.sights"), b -> tab(false))
-                .bounds(left() + PAD, top() + HEAD, half, 18).build()).active = files;
-        addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.files"), b -> tab(true))
-                .bounds(left() + PAD + half + 2, top() + HEAD, half, 18).build()).active = !files;
-        search = addRenderableWidget(new EditBox(font, left() + PAD, top() + HEAD + 22, listWidth(), 16,
-                Component.translatable("optics.modernarsenal.picker.search")));
-        search.setHint(Component.translatable("optics.modernarsenal.picker.search").withStyle(s -> s.withColor(0x707070)));
-        search.setValue(typed);
-        search.setResponder(t -> filter());
+        String typed = search == null || tab == Tab.WEB ? "" : search.getValue();
+        int third = (listWidth() - 4) / 3;
+        for (Tab to : Tab.values()) {
+            addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker." + to.name().toLowerCase(Locale.ROOT)),
+                    b -> tab(to)).bounds(left() + PAD + to.ordinal() * (third + 2), top() + HEAD, third, 18).build()).active = tab != to;
+        }
+        String hint = "optics.modernarsenal.picker." + (tab == Tab.WEB ? "address" : "search");
+        search = addRenderableWidget(new EditBox(font, left() + PAD, top() + HEAD + 22, listWidth(), 16, Component.translatable(hint)));
+        search.setHint(Component.translatable(hint).withStyle(s -> s.withColor(0x707070)));
+        search.setMaxLength(256);
+        search.setValue(tab == Tab.WEB ? address : typed);
+        search.setResponder(t -> {
+            if (tab == Tab.WEB) address = t;
+            quiet = 0;
+            filter();
+        });
         setInitialFocus(search);
         int right = left() + panelWidth() - PAD, y = top() + panelHeight() - PAD - 18;
         addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.choose"), b -> apply())
                 .bounds(right - 164, y, 80, 18).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(right - 80, y, 80, 18).build());
-        if (files) {
-            int wide = (right - previewLeft() - 4) / 2, second = previewLeft() + wide + 4;
+        int wide = (right - previewLeft() - 4) / 2, second = previewLeft() + wide + 4;
+        if (tab == Tab.FILES) {
             browse = addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.browse"), b -> browse())
                     .bounds(previewLeft(), y - 22, wide, 18).build());
-            add = addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.add"), b -> addOutside())
+            addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.open_folder"), b -> openFolder())
                     .bounds(second, y - 22, wide, 18).build());
-            open = addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.open_folder"), b -> openFolder())
+        } else if (tab == Tab.WEB) {
+            keep = addRenderableWidget(Button.builder(Component.empty(), b -> keepLink()).bounds(previewLeft(), y - 22, wide, 18).build());
+            save = addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.download"), b -> saveFile())
                     .bounds(second, y - 22, wide, 18).build());
-            buttons();
         }
+        buttons();
         filter();
         scroll = Mth.clamp(shown.indexOf(selected) - visible() / 2, 0, Math.max(0, shown.size() - visible()));
     }
 
-    private void tab(boolean toFiles) {
-        files = toFiles;
+    private void tab(Tab to) {
+        tab = to;
+        search = null;
         rebuildWidgets();
     }
 
     private void buttons() {
-        browse.active = !asking;
-        add.visible = isOutside();
-        open.visible = !add.visible;
+        if (tab == Tab.FILES) browse.active = !asking;
+        if (tab != Tab.WEB) return;
+        boolean web = selected.folder == null && selected.link.startsWith("https://");
+        boolean kept = web && links.stream().anyMatch(l -> l.url().equals(selected.link));
+        keep.setMessage(Component.translatable("optics.modernarsenal.picker." + (kept ? "forget" : "keep")));
+        keep.active = web;
+        save.active = web && !saving;
     }
 
-    private boolean isOutside() {
-        return !outside.isEmpty() && selected.link.equals(outside);
+    /** Selects a file of the player's and opens its folder. */
+    private void show(String name) {
+        folder = name.lastIndexOf('/') < 0 ? "" : name.substring(0, name.lastIndexOf('/'));
+        selected = fileEntry(name);
+        step = 0;
+        tab(Tab.FILES);
     }
 
     private void browse() {
@@ -195,24 +224,83 @@ public final class SightPickerScreen extends Screen {
                 failed("optics.modernarsenal.picker.not_sight", file.getFileName().toString());
                 return;
             }
-            String link = SightFiles.link(file);
-            outside = file.startsWith(SightFiles.root()) ? "" : link;
-            selected = fileEntry(link);
-            step = 0;
+            String name = file.startsWith(SightFiles.root()) ? SightFiles.link(file) : SightFiles.add(List.of(file), folder);
+            if (name == null) failed("optics.modernarsenal.picker.add_failed", file.getFileName().toString());
+            else show(name);
         }));
     }
 
-    /** Copies the file chosen outside into the open folder and selects the copy; false when it could not. */
-    private boolean addOutside() {
-        String added = SightFiles.add(List.of(Path.of(outside)), folder);
-        if (added == null) {
-            failed("optics.modernarsenal.picker.add_failed", leaf(outside));
-            return false;
-        }
-        outside = "";
-        selected = fileEntry(added);
-        rebuildWidgets();
-        return true;
+    private void keepLink() {
+        String name = selected.vehicles.isEmpty() ? selected.name : selected.vehicles + ": " + selected.name;
+        SightWeb.toggle(new SightWeb.Link(name, selected.link));
+        filter();
+    }
+
+    /** Copies the file behind the selected link into the sights folder. */
+    private void saveFile() {
+        saving = true;
+        String[] link = selected.link.split("\\|", 2);
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                SightWeb.Download got = SightWeb.get(link[0]);
+                String name = SightFiles.save(got.name(), got.data(), "");
+                // of an unpacked archive, the sight that was looked at
+                if (name != null && link.length > 1 && name.endsWith(".blk") && name.contains("/")) {
+                    String picked = name.substring(0, name.lastIndexOf('/') + 1) + link[1] + ".blk";
+                    if (SightFiles.has(picked)) name = picked;
+                }
+                return name;
+            } catch (IOException e) {
+                LogUtils.getLogger().warn("Cannot download {}: {}", link[0], e.getMessage());
+                return null;
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return null;
+            }
+        }).thenAccept(name -> minecraft.execute(() -> {
+            saving = false;
+            if (minecraft.screen != this) return;
+            if (name == null) failed("optics.modernarsenal.picker.download_failed", link[0]);
+            else show(name);
+        }));
+    }
+
+    /** A link typed or pasted is opened once it has stood still for a moment. */
+    @Override
+    public void tick() {
+        String link = address.strip();
+        if (tab != Tab.WEB || !link.startsWith("https://") || link.equals(opened) || ++quiet < 8) return;
+        opened = link;
+        download = null;
+        problem = null;
+        String[] parts = link.split("\\|", 2);
+        CompletableFuture.supplyAsync(() -> {
+            try {
+                SightWeb.Download got = SightWeb.get(parts[0]);
+                return Map.entry(got, CustomSights.variants(got.data()));
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new IllegalStateException(e);
+            }
+        }).whenComplete((got, failure) -> minecraft.execute(() -> {
+            if (!link.equals(opened)) return;
+            if (failure != null) {
+                problem = Component.literal(String.valueOf(failure.getCause() == null ? failure.getMessage() : failure.getCause().getMessage()));
+                opened = "";
+                quiet = Integer.MIN_VALUE;
+            } else {
+                download = got.getKey();
+                variants = got.getValue();
+            }
+            if (minecraft.screen != this || tab != Tab.WEB) return;
+            filter();
+            if (download != null && !shown.isEmpty()) {
+                selected = shown.getFirst();
+                step = 0;
+            }
+        }));
     }
 
     private void failed(String key, String file) {
@@ -241,8 +329,24 @@ public final class SightPickerScreen extends Screen {
         String typed = search.getValue().strip().toLowerCase(Locale.ROOT);
         String[] words = typed.split("\\s+");
         shown.clear();
+        if (tab == Tab.WEB) links = SightWeb.links();
         List<Entry> from = all;
-        if (files) {
+        if (tab == Tab.WEB) {
+            if (typed.startsWith("https://")) {
+                // the opened file's sights; nothing until it is here
+                if (download == null || !address.strip().equals(opened)) return;
+                if (variants.size() < 2) shown.add(webEntry(download.name(), "", download.url()));
+                else for (String variant : variants) shown.add(webEntry(variant, download.name(), download.url() + "|" + variant));
+                scroll = 0;
+                return;
+            }
+            from = new ArrayList<>();
+            for (SightWeb.Link link : links) from.add(webEntry(link.name(), "", link.url()));
+            if (custom.startsWith("https://") && from.stream().noneMatch(e -> e.link.equals(custom))) {
+                from.add(webEntry(custom.substring(custom.lastIndexOf('/', custom.length() - 2) + 1), "", custom));
+            }
+        }
+        if (tab == Tab.FILES) {
             from = new ArrayList<>();
             if (typed.isEmpty() && !folder.isEmpty()) {
                 from.add(folderEntry("..", folder.lastIndexOf('/') < 0 ? "" : folder.substring(0, folder.lastIndexOf('/'))));
@@ -275,6 +379,11 @@ public final class SightPickerScreen extends Screen {
                 Component.translatable("optics.modernarsenal.picker.own"), null);
     }
 
+    private Entry webEntry(String name, String vehicles, String link) {
+        return new Entry(SightReticle.CUSTOM.ordinal(), SightReticle.CUSTOM, link, name, vehicles,
+                Component.translatable("optics.modernarsenal.picker.web_group"), null);
+    }
+
     /** Opens a folder entry; false when it is a sight. */
     private boolean enter(Entry entry) {
         if (entry.folder == null) return false;
@@ -286,17 +395,13 @@ public final class SightPickerScreen extends Screen {
 
     /** The one marked as on the channel now. */
     private boolean isCurrent(Entry e) {
-        return e.value == current && (!files || e.link.equals(custom));
+        return e.value == current && (tab == Tab.SIGHTS || e.link.equals(custom));
     }
 
     @Override
     public void onFilesDrop(List<Path> paths) {
-        String added = SightFiles.add(paths, files ? folder : "");
-        if (added == null) return;
-        selected = fileEntry(added);
-        step = 0;
-        files = true;
-        rebuildWidgets();
+        String added = SightFiles.add(paths, tab == Tab.FILES ? folder : "");
+        if (added != null) show(added);
     }
 
     private Entry entryAt(double x, double y) {
@@ -307,7 +412,7 @@ public final class SightPickerScreen extends Screen {
 
     private void apply() {
         if (enter(selected)) return;
-        if (selected.folder != null || isOutside() && !addOutside()) return;
+        if (selected.folder != null) return;
         if (selected.value == SightReticle.CUSTOM.ordinal() && selected.reticle == SightReticle.CUSTOM
                 && !selected.link.isEmpty() && !selected.link.equals(custom)) chooseFile.accept(selected.link);
         if (selected.value != current) choose.accept(selected.value);
@@ -390,13 +495,25 @@ public final class SightPickerScreen extends Screen {
             large(g);
             return;
         }
-        if (files) buttons();
+        buttons();
         super.render(g, mouseX, mouseY, partialTick);
         g.drawString(font, title, left() + PAD, top() + 7, ACCENT);
         Entry hovered = entryAt(mouseX, mouseY);
         for (int row = 0; row < visible() && scroll + row < shown.size(); row++) row(g, shown.get(scroll + row), row, hovered);
         if (hovered != null && hovered.folder != null) hovered = null;
-        if (shown.isEmpty()) g.drawString(font, Component.translatable(files ? "optics.modernarsenal.picker.no_files" : "optics.modernarsenal.picker.none"), left() + PAD, listTop() + 4, DIM);
+        if (shown.isEmpty()) {
+            Component empty = Component.translatable("optics.modernarsenal.picker." + switch (tab) {
+                case SIGHTS -> "none";
+                case FILES -> "no_files";
+                case WEB -> !address.strip().startsWith("https://") ? "no_links" : "loading";
+            });
+            if (tab == Tab.WEB && problem != null) empty = problem;
+            int line = listTop() + 4;
+            for (FormattedCharSequence text : font.split(empty, listWidth())) {
+                g.drawString(font, text, left() + PAD, line, DIM);
+                line += LINE;
+            }
+        }
         if (shown.size() > visible()) {
             int tall = visible() * ROW, bar = Math.max(12, tall * visible() / shown.size());
             int at = listTop() + (tall - bar) * scroll / (shown.size() - visible());
@@ -424,7 +541,7 @@ public final class SightPickerScreen extends Screen {
         if (!entry.vehicles.isEmpty()) about.addAll(font.split(Component.literal(entry.vehicles), w));
         about.addAll(font.split(entry.group, w));
         for (FormattedCharSequence text : about) {
-            if (line > top() + panelHeight() - PAD - (files ? 52 : 30)) break;
+            if (line > top() + panelHeight() - PAD - (tab == Tab.SIGHTS ? 30 : 52)) break;
             g.drawString(font, text, x, line, TEXT);
             line += LINE;
         }

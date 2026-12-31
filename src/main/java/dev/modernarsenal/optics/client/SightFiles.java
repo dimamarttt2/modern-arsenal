@@ -11,6 +11,7 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.concurrent.CompletableFuture;
@@ -19,7 +20,7 @@ import java.util.stream.Stream;
 /** The player's own sight files: {@code <game>/modernarsenal/sights} with its folders. Names are relative, with slashes. */
 final class SightFiles {
 
-    private static final int DEPTH = 6, MOST = 2000;
+    private static final int DEPTH = 6, MOST = 2000, MOST_BYTES = 16 << 20;
 
     static Path root() {
         return FMLPaths.GAMEDIR.get().resolve("modernarsenal/sights");
@@ -96,12 +97,10 @@ final class SightFiles {
     static String add(List<Path> dropped, String folder) {
         String last = null;
         for (Path file : dropped) {
-            if (!Files.isRegularFile(file) || !isSight(file)) continue;
             try {
-                Path to = free(root().resolve(folder), file);
-                Files.createDirectories(to.getParent());
-                if (!Files.exists(to)) Files.copy(file, to);
-                last = name(to);
+                if (!Files.isRegularFile(file) || !isSight(file) || Files.size(file) > MOST_BYTES) continue;
+                String name = save(file.getFileName().toString(), Files.readAllBytes(file), folder);
+                if (name != null) last = name;
             } catch (IOException e) {
                 LogUtils.getLogger().warn("Cannot copy the sight {}: {}", file, e.getMessage());
             }
@@ -109,16 +108,46 @@ final class SightFiles {
         return last;
     }
 
-    /** Where a copy goes: a different file of the same name stays, it may be on a channel. */
-    private static Path free(Path folder, Path file) throws IOException {
-        // a link splits at the bar
-        String name = file.getFileName().toString().replace('|', '_');
+    /**
+     * Writes a sight file into a folder; an archive of several War Thunder sights goes as a folder of them, so that
+     * each can be chosen. Returns the name of the first sight written, null when none was.
+     */
+    static String save(String name, byte[] data, String folder) {
+        try {
+            var sights = CustomSights.warSights(data);
+            if (sights.size() < 2) return write(root().resolve(folder), name, data);
+            Path into = root().resolve(folder).resolve(safe(name.replaceFirst("\\.[^.]*$", "")));
+            String first = null;
+            for (var sight : sights.entrySet()) {
+                String written = write(into, sight.getKey() + ".blk", sight.getValue());
+                if (first == null) first = written;
+            }
+            return first;
+        } catch (IOException e) {
+            LogUtils.getLogger().warn("Cannot write the sight {}: {}", name, e.getMessage());
+            return null;
+        }
+    }
+
+    /** A different file of the same name stays, it may be on a channel. */
+    private static String write(Path folder, String name, byte[] data) throws IOException {
+        name = safe(name);
+        if (!isSight(Path.of(name))) name += data.length > 1 && data[0] == 'P' && data[1] == 'K' ? ".zip"
+                : data.length > 0 && data[0] == '{' ? ".json" : ".blk";
         int dot = name.lastIndexOf('.');
         Path to = folder.resolve(name);
-        for (int i = 2; Files.exists(to) && (!Files.isRegularFile(to) || Files.mismatch(file, to) >= 0); i++) {
+        for (int i = 2; Files.exists(to) && !(Files.isRegularFile(to) && Arrays.equals(Files.readAllBytes(to), data)); i++) {
             to = folder.resolve(name.substring(0, dot) + "_" + i + name.substring(dot));
         }
-        return to;
+        Files.createDirectories(folder);
+        if (!Files.exists(to)) Files.write(to, data);
+        return name(to);
+    }
+
+    /** A name that is one file's and nothing else; a link splits at the bar. */
+    private static String safe(String name) {
+        String safe = name.replaceAll("[\\\\/:*?\"<>|\\x00-\\x1f]", "_").replaceAll("^\\.+|[. ]+$", "");
+        return safe.isEmpty() ? "sight" : safe;
     }
 
     private SightFiles() {}
