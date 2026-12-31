@@ -12,7 +12,12 @@ import com.verr1.synaxis.foundation.ui.UiGroup;
 import com.verr1.synaxis.foundation.ui.UiPage;
 import com.verr1.synaxis.foundation.ui.UiSchema;
 import com.verr1.synaxis.foundation.ui.Unit;
+import dev.modernarsenal.optics.SightReticle;
+import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
+import dev.modernarsenal.optics.client.ChairButtonScreen;
 import dev.modernarsenal.optics.client.ManagerScreen;
+import dev.modernarsenal.optics.client.SightPickerScreen;
+import dev.modernarsenal.optics.client.SightPreview;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.EditBox;
@@ -27,8 +32,10 @@ import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -39,6 +46,7 @@ import java.util.Optional;
 public final class SettingsScreen extends Screen {
 
     private static final int ROW = 20, GROUP = 18, HEADER = 26, TABS = 104, TAB = 18, PAD = 8, LINE = 10;
+    private static final int PREVIEW_W = 170, PREVIEW_H = 96, PREVIEW = PREVIEW_H + 4;
     private static final int CONTROL = 170, BOX = 46, UNIT = 26, SWITCH = 22, LIST_ROW = 13, LIST_ROWS = 12;
     private static final int REFRESH_TICKS = 5;
     /** An edit stands against older answers of the server for this long, ticks. */
@@ -126,7 +134,10 @@ public final class SettingsScreen extends Screen {
         for (UiGroup group : pages.get(page).groups()) {
             if (group.elements().isEmpty()) continue;
             rows.add(new GroupRow(group.label()));
-            for (UiElementDef e : group.elements()) rows.add(row(e));
+            for (UiElementDef e : group.elements()) {
+                rows.add(row(e));
+                if (isSight(e)) rows.add(new PreviewRow((OptionRow) rows.getLast()));
+            }
         }
     }
 
@@ -140,6 +151,20 @@ public final class SettingsScreen extends Screen {
             case OPTION -> new OptionRow(field, field.options().orElseThrow());
             default -> new ValueRow(field);
         };
+    }
+
+    private static boolean isSight(UiElementDef e) {
+        return e instanceof UiFieldElement f && f.options().isPresent() && (e.id().equals("reticle") || e.id().equals("thermal_reticle"));
+    }
+
+    /** A setting that names a control chair button, or none. */
+    private static boolean isButton(UiElementDef e) {
+        return e instanceof UiFieldElement f && f.options().isPresent() && e.id().contains("button")
+                && f.options().get().values().getFirst() instanceof Integer first && first == -1;
+    }
+
+    private String customSight(boolean thermal) {
+        return minecraft.level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity m ? m.customSight(thermal) : "";
     }
 
     private void openPage(int index) {
@@ -167,7 +192,8 @@ public final class SettingsScreen extends Screen {
     }
 
     private static int contentHeight(UiPage page) {
-        return page.groups().stream().filter(g -> !g.elements().isEmpty()).mapToInt(g -> GROUP + g.elements().size() * ROW).sum();
+        return page.groups().stream().filter(g -> !g.elements().isEmpty()).mapToInt(g -> GROUP + g.elements().size() * ROW
+                + (int) g.elements().stream().filter(SettingsScreen::isSight).count() * PREVIEW).sum();
     }
 
     private int helpHeight() {
@@ -374,7 +400,7 @@ public final class SettingsScreen extends Screen {
         g.enableScissor(contentLeft(), contentTop(), contentRight(), contentBottom());
         for (Row row : rows) {
             if (row.y + row.height() <= contentTop() || row.y >= contentBottom()) continue;
-            if (row == hovered && !(row instanceof GroupRow)) g.fill(contentLeft(), row.y, contentRight(), row.y + ROW, 0x18FFFFFF);
+            if (row == hovered && !(row instanceof GroupRow)) g.fill(contentLeft(), row.y, contentRight(), row.y + row.height(), 0x18FFFFFF);
             row.draw(g, free ? mouseX : -1, mouseY, partialTick);
         }
         g.disableScissor();
@@ -611,7 +637,33 @@ public final class SettingsScreen extends Screen {
         void click(double x, double mouseY) {
             if (!editable() || x < controlLeft()) return;
             SettingsScreen.this.click();
-            list = new OptionList(this);
+            if (isSight(field)) pickSight();
+            else if (isButton(field)) pickButton();
+            else list = new OptionList(this);
+        }
+
+        @SuppressWarnings("unchecked")
+        void pickSight() {
+            boolean thermal = field.id().equals("thermal_reticle");
+            minecraft.setScreen(new SightPickerScreen(SettingsScreen.this, field.label(), (List<Integer>) options.values(),
+                    (Integer) value(), customSight(thermal), thermal, this::set));
+        }
+
+        private void pickButton() {
+            Map<Integer, List<String>> used = new HashMap<>();
+            for (UiPage p : pages) for (UiGroup g : p.groups()) for (UiElementDef e : g.elements()) {
+                if (e != field && isButton(e) && read((UiFieldElement) e) instanceof Integer b && b >= 0) {
+                    used.computeIfAbsent(b, k -> new ArrayList<>()).add(e.label().getString());
+                }
+            }
+            minecraft.setScreen(new ChairButtonScreen(SettingsScreen.this, field.label(), (Integer) value(), used, this::set));
+        }
+
+        private String chosen() {
+            String text = name(value()).getString();
+            if (!isButton(field) || !(value() instanceof Integer button)) return text;
+            String keys = ChairButtonScreen.keys(button);
+            return keys.isEmpty() ? text : text + " — " + keys;
         }
 
         @Override
@@ -620,8 +672,52 @@ public final class SettingsScreen extends Screen {
             label(g, x);
             boolean over = in(mouseX, mouseY, x, y, right - x, ROW);
             g.fill(x, y + 2, right, y + ROW - 2, over ? 0xFF50555A : 0xFF3A3E42);
-            g.drawString(font, fit(name(value()).getString(), right - x - 20), x + 5, y + 6, 0xFFFFFF);
+            g.drawString(font, fit(chosen(), right - x - 20), x + 5, y + 6, 0xFFFFFF);
             g.drawString(font, "▼", right - 11, y + 6, over ? ACCENT : DIM);
+        }
+    }
+
+    /** The sight chosen in the row above, as the eyepiece shows it; a click opens the choice. */
+    private final class PreviewRow extends Row {
+
+        private final OptionRow of;
+
+        PreviewRow(OptionRow of) {
+            this.of = of;
+        }
+
+        @Override
+        int height() {
+            return PREVIEW;
+        }
+
+        @Override
+        UiElementDef element() {
+            return of.field;
+        }
+
+        private int left() {
+            return contentRight() - 4 - PREVIEW_W;
+        }
+
+        @Override
+        void click(double x, double mouseY) {
+            if (!of.editable() || x < left()) return;
+            SettingsScreen.this.click();
+            of.pickSight();
+        }
+
+        @Override
+        void draw(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+            int x = left(), top = y + 2;
+            boolean over = in(mouseX, mouseY, x, y, PREVIEW_W, PREVIEW);
+            g.fill(x - 1, top - 1, x + PREVIEW_W + 1, top + PREVIEW_H + 1, over ? 0xFF000000 | ACCENT : 0xFF000000);
+            if (!(of.value() instanceof Integer value)) return;
+            boolean thermal = of.field.id().equals("thermal_reticle");
+            // the box is cut by the panel's scroll area too
+            g.enableScissor(contentLeft(), contentTop(), contentRight(), contentBottom());
+            SightPreview.draw(g, value, customSight(thermal), thermal, x, top, PREVIEW_W, PREVIEW_H);
+            g.disableScissor();
         }
     }
 

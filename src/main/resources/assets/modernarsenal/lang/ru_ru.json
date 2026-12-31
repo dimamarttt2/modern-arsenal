@@ -1093,5 +1093,19 @@
   "block.modernarsenal.atgm_tube_spike.tooltip.condition4": "При управлении скриптом",
   "block.modernarsenal.atgm_tube_spike.tooltip.behaviour4": "Luacuit может _пустить_ ракету и _вести_ её в любую точку.",
   "block.modernarsenal.atgm_tube_spike_er.tooltip.condition4": "При управлении скриптом",
-  "block.modernarsenal.atgm_tube_spike_er.tooltip.behaviour4": "Luacuit может _пустить_ ракету и _вести_ её в любую точку."
+  "block.modernarsenal.atgm_tube_spike_er.tooltip.behaviour4": "Luacuit может _пустить_ ракету и _вести_ её в любую точку.",
+  "optics.modernarsenal.picker.search": "Поиск: танк, прицел…",
+  "optics.modernarsenal.picker.choose": "Выбрать",
+  "optics.modernarsenal.picker.none": "Ничего не найдено",
+  "optics.modernarsenal.picker.zoom": "Увеличение %s (%s из %s) — колесо, клик — крупно",
+  "optics.modernarsenal.picker.back": "Колесо — увеличение, клик или Esc — назад",
+  "optics.modernarsenal.picker.gunner": "Прицел наводчика",
+  "optics.modernarsenal.picker.commander": "Прицел командира",
+  "optics.modernarsenal.picker.station": "Прицел боевого модуля",
+  "optics.modernarsenal.picker.server": "Прицел сервера",
+  "optics.modernarsenal.picker.own": "Свой прицел по ссылке",
+  "optics.modernarsenal.buttons.press": "Нажмите нужную клавишу или щёлкните кнопку мыши (кроме левой)",
+  "optics.modernarsenal.buttons.unbound": "Эта клавиша не назначена ни на одну кнопку кресла",
+  "optics.modernarsenal.buttons.used": "Уже занята: %s",
+  "optics.modernarsenal.buttons.gamepad": "Геймпад %s"
 }

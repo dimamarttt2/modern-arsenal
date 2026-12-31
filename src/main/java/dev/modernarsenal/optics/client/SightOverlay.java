@@ -127,14 +127,14 @@ public final class SightOverlay {
         if (m != null) {
             float rk = h / 1080F * reticleScale(style, step);
             for (SightStyle.Ladder l : style.ladders()) {
-                if (!l.kind().isEmpty() && !l.kind().equals(m.round())) continue;
+                if (!l.kind().isEmpty() && !l.kind().equals(m.round()) || SightSession.zoom() < l.minZoom() - 0.01F) continue;
                 float[] drops = l.gun() ? m.gunLadder() : m.mgLadder();
                 float[] sides = l.gun() ? m.gunSide() : m.mgSide();
                 if (l.onReticle()) ladder(graphics, l, drops, sides, converged(sides, m), rx, ry, rk, h);
                 else ladder(graphics, l, drops, sides, converged(sides, m), w / 2F, h / 2F, h / 1080F, h);
             }
-            if (style.rangeLine() != null) rangeLine(graphics, style.rangeLine(), m, rx, ry, rk, h);
-            if (style.lead() != null) lead(graphics, style.lead(), m, rx, ry, rk, h);
+            if (style.rangeLine() != null) rangeLine(graphics, style.rangeLine(), m.gunLadder(), m.shownRange(), rx, ry, rk, h);
+            if (style.lead() != null) lead(graphics, style.lead(), m.gunTicks(), m.shownRange(), rx, ry, rk, h);
             if (style.stadia() != null) stadia(graphics, style.stadia(), rx, ry, rk, h);
         }
         if (custom == null || !custom.sight().draws("gaze")) drawGaze(graphics, w, h);
@@ -441,6 +441,63 @@ public final class SightOverlay {
     }
 
     /** A sight that is not an optics module's (a machine gun laid by hand): its first step around the screen centre. */
+    /**
+     * A sight as a menu shows it, in a box of the screen: without a session, at one of its magnifications and with
+     * nothing loaded. Returns its style, null while a linked one is read or cannot be.
+     */
+    static SightStyle preview(GuiGraphics g, SightReticle reticle, String link, boolean thermal, int index, int x, int y, int w, int h) {
+        CustomSights.Loaded custom = reticle.linked() ? CustomSights.get(link, thermal) : null;
+        boolean dark = thermal || reticle.name().endsWith("_THERMAL");
+        LINE = DAY_LINE;
+        TEXT = DAY_TEXT;
+        g.enableScissor(x, y, x + w, y + h);
+        g.fillGradient(x, y, x + w, y + h / 2, dark ? 0xFF6E6E6E : 0xFF8FB4DC, dark ? 0xFF8A8A8A : 0xFFD5E4EE);
+        g.fillGradient(x, y + h / 2, x + w, y + h, dark ? 0xFF585858 : 0xFF7D9A55, dark ? 0xFF303030 : 0xFF46592F);
+        SightStyle style = custom != null ? custom.style() : reticle.linked() ? null : SightStyles.get(reticle);
+        if (style != null) {
+            int at = Math.max(0, Math.min(style.steps().size() - 1, index));
+            SightStyle.Step step = style.step(at);
+            SightSession.preview((float) step.magnification(), at);
+            g.pose().pushPose();
+            g.pose().translate(x, y, 0);
+            if (style.frameAspect() > 0) {
+                float frame = h * style.frameAspect();
+                rect(g, 0, 0, (w - frame) / 2, h, 0xFF000000);
+                rect(g, (w + frame) / 2, 0, w, h, 0xFF000000);
+            }
+            if (style.vignette() != null) texture(g, style.vignette(), w, h, 0, 0, 1, true);
+            if (custom == null) {
+                if (style.dial() != null) dial(g, style.dial(), w, h, null);
+                brackets(g, step, w, h);
+                reticle(g, style, step, w / 2F, h / 2F, w, h);
+                sampleScales(g, style, step, w, h);
+                labels(g, step, w, h, null);
+            }
+            g.pose().popPose();
+            // the drawing of a linked sight goes through a layer of its own and takes screen coordinates
+            if (custom != null) CustomSightDraw.draw(g, custom, null, h, x + w / 2F, y + h / 2F, 0, custom.war() ? warLine() : LINE);
+            SightSession.preview(0, -1);
+        } else {
+            String status = CustomSights.status(link, thermal);
+            g.drawCenteredString(Minecraft.getInstance().font, status, x + w / 2, y + h / 2 - 4, 0xFFFFFFFF);
+        }
+        g.disableScissor();
+        return style;
+    }
+
+    /** The scales drawn from a flight, from sample ones: all the kinds a sight has columns for. */
+    private static void sampleScales(GuiGraphics g, SightStyle style, SightStyle.Step step, int w, int h) {
+        float k = h / 1080F * reticleScale(style, step), cx = w / 2F, cy = h / 2F;
+        for (SightStyle.Ladder l : style.ladders()) {
+            if (step.magnification() < l.minZoom()) continue;
+            float[] drops = l.gun() ? SampleFlight.gun(l.kind()) : SampleFlight.MG;
+            ladder(g, l, drops, SampleFlight.SIDES, 0, cx, cy, l.onReticle() ? k : h / 1080F, h);
+        }
+        if (style.rangeLine() != null) rangeLine(g, style.rangeLine(), SampleFlight.AP, 0, cx, cy, k, h);
+        if (style.lead() != null) lead(g, style.lead(), SampleFlight.TICKS, 0, cx, cy, k, h);
+        if (style.stadia() != null) stadia(g, style.stadia(), cx, cy, k, h);
+    }
+
     public static void drawSight(GuiGraphics g, SightStyle style, int w, int h) {
         SightStyle.Step step = style.step(0);
         if (style.vignette() != null) texture(g, style.vignette(), w, h, 0, 0, 1, false);
@@ -623,9 +680,9 @@ public final class SightOverlay {
     }
 
     /** The range line, lifted by the angle the loaded round falls at the range shown, between the hundreds. */
-    private static void rangeLine(GuiGraphics g, SightStyle.RangeLine line, OpticsModuleBlockEntity m, float ox, float oy,
+    private static void rangeLine(GuiGraphics g, SightStyle.RangeLine line, float[] drops, int range, float ox, float oy,
                                   float k, int h) {
-        float drop = along(m.gunLadder(), Math.max(0, m.shownRange()));
+        float drop = along(drops, Math.max(0, range));
         float y = oy + line.y() * k - fall(Float.isNaN(drop) ? 0 : drop, h);
         float t = Math.max(1, line.width() * k);
         rect(g, ox + line.x0() * k, y - t / 2, ox + line.x1() * k, y + t / 2, line.color());
@@ -644,9 +701,9 @@ public final class SightOverlay {
      * The side marks: each where to lay on a target crossing at its speed, from the loaded round's time of flight to
      * the range set, so they close up near and spread far, and change with the round.
      */
-    private static void lead(GuiGraphics g, SightStyle.Lead l, OpticsModuleBlockEntity m, float ox, float oy, float k, int h) {
-        double range = m.shownRange() > 0 ? m.shownRange() : FireControl.DEFAULT_RANGE;
-        float ticks = along(m.gunTicks(), range);
+    private static void lead(GuiGraphics g, SightStyle.Lead l, float[] flight, int set, float ox, float oy, float k, int h) {
+        double range = set > 0 ? set : FireControl.DEFAULT_RANGE;
+        float ticks = along(flight, range);
         if (Float.isNaN(ticks) || ticks <= 0) return;
         float[] off = new float[l.count() + 1];
         for (int i = 1; i <= l.count(); i++) {

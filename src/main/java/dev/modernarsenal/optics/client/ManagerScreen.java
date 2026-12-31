@@ -114,8 +114,15 @@ public final class ManagerScreen extends Screen {
         return (width - panelWidth()) / 2 + column * (columnWidth() + GAP);
     }
 
-    private int visibleRows() {
-        return Math.max(1, (height - FOOT - TOP) / ROW);
+    /** The preview of a channel's sight stands under the channels, when the screen is tall enough for it; 0 when not. */
+    private int previewHeight() {
+        int tall = columnWidth() * 9 / 16;
+        return height - FOOT - TOP - tall - 4 >= 4 * ROW ? tall : 0;
+    }
+
+    private int visibleRows(int column) {
+        int under = column == CHANNELS && previewHeight() > 0 ? previewHeight() + 4 : 0;
+        return Math.max(1, (height - FOOT - TOP - under) / ROW);
     }
 
     private int size(int column) {
@@ -132,7 +139,7 @@ public final class ManagerScreen extends Screen {
         if (column < 0 || y < TOP) return -1;
         int shown = (int) ((y - TOP) / ROW);
         int row = shown + scroll[column];
-        return shown < visibleRows() && row < size(column) ? row : -1;
+        return shown < visibleRows(column) && row < size(column) ? row : -1;
     }
 
     @Override
@@ -238,7 +245,7 @@ public final class ManagerScreen extends Screen {
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
         int column = columnAt(x);
         if (column < 0) return false;
-        scroll[column] = Math.max(0, Math.min(scroll[column] - (int) Math.signum(dy), size(column) - visibleRows()));
+        scroll[column] = Math.max(0, Math.min(scroll[column] - (int) Math.signum(dy), size(column) - visibleRows(column)));
         return true;
     }
 
@@ -275,17 +282,18 @@ public final class ManagerScreen extends Screen {
             int x = columnLeft(c);
             g.drawString(font, Component.translatable("optics.modernarsenal.manager." + COLUMNS[c]), x, TOP - 13, 0xC0C0C0);
             g.fill(x, TOP - 3, x + columnWidth(), TOP - 2, 0x60FFFFFF);
-            scroll[c] = Math.max(0, Math.min(scroll[c], size(c) - visibleRows()));
+            scroll[c] = Math.max(0, Math.min(scroll[c], size(c) - visibleRows(c)));
             if (size(c) == 0) {
                 g.drawWordWrap(font, empty(c), x, TOP + 4, columnWidth(), 0x909090);
                 continue;
             }
-            for (int row = scroll[c]; row < Math.min(size(c), scroll[c] + visibleRows()); row++) row(g, c, row, c == hoverColumn && row == hoverRow, mouseX);
+            for (int row = scroll[c]; row < Math.min(size(c), scroll[c] + visibleRows(c)); row++) row(g, c, row, c == hoverColumn && row == hoverRow, mouseX);
             if (dragColumn == c && hoverColumn == c && hoverRow >= 0 && hoverRow != dragRow) {
                 int y = TOP + (hoverRow - scroll[c] + (hoverRow > dragRow ? 1 : 0)) * ROW - 2;
                 g.fill(x, y, x + columnWidth(), y + 2, 0xFFFFD060);
             }
         }
+        preview(g, hoverColumn == CHANNELS && hoverRow >= 0 ? data.channels().get(hoverRow).pos() : channel);
         int label = height - 36;
         g.drawString(font, Component.translatable("optics.modernarsenal.manager.channel_name"), columnLeft(CHANNELS), label, 0xA0A0A0);
         g.drawString(font, Component.translatable("optics.modernarsenal.manager.weapon_name"), columnLeft(WEAPONS), label, 0xA0A0A0);
@@ -295,6 +303,14 @@ public final class ManagerScreen extends Screen {
         } else if (hoverRow >= 0) {
             g.renderTooltip(font, font.split(about(hoverColumn, hoverRow), 200), mouseX, mouseY);
         }
+    }
+
+    private void preview(GuiGraphics g, BlockPos of) {
+        int h = previewHeight(), w = columnWidth();
+        if (h == 0 || of == null || !(minecraft.level.getBlockEntity(of) instanceof OpticsModuleBlockEntity m)) return;
+        int x = columnLeft(CHANNELS), y = height - FOOT - h + 6;
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
+        SightOverlay.preview(g, m.reticle(false), SightSession.link(m, false), false, 0, x, y, w, h);
     }
 
     private void row(GuiGraphics g, int column, int row, boolean hovered, int mouseX) {

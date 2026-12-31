@@ -1093,5 +1093,19 @@
   "block.modernarsenal.atgm_tube_spike.tooltip.condition4": "When controlled by a script",
   "block.modernarsenal.atgm_tube_spike.tooltip.behaviour4": "A Luacuit can _launch_ the missile and _steer_ it to any point.",
   "block.modernarsenal.atgm_tube_spike_er.tooltip.condition4": "When controlled by a script",
-  "block.modernarsenal.atgm_tube_spike_er.tooltip.behaviour4": "A Luacuit can _launch_ the missile and _steer_ it to any point."
+  "block.modernarsenal.atgm_tube_spike_er.tooltip.behaviour4": "A Luacuit can _launch_ the missile and _steer_ it to any point.",
+  "optics.modernarsenal.picker.search": "Search: tank, sight…",
+  "optics.modernarsenal.picker.choose": "Choose",
+  "optics.modernarsenal.picker.none": "Nothing found",
+  "optics.modernarsenal.picker.zoom": "Magnification %s (%s of %s) — wheel, click to enlarge",
+  "optics.modernarsenal.picker.back": "Wheel to zoom, click or Esc to go back",
+  "optics.modernarsenal.picker.gunner": "Gunner's sight",
+  "optics.modernarsenal.picker.commander": "Commander's sight",
+  "optics.modernarsenal.picker.station": "Weapon station sight",
+  "optics.modernarsenal.picker.server": "Server sight",
+  "optics.modernarsenal.picker.own": "Own sight by link",
+  "optics.modernarsenal.buttons.press": "Press the key you want, or click a mouse button (not the left one)",
+  "optics.modernarsenal.buttons.unbound": "No control chair button has this key",
+  "optics.modernarsenal.buttons.used": "Already used by: %s",
+  "optics.modernarsenal.buttons.gamepad": "Gamepad %s"
 }

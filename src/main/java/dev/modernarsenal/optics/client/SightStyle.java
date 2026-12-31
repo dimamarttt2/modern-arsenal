@@ -61,12 +61,12 @@ public record SightStyle(@Nullable ResourceLocation vignette, float frameAspect,
      * bar {x0, x1} ({@code minorTick} for ranges not a multiple of {@code majorEvery}). Numbers in hundreds at
      * {labelX, labelDy} from the mark, from {@code labelFrom} every {@code labelEvery}. On the reticle the point is from
      * the reticle's centre and grows with it, else from the screen centre. A {@code kind} (Б, О, К) draws only for that
-     * kind of round loaded.
+     * kind of round loaded; {@code minZoom} hides it below that magnification.
      */
     public record Ladder(boolean gun, String kind, boolean onReticle, float x, float y, boolean up, float dx, int from,
                          int to, int every, @Nullable float[] tick, @Nullable float[] minorTick, int majorEvery,
                          float tickWidth, float labelX, float labelDy, int labelFrom, int labelEvery, float size,
-                         int color) {}
+                         int color, float minZoom) {}
 
     /** A line {x0..x1} at y on the reticle, lifted by the angle the loaded round falls at the range set. */
     public record RangeLine(float y, float x0, float x1, float width, int color) {}
@@ -211,7 +211,8 @@ public record SightStyle(@Nullable ResourceLocation vignette, float frameAspect,
                     GsonHelper.getAsInt(l, "major_every", 1), GsonHelper.getAsFloat(l, "tick_width", 1),
                     GsonHelper.getAsFloat(l, "label_x"), GsonHelper.getAsFloat(l, "label_dy", 3),
                     GsonHelper.getAsInt(l, "label_from", 0), GsonHelper.getAsInt(l, "label_every", 2),
-                    GsonHelper.getAsFloat(l, "size", 10), color(GsonHelper.getAsString(l, "color", "#000000"))));
+                    GsonHelper.getAsFloat(l, "size", 10), color(GsonHelper.getAsString(l, "color", "#000000")),
+                    GsonHelper.getAsFloat(l, "min_zoom", 0)));
         }
         return List.copyOf(out);
     }

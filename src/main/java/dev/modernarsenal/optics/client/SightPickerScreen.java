@@ -1,0 +1,279 @@
+package dev.modernarsenal.optics.client;
+
+import dev.modernarsenal.optics.SightReticle;
+import dev.modernarsenal.optics.block.OpticsModuleBlockEntity.Crew;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import org.lwjgl.glfw.GLFW;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.function.IntConsumer;
+
+/**
+ * The choice of a channel's sight: a searched list on the left, the sight under the mouse or the chosen one drawn on
+ * the right as the eyepiece shows it, at each of its magnifications.
+ */
+public final class SightPickerScreen extends Screen {
+
+    private static final int ROW = 24, PAD = 8, HEAD = 22, LINE = 10, TEXT = 0xE0E0E0, DIM = 0x909090, ACCENT = 0xFFD060;
+
+    /** @param value what the setting takes; @param link the file that draws a linked sight */
+    private record Entry(int value, SightReticle reticle, String link, String name, String vehicles, Component group) {}
+
+    private final Screen parent;
+    private final boolean thermal;
+    private final int current;
+    private final IntConsumer choose;
+    private final List<Entry> all = new ArrayList<>();
+    private final List<Entry> shown = new ArrayList<>();
+    private Entry selected;
+    private EditBox search;
+    private int scroll;
+    private int step;
+    /** The sight fills the screen. */
+    private boolean large;
+
+    /**
+     * @param values  the settings' values in their order: a sight's index, past the built-in ones the server's
+     * @param custom  the link of the channel's own sight
+     */
+    public SightPickerScreen(Screen parent, Component title, List<Integer> values, int current, String custom,
+                             boolean thermal, IntConsumer choose) {
+        super(title);
+        this.parent = parent;
+        this.thermal = thermal;
+        this.current = current;
+        this.choose = choose;
+        for (int value : values) {
+            SightReticle.Linked linked = SightPreview.server(value);
+            SightReticle reticle = SightPreview.reticle(value);
+            String label = linked != null ? linked.name() : reticle.label().getString();
+            int dash = label.indexOf(" — ");
+            Component group = Component.translatable("optics.modernarsenal.picker."
+                    + (linked != null ? "server" : reticle == SightReticle.CUSTOM ? "own" : reticle.crew().name().toLowerCase(Locale.ROOT)));
+            all.add(new Entry(value, reticle, SightPreview.link(value, custom), dash < 0 ? label : label.substring(dash + 3),
+                    dash < 0 ? "" : label.substring(0, dash), group));
+        }
+        selected = all.stream().filter(e -> e.value == current).findFirst().orElse(all.getFirst());
+    }
+
+    private int panelWidth() {
+        return Math.min(620, width - 16);
+    }
+
+    private int panelHeight() {
+        return Math.min(340, height - 16);
+    }
+
+    private int left() {
+        return (width - panelWidth()) / 2;
+    }
+
+    private int top() {
+        return (height - panelHeight()) / 2;
+    }
+
+    private int listWidth() {
+        return Math.min(220, panelWidth() * 2 / 5);
+    }
+
+    private int listTop() {
+        return top() + HEAD + 18 + PAD;
+    }
+
+    private int visible() {
+        return Math.max(1, (top() + panelHeight() - PAD - listTop()) / ROW);
+    }
+
+    private int previewLeft() {
+        return left() + listWidth() + 2 * PAD;
+    }
+
+    private int previewWidth() {
+        return Math.min(left() + panelWidth() - PAD - previewLeft(), (panelHeight() - HEAD - 70) * 16 / 9);
+    }
+
+    private int previewHeight() {
+        return previewWidth() * 9 / 16;
+    }
+
+    @Override
+    protected void init() {
+        String typed = search == null ? "" : search.getValue();
+        search = addRenderableWidget(new EditBox(font, left() + PAD, top() + HEAD + 2, listWidth(), 16,
+                Component.translatable("optics.modernarsenal.picker.search")));
+        search.setHint(Component.translatable("optics.modernarsenal.picker.search").withStyle(s -> s.withColor(0x707070)));
+        search.setValue(typed);
+        search.setResponder(t -> filter());
+        setInitialFocus(search);
+        int right = left() + panelWidth() - PAD, y = top() + panelHeight() - PAD - 18;
+        addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.choose"), b -> apply())
+                .bounds(right - 164, y, 80, 18).build());
+        addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(right - 80, y, 80, 18).build());
+        filter();
+        scroll = Mth.clamp(shown.indexOf(selected) - visible() / 2, 0, Math.max(0, shown.size() - visible()));
+    }
+
+    private void filter() {
+        String[] words = search.getValue().toLowerCase(Locale.ROOT).split("\\s+");
+        shown.clear();
+        for (Entry e : all) {
+            String text = (e.name + " " + e.vehicles + " " + e.group.getString()).toLowerCase(Locale.ROOT);
+            boolean fits = true;
+            for (String word : words) fits &= text.contains(word);
+            if (fits) shown.add(e);
+        }
+        scroll = 0;
+    }
+
+    private Entry entryAt(double x, double y) {
+        if (x < left() + PAD || x >= left() + PAD + listWidth() || y < listTop()) return null;
+        int row = (int) ((y - listTop()) / ROW), at = scroll + row;
+        return row < visible() && at < shown.size() ? shown.get(at) : null;
+    }
+
+    private void apply() {
+        if (selected.value != current) choose.accept(selected.value);
+        onClose();
+    }
+
+    @Override
+    public void onClose() {
+        minecraft.setScreen(parent);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+
+    @Override
+    public boolean mouseClicked(double x, double y, int button) {
+        if (large) {
+            large = false;
+            return true;
+        }
+        Entry entry = entryAt(x, y);
+        if (button == 0 && entry != null) {
+            if (entry == selected) apply();
+            else {
+                selected = entry;
+                step = 0;
+            }
+            return true;
+        }
+        if (button == 0 && x >= previewLeft() && x < previewLeft() + previewWidth() && y >= top() + HEAD
+                && y < top() + HEAD + previewHeight()) {
+            large = true;
+            return true;
+        }
+        return super.mouseClicked(x, y, button);
+    }
+
+    @Override
+    public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (!large && x < previewLeft() - PAD) scroll = Mth.clamp(scroll - (int) Math.signum(dy), 0, Math.max(0, shown.size() - visible()));
+        else step = Math.max(0, step + (int) Math.signum(dy));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scanCode, int modifiers) {
+        if (large) {
+            if (key == GLFW.GLFW_KEY_ESCAPE) large = false;
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {
+            apply();
+            return true;
+        }
+        if (key == GLFW.GLFW_KEY_UP || key == GLFW.GLFW_KEY_DOWN) {
+            if (shown.isEmpty()) return true;
+            int at = Mth.clamp(shown.indexOf(selected) + (key == GLFW.GLFW_KEY_UP ? -1 : 1), 0, shown.size() - 1);
+            selected = shown.get(at);
+            step = 0;
+            scroll = Mth.clamp(scroll, at - visible() + 1, at);
+            return true;
+        }
+        return super.keyPressed(key, scanCode, modifiers);
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        int x = left(), y = top(), right = x + panelWidth(), bottom = y + panelHeight();
+        g.fill(x - 1, y - 1, right + 1, bottom + 1, 0xFF050505);
+        g.fill(x, y, right, bottom, 0xF0202224);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        if (large) {
+            large(g);
+            return;
+        }
+        super.render(g, mouseX, mouseY, partialTick);
+        g.drawString(font, title, left() + PAD, top() + 7, ACCENT);
+        Entry hovered = entryAt(mouseX, mouseY);
+        for (int row = 0; row < visible() && scroll + row < shown.size(); row++) row(g, shown.get(scroll + row), row, hovered);
+        if (shown.isEmpty()) g.drawString(font, Component.translatable("optics.modernarsenal.picker.none"), left() + PAD, listTop() + 4, DIM);
+        if (shown.size() > visible()) {
+            int tall = visible() * ROW, bar = Math.max(12, tall * visible() / shown.size());
+            int at = listTop() + (tall - bar) * scroll / (shown.size() - visible());
+            g.fill(left() + PAD + listWidth() + 2, at, left() + PAD + listWidth() + 5, at + bar, 0xFF707478);
+        }
+
+        Entry entry = hovered != null ? hovered : selected;
+        int x = previewLeft(), y = top() + HEAD, w = previewWidth(), h = previewHeight();
+        g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
+        SightStyle style = SightOverlay.preview(g, entry.reticle, entry.link, thermal, step, x, y, w, h);
+        int line = y + h + 6;
+        if (style != null) {
+            int count = style.steps().size();
+            step = Math.min(step, count - 1);
+            double zoom = style.step(step).magnification();
+            Component zooms = Component.translatable("optics.modernarsenal.picker.zoom",
+                    (zoom == Math.rint(zoom) ? String.valueOf((int) zoom) : String.format(Locale.ROOT, "%.1f", zoom)) + "x",
+                    step + 1, count);
+            g.drawString(font, zooms, x, line, ACCENT);
+            line += LINE + 2;
+        }
+        List<FormattedCharSequence> about = new ArrayList<>(font.split(Component.literal(entry.name), w));
+        if (!entry.vehicles.isEmpty()) about.addAll(font.split(Component.literal(entry.vehicles), w));
+        about.addAll(font.split(entry.group, w));
+        for (FormattedCharSequence text : about) {
+            if (line > top() + panelHeight() - PAD - 30) break;
+            g.drawString(font, text, x, line, TEXT);
+            line += LINE;
+        }
+    }
+
+    private void large(GuiGraphics g) {
+        int w = Math.min(width, height * 16 / 9), h = w * 9 / 16;
+        g.fill(0, 0, width, height, 0xFF000000);
+        SightStyle style = SightOverlay.preview(g, selected.reticle, selected.link, thermal, step, (width - w) / 2, (height - h) / 2, w, h);
+        if (style != null) step = Math.min(step, style.steps().size() - 1);
+        g.drawString(font, Component.translatable("optics.modernarsenal.picker.back"), 6, 6, ACCENT);
+    }
+
+    private void row(GuiGraphics g, Entry e, int row, Entry hovered) {
+        int x = left() + PAD, y = listTop() + row * ROW, right = x + listWidth();
+        g.fill(x, y, right, y + ROW - 2, e == selected ? 0xC0355A3A : e == hovered ? 0xA0484848 : 0x80101010);
+        if (e.value == current) g.fill(x, y, x + 2, y + ROW - 2, 0xFF000000 | ACCENT);
+        g.drawString(font, fit(e.name, right - x - 8), x + 5, y + 3, 0xFFFFFF);
+        String under = e.vehicles.isEmpty() ? e.group.getString() : e.vehicles;
+        g.drawString(font, fit(under, right - x - 8), x + 5, y + 13, DIM);
+    }
+
+    private String fit(String text, int width) {
+        return font.width(text) <= width ? text : font.plainSubstrByWidth(text, width - font.width("…")) + "…";
+    }
+}

@@ -315,11 +315,22 @@ public final class SightSession {
 
     /** Current (smoothed) magnification. */
     static float zoom() {
+        if (previewZoom > 0) return previewZoom;
         return Double.isNaN(zoom) ? 1 : (float) zoom;
+    }
+
+    private static float previewZoom;
+    private static int previewStep = -1;
+
+    /** While a menu draws a sight the magnification is the one it shows; 0 and -1 give the session's back. */
+    static void preview(float zoom, int step) {
+        previewZoom = zoom;
+        previewStep = step;
     }
 
     /** Vertical field of view of the last frame, degrees. */
     static double viewFov() {
+        if (previewZoom > 0) return SightStyle.field(previewZoom);
         return viewFov;
     }
 
@@ -362,6 +373,7 @@ public final class SightSession {
 
     /** The step drawn: the chosen one, or in a smooth zoom the narrowest one the magnification has reached. */
     static int step() {
+        if (previewStep >= 0) return previewStep;
         SightStyle style = style();
         if (!style.continuous()) return step = Math.min(step, style.steps().size() - 1);
         int i = 0;

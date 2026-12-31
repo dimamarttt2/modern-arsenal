@@ -144,6 +144,14 @@ final class CustomSightDraw implements SightPainter {
             v.put("channels", (double) channels.size());
             gun = new SightData.Flight(m.gunLadder(), m.gunSide(), m.gunTicks());
             mg = new SightData.Flight(m.mgLadder(), m.mgSide(), new float[0]);
+        } else {
+            // a menu's picture: sample flights, so the sight's scales are there
+            gun = new SightData.Flight(SampleFlight.AP, SampleFlight.SIDES, SampleFlight.TICKS);
+            mg = new SightData.Flight(SampleFlight.MG, SampleFlight.SIDES, new float[0]);
+            kinds.put("AP", gun);
+            kinds.put("HE", new SightData.Flight(SampleFlight.HE, SampleFlight.SIDES, SampleFlight.TICKS));
+            kinds.put("HEAT", new SightData.Flight(SampleFlight.HEAT, SampleFlight.SIDES, SampleFlight.TICKS));
+            v.put("round", "AP");
         }
         // a sight with a scale for shaped charges only shows the high explosive one there when there is nothing better
         if ("".equals(v.get("heat_name")) && !"".equals(v.get("he_name"))) {

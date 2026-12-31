@@ -99,9 +99,9 @@ public enum SightReticle {
         return this == T72_DAY;
     }
 
-    /** A sight with range scales drawn from the flights of what is loaded: the TPD-K1's, the 1G42's, the T-72B3M commander's. */
+    /** A sight with range scales drawn from the flights of what is loaded: the TPD-K1's, the 1G42's, the T-64BV thermal's, the T-72B3M commander's. */
     public boolean rangeScales() {
-        return this == T72_DAY || this == T80BV_DAY || this == B3M_COMMANDER_DAY || linked();
+        return this == T72_DAY || this == T80BV_DAY || this == T64BV_THERMAL || this == B3M_COMMANDER_DAY || linked();
     }
 
     /** Whose sight it is in the real vehicle: the commander's panoramas, the weapon stations', else the gunner's. */
