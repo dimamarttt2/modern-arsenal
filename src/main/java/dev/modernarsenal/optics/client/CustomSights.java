@@ -263,8 +263,11 @@ final class CustomSights {
         if (!files.containsKey(name)) {
             byte[] pack = files.get("pack.json");
             JsonArray list = pack == null ? null : json(pack).getAsJsonArray("sights");
-            name = list != null ? "sights/" + list.get(0).getAsString() + ".json"
-                    : files.keySet().stream().filter(n -> n.startsWith("sights/")).sorted().findFirst().orElse(name);
+            if (list != null) name = "sights/" + list.get(0).getAsString() + ".json";
+            // a link that picked one sight leaves only it, whichever channel it is shown in
+            if (!files.containsKey(name)) {
+                name = files.keySet().stream().filter(n -> n.startsWith("sights/")).sorted().findFirst().orElse(name);
+            }
         }
         byte[] json = files.get(name);
         if (json == null) throw new IOException("no sight in the file");
