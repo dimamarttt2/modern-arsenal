@@ -1,24 +1,23 @@
 package dev.modernarsenal.weapons.navy;
 
+import dev.modernarsenal.offset.OffsetBlock;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.Component;
+import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionResult;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
-/** A click on a sonar, a radar or a receiver picks what the monitor will show; one already placed can be clicked to change over. */
+/** Used on a monitor, it goes beside it on the side clicked: the screen grows that way. */
 public class MonitorItem extends BlockItem {
 
-    private static final String STATION = "station";
+    private static final int FAR = 8;
 
     public MonitorItem(Block block, Properties properties) {
         super(block, properties);
@@ -26,36 +25,30 @@ public class MonitorItem extends BlockItem {
 
     @Override
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
-        Level level = context.getLevel();
-        Player player = context.getPlayer();
-        BlockEntity clicked = level.getBlockEntity(context.getClickedPos());
-        BlockPos picked = picked(stack);
-        if (player == null || !(clicked instanceof Station) && (picked == null || !(clicked instanceof MonitorBlockEntity))) return InteractionResult.PASS;
-        if (level.isClientSide) return InteractionResult.SUCCESS;
-        if (clicked instanceof MonitorBlockEntity monitor) {
-            monitor.show(picked);
-            message(player, "linked", level.getBlockState(picked).getBlock().getName());
-        } else {
-            CustomData.update(DataComponents.CUSTOM_DATA, stack, tag -> tag.putLong(STATION, clicked.getBlockPos().asLong()));
-            message(player, "picked", clicked.getBlockState().getBlock().getName());
-        }
-        return InteractionResult.CONSUME;
+        boolean grows = context.getPlayer() != null && !context.getPlayer().isShiftKeyDown()
+                && context.getLevel().getBlockState(context.getClickedPos()).is(getBlock());
+        return grows ? useOn(context) : InteractionResult.PASS;
     }
 
     @Override
-    protected boolean updateCustomBlockEntityTag(BlockPos pos, Level level, Player player, ItemStack stack, BlockState state) {
-        BlockPos picked = picked(stack);
-        if (picked != null && !level.isClientSide && level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor
-                && level.getBlockEntity(picked) instanceof Station) monitor.show(picked);
-        return super.updateCustomBlockEntityTag(pos, level, player, stack, state);
+    public BlockPlaceContext updatePlacementContext(BlockPlaceContext context) {
+        Level level = context.getLevel();
+        BlockPos clicked = context.getClickedPos().relative(context.getClickedFace().getOpposite());
+        if (context.isSecondaryUseActive() || !level.getBlockState(clicked).is(getBlock())) return context;
+        Direction side = side(context, clicked, level.getBlockState(clicked).getValue(OffsetBlock.FACING).getClockWise());
+        BlockPos pos = clicked;
+        for (int i = 0; i < FAR && level.getBlockState(pos).is(getBlock()); i++) pos = pos.relative(side);
+        return level.getBlockState(pos).canBeReplaced() ? BlockPlaceContext.at(context, pos, side) : null;
     }
 
-    private static BlockPos picked(ItemStack stack) {
-        CompoundTag tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        return tag.contains(STATION) ? BlockPos.of(tag.getLong(STATION)) : null;
-    }
-
-    private static void message(Player player, String key, Component what) {
-        player.displayClientMessage(Component.translatable("block.modernarsenal.monitor." + key, what), true);
+    /** The edge of the block closest to the click. */
+    private static Direction side(BlockPlaceContext context, BlockPos clicked, Direction right) {
+        Vec3 middle = Vec3.atCenterOf(clicked), at = context.getClickLocation();
+        SubLevel body = Sable.HELPER.getContaining(context.getLevel(), clicked);
+        if (body != null && at.distanceTo(middle) > 2) at = body.logicalPose().transformPositionInverse(at);
+        Vec3 way = at.subtract(middle);
+        double across = way.x * right.getStepX() + way.z * right.getStepZ();
+        if (Math.abs(way.y) > Math.abs(across)) return way.y > 0 ? Direction.UP : Direction.DOWN;
+        return across > 0 ? right : right.getOpposite();
     }
 }

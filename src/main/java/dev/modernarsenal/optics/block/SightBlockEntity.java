@@ -409,6 +409,11 @@ public class SightBlockEntity extends OffsetBlockEntity {
         return module.designatedLook(server).map(look -> new Gaze(designated, look, new float[GazePacket.AXES], 0));
     }
 
+    /** Whether a player looks through this channel now. */
+    boolean manned(BlockPos module) {
+        return looking(level.getGameTime()) && gaze.module().equals(module);
+    }
+
     private boolean looking(long gameTime) {
         return gaze != null && gameTime - gazeTick <= GAZE_TIMEOUT;
     }

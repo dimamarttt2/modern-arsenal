@@ -1,0 +1,81 @@
+package dev.modernarsenal.weapons.navy.client;
+
+import dev.modernarsenal.weapons.navy.MonitorAsk;
+import dev.modernarsenal.weapons.navy.MonitorView;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+
+/** A monitor in a window: the same picture and keys, with a word on what each does. */
+final class MonitorScreen extends Screen {
+
+    private static final int EDGE = 0xFF35685A, MOST_HIGH = 300, PANE = 170, HINT = 180;
+
+    private final Console console = new Console();
+    private int wide, high, left, top;
+
+    MonitorScreen(MonitorView view) {
+        super(Component.translatable("block.modernarsenal.monitor"));
+        console.view(view);
+    }
+
+    void update(MonitorView view) {
+        if (view.pos().equals(console.view().pos())) console.view(view);
+    }
+
+    @Override
+    protected void init() {
+        high = Math.min(height - 16, MOST_HIGH);
+        wide = Math.min(width - 16, high + PANE);
+        left = (width - wide) / 2;
+        top = (height - high) / 2;
+    }
+
+    @Override
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.renderBackground(g, mouseX, mouseY, partialTick);
+        g.fill(left - 1, top - 1, left + wide + 1, top + high + 1, EDGE);
+        g.pose().pushPose();
+        g.pose().translate(left, top, 0);
+        console.draw(g, wide, high, mouseX - left, mouseY - top, true);
+        g.pose().popPose();
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        super.render(g, mouseX, mouseY, partialTick);
+        Console.Touch touch = console.at(mouseX - left, mouseY - top);
+        if (touch != null) {
+            g.renderTooltip(font, font.split(Component.translatable("screen.modernarsenal.monitor.hint." + touch.hint()), HINT), mouseX, mouseY);
+        }
+    }
+
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        Console.Touch touch = console.at(mouseX - left, mouseY - top);
+        if (touch == null || touch.act() == null) return super.mouseClicked(mouseX, mouseY, button);
+        console.send(touch);
+        Monitors.click();
+        return true;
+    }
+
+    @Override
+    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (scrollY != 0) console.send(new Console.Touch(MonitorAsk.Act.ZOOM, scrollY > 0 ? -1 : 1, "fit"));
+        return true;
+    }
+
+    @Override
+    public boolean keyPressed(int key, int scan, int modifiers) {
+        if (minecraft.options.keyInventory.matches(key, scan)) {
+            onClose();
+            return true;
+        }
+        return super.keyPressed(key, scan, modifiers);
+    }
+
+    @Override
+    public boolean isPauseScreen() {
+        return false;
+    }
+}

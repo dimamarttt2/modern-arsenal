@@ -23,6 +23,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 /**
  * A search radar turns its antenna and finds the direction and the distance of everything over the water and land around.
@@ -40,7 +41,7 @@ public class RadarBlockEntity extends Station {
         Vec3 velocity = Vec3.ZERO;
         /** When it was last in the beam. */
         long tick;
-        private SubLevel body;
+        SubLevel body;
         private long moved;
 
         private Contact(int id) {
@@ -99,6 +100,12 @@ public class RadarBlockEntity extends Station {
     /** The target the bus port gives first; asked for again, it is let go. */
     void choose(int id) {
         chosen = chosen == id ? 0 : id;
+    }
+
+    /** The vehicle chosen on a monitor, null for none. */
+    void choose(UUID vehicle) {
+        Contact c = vehicle == null ? null : contacts.get(vehicle);
+        chosen = c == null ? 0 : c.id;
     }
 
     int chosen() {
@@ -194,6 +201,24 @@ public class RadarBlockEntity extends Station {
         c.velocity = c.velocity.lerp(at.subtract(c.at).scale(20.0 / (now - c.moved)), SMOOTH);
         c.at = at;
         c.moved = now;
+    }
+
+    @Override
+    protected MonitorView.Station sort() {
+        return tracks() ? MonitorView.Station.TRACK : MonitorView.Station.SEARCH;
+    }
+
+    @Override
+    protected boolean sees() {
+        return on();
+    }
+
+    @Override
+    void report(Consumer<MonitorBlockEntity.Contact> out, long now) {
+        Vec3 from = inWorld();
+        contacts.forEach((vehicle, c) -> out.accept(new MonitorBlockEntity.Contact(vehicle,
+                tracks() ? MonitorBlockEntity.Kind.valueOf(c.kind.name()) : MonitorBlockEntity.Kind.FOUND,
+                c.at.subtract(from), c.at, tracks() ? c.velocity : null, -1, 1, (int) (now - c.tick))));
     }
 
     @Override

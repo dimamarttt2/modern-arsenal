@@ -24,10 +24,12 @@ import org.joml.Vector3f;
 
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 /** A part that finds others, with a display players open and a port on the bus; azimuths are from its bow mark. */
 public abstract class Station extends OffsetBlockEntity {
@@ -40,7 +42,7 @@ public abstract class Station extends OffsetBlockEntity {
     private final PortRegistration port = new PortRegistration();
     private static final Set<Station> ALL = Collections.newSetFromMap(new WeakHashMap<>());
 
-    private final Map<ServerPlayer, Long> watching = new WeakHashMap<>(), atMonitors = new WeakHashMap<>();
+    private final Map<ServerPlayer, Long> watching = new WeakHashMap<>();
 
     protected Station(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -111,23 +113,30 @@ public abstract class Station extends OffsetBlockEntity {
         PacketDistributor.sendToPlayer(player, view(true));
     }
 
-    /** The one closest to a monitor, on the same vehicle or, on land, within {@link #REACH}; null for none. */
-    static Station nearest(ServerLevel level, BlockPos monitor) {
+    /** Every one of a monitor's vehicle or, on land, within {@link #REACH}: radars first, then the nearest. */
+    static List<Station> around(ServerLevel level, BlockPos monitor) {
         SubLevel body = Sable.HELPER.getContaining(level, monitor);
-        Vec3 at = Vec3.atCenterOf(monitor);
-        Vec3 from = body == null ? at : body.logicalPose().transformPosition(at);
+        Vec3 from = Vec3.atCenterOf(monitor);
         return ALL.stream().filter(s -> s.level == level && !s.isRemoved() && (body == null ? s.body() == null && s.inWorld().distanceTo(from) < REACH
-                : Hulls.joined(body, s.own()))).min(Comparator.comparingDouble(s -> s.inWorld().distanceToSqr(from))).orElse(null);
+                : Hulls.joined(body, s.own()))).sorted(Comparator.<Station, MonitorView.Station>comparing(Station::sort)
+                .thenComparing(s -> s.worldPosition)).toList();
     }
 
-    /** By this station, or by a monitor that shows it. */
+    protected abstract MonitorView.Station sort();
+
+    /** For a monitor: what it sees now. */
+    abstract void report(Consumer<MonitorBlockEntity.Contact> out, long now);
+
+    protected boolean sees() {
+        return true;
+    }
+
+    MonitorView.Source source(double heading) {
+        return new MonitorView.Source(sort(), sees(), (float) Math.IEEEremainder(heading() - heading, 360), 0);
+    }
+
     boolean near(ServerPlayer player) {
-        return LoaderPacket.near(player, worldPosition) || player.isAlive() && level.getGameTime() - atMonitors.getOrDefault(player, -WATCHED - 1L) <= WATCHED;
-    }
-
-    void monitored(ServerPlayer player) {
-        atMonitors.put(player, level.getGameTime());
-        watched(player);
+        return LoaderPacket.near(player, worldPosition);
     }
 
     void watched(ServerPlayer player) {

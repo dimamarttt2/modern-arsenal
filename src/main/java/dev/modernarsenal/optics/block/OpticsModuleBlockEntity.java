@@ -1038,6 +1038,11 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         return true;
     }
 
+    /** Whether a player looks through it now, not a script or a monitor. */
+    public boolean manned() {
+        return sightEntity().map(s -> s.manned(worldPosition)).orElse(false);
+    }
+
     /** The point the station is designated on and has not locked, null otherwise. */
     public Vec3 designatedPoint() {
         if (!(level instanceof ServerLevel server) || lockedTarget() != null

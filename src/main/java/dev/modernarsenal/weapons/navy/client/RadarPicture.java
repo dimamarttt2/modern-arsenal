@@ -30,31 +30,9 @@ final class RadarPicture extends Picture {
         zoom = Math.clamp(zoom + by, 0, MOST_ZOOM);
     }
 
-    /** The closest scale that shows every target, for a display nobody turns the wheel of. */
-    void fit() {
-        double farthest = view.marks().stream().mapToDouble(RadarView.Mark::distance).max().orElse(view.range());
-        while (zoom > 0 && farthest > shown()) zoom--;
-        while (zoom < MOST_ZOOM && farthest < 0.4 * shown()) zoom++;
-    }
-
-    @Override
-    Component title() {
-        return Component.translatable("block.modernarsenal.radar_" + view.mode().getSerializedName());
-    }
-
-    @Override
-    List<Line> lines() {
-        return view.marks().stream().map(m -> new Line(name(m).append("  ").append(where(m)), colour(m.kind()))).toList();
-    }
-
     @Override
     int back() {
         return BACK;
-    }
-
-    @Override
-    int text() {
-        return TEXT;
     }
 
     private boolean radar() {

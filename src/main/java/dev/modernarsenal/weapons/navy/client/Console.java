@@ -1,0 +1,296 @@
+package dev.modernarsenal.weapons.navy.client;
+
+import dev.modernarsenal.weapons.navy.MonitorAsk;
+import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Filter;
+import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Kind;
+import dev.modernarsenal.weapons.navy.MonitorView;
+import dev.modernarsenal.weapons.navy.RadarBlockEntity;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+
+/** A monitor's picture and its keys, the same on the glass and in the window: drawn to any size, touched at a point of it. */
+final class Console {
+
+    private static final String KEY = "screen.modernarsenal.monitor.";
+    private static final int BACK = 0xFF07110F, PANE = 0xFF0B1A17, EDGE = 0xFF35685A, GRID = 0xFF1D433A, DIM = 0xFF7DA79A, TEXT = 0xFFCDF5E6,
+            WARN = 0xFFFF7A5A, FRIEND = 0xFF6BE07A;
+    private static final int BAR = 13, LINE = 10, ROW = 21, NEAR = 7;
+    /** A pane beside the scope from this width, the keys of the filters from this height. */
+    private static final int PANE_LEAST = 90, KEYS_LEAST = 200;
+
+    /** {@code act} null opens the window. */
+    record Touch(MonitorAsk.Act act, int arg, String hint) {}
+
+    private record Button(int x, int y, int wide, int high, Component text, int colour, boolean lit, Touch touch) {
+
+        private boolean at(double px, double py) {
+            return px >= x && px < x + wide && py >= y && py < y + high;
+        }
+    }
+
+    private record Dot(double x, double y, int id) {}
+
+    private final Scope.Glide glide = new Scope.Glide();
+    /** Keys, and the lines of the list, which have no face of their own. */
+    private final List<Button> buttons = new ArrayList<>(), rows = new ArrayList<>();
+    private final List<Dot> dots = new ArrayList<>();
+    private MonitorView view;
+
+    void view(MonitorView now) {
+        view = now;
+    }
+
+    MonitorView view() {
+        return view;
+    }
+
+    /** What is under a point of the last picture, null for nothing. */
+    Touch at(double x, double y) {
+        for (List<Button> all : List.of(buttons, rows)) for (Button b : all) if (b.at(x, y)) return b.touch;
+        Dot best = null;
+        for (Dot d : dots) {
+            double far = Math.hypot(d.x - x, d.y - y);
+            if (far <= NEAR && (best == null || far < Math.hypot(best.x - x, best.y - y))) best = d;
+        }
+        return best == null ? null : new Touch(MonitorAsk.Act.CHOOSE, best.id, "choose");
+    }
+
+    void send(Touch touch) {
+        PacketDistributor.sendToServer(new MonitorAsk(view.pos(), touch.act, touch.arg));
+    }
+
+    /** {@code px} and {@code py} are where it is pointed at, below zero for nowhere; {@code window} leaves the key for one out. */
+    void draw(GuiGraphics g, int wide, int high, double px, double py, boolean window) {
+        buttons.clear();
+        rows.clear();
+        dots.clear();
+        Font font = Minecraft.getInstance().font;
+        g.fill(0, 0, wide, high, BACK);
+        int pane = wide - high >= PANE_LEAST ? wide - high : 0, scope = wide - pane;
+        bar(font, scope, window);
+        int end = high - 2;
+        if (pane > 0) {
+            g.fill(scope, 0, wide, high, PANE);
+            int y = stations(scope + 4, 4, pane - 8, true);
+            y = keys(scope + 4, y + 2, pane - 8);
+            list(g, font, scope + 4, y + 4, pane - 8, high - 4);
+        } else {
+            boolean keys = high >= KEYS_LEAST;
+            int lines = high >= KEYS_LEAST ? 4 : 2;
+            int y = end = high - lines * LINE - BAR - (keys ? BAR : 0) - 2;
+            y = stations(2, y, scope - 4, false);
+            if (keys) y = keys(2, y, scope - 4);
+            words(g, font, 3, y + 1, scope - 6, lines);
+        }
+        int top = BAR + 2, r = Math.min(scope, end - top) / 2 - 2;
+        scope(g, font, scope / 2, (top + end) / 2, r);
+        Touch under = at(px, py);
+        for (Button b : buttons) button(g, font, b, b.at(px, py));
+        if (px >= 0 && under == null) g.renderOutline((int) px - 1, (int) py - 1, 3, 3, DIM);
+        for (Dot d : dots) {
+            if (under != null && under.act == MonitorAsk.Act.CHOOSE && under.arg == d.id) g.renderOutline((int) d.x - 6, (int) d.y - 6, 12, 12, DIM);
+        }
+    }
+
+    private static void button(GuiGraphics g, Font font, Button b, boolean pointed) {
+        g.fill(b.x, b.y, b.x + b.wide, b.y + b.high, b.lit ? GRID : PANE);
+        g.renderOutline(b.x, b.y, b.wide, b.high, pointed ? TEXT : b.lit ? EDGE : GRID);
+        String text = font.plainSubstrByWidth(b.text.getString(), b.wide - 2);
+        g.drawString(font, text, b.x + (b.wide - font.width(text) + 1) / 2, b.y + (b.high - 7) / 2, b.colour, false);
+    }
+
+    private void add(int x, int y, int wide, Component text, int colour, boolean lit, MonitorAsk.Act act, int arg, String hint) {
+        buttons.add(new Button(x, y, wide, BAR - 1, text, colour, lit, new Touch(act, arg, hint)));
+    }
+
+    /** The scale on the left, the way to the window on the right. */
+    private void bar(Font font, int wide, boolean window) {
+        Component range = distance(view.range());
+        int middle = Math.max(font.width(range) + 6, 40);
+        add(1, 1, 13, Component.literal("+"), TEXT, false, MonitorAsk.Act.ZOOM, -1, "closer");
+        add(15, 1, middle, range, view.fitted() ? TEXT : DIM, view.fitted(), MonitorAsk.Act.ZOOM, 0, "fit");
+        add(16 + middle, 1, 13, Component.literal("-"), TEXT, false, MonitorAsk.Act.ZOOM, 1, "farther");
+        if (!window) add(wide - 14, 1, 13, Component.literal("□"), TEXT, false, null, 0, "window");
+    }
+
+    /** Down a column, or in a row; returns where they end. */
+    private int stations(int x, int y, int wide, boolean column) {
+        List<MonitorView.Source> all = view.sources();
+        if (all.isEmpty()) return column ? y : y + BAR;
+        int each = column ? wide : wide / Math.min(all.size(), 4);
+        for (int i = 0; i < Math.min(all.size(), column ? 6 : 4); i++) {
+            MonitorView.Source s = all.get(i);
+            String name = s.station().name().toLowerCase(Locale.ROOT);
+            MutableComponent text = Component.translatable(KEY + "station." + name + (column ? "" : ".short"));
+            if (s.pause() > 0) text.append(" " + (s.pause() + 19) / 20);
+            else if (column) text.append(" · ").append(Component.translatable(KEY + (s.station() == MonitorView.Station.SONAR && s.on() ? "ping" : s.on() ? "on" : "off")));
+            add(column ? x : x + i * each, y, column ? wide : each - 1, text, s.on() ? TEXT : WARN, s.on(), MonitorAsk.Act.STATION, i, "station." + name);
+            if (column) y += BAR;
+        }
+        return column ? y : y + BAR;
+    }
+
+    /** What is shown, and what is done with the chosen one. */
+    private int keys(int x, int y, int wide) {
+        Filter[] filters = Filter.values();
+        boolean two = wide < 200;
+        int each = wide / (two ? 3 : 6), i = 0;
+        for (Filter f : filters) {
+            boolean on = f.in(view.filters());
+            String name = "filter." + f.name().toLowerCase(Locale.ROOT);
+            add(x + i % (two ? 3 : 6) * each, y + (two ? i / 3 * BAR : 0), each - 1, Component.translatable(KEY + name), on ? TEXT : DIM, on, MonitorAsk.Act.FILTER, f.ordinal(), name);
+            i++;
+        }
+        boolean friend = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
+        add(x + i % (two ? 3 : 6) * each, y + (two ? BAR : 0), each - 1, Component.translatable(KEY + "auto"), view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0, "auto");
+        i++;
+        add(x + i % (two ? 3 : 6) * each, y + (two ? BAR : 0), each - 1, Component.translatable(KEY + "friend"),
+                view.chosen() == 0 ? GRID : FRIEND, friend, MonitorAsk.Act.FRIEND, 0, "friend");
+        return y + (two ? 2 : 1) * BAR;
+    }
+
+    /** Two lines for each mark; a touch chooses it. */
+    private void list(GuiGraphics g, Font font, int x, int y, int wide, int end) {
+        if (view.sources().isEmpty()) {
+            g.drawWordWrap(font, Component.translatable(KEY + "none.hint"), x, y, wide, DIM);
+            return;
+        }
+        if (view.chosen() != 0 && view.guns() > 0) {
+            g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "guns", view.guns()).getString(), wide), x, y, WARN, false);
+            y += LINE + 2;
+        }
+        for (MonitorView.Mark m : view.marks()) {
+            if (y + ROW > end) break;
+            if (m.id() == view.chosen()) g.fill(x - 2, y - 1, x + wide + 2, y + ROW - 2, GRID);
+            int colour = colour(m);
+            g.fill(x - 2, y - 1, x, y + ROW - 2, colour);
+            g.drawString(font, font.plainSubstrByWidth(name(m).getString(), wide - 4), x + 3, y, colour, false);
+            g.drawString(font, font.plainSubstrByWidth(where(m).getString(), wide - 4), x + 3, y + 9, DIM, false);
+            rows.add(new Button(x - 2, y - 1, wide + 4, ROW - 1, Component.empty(), 0, false, new Touch(MonitorAsk.Act.CHOOSE, m.id(), "choose")));
+            y += ROW;
+        }
+    }
+
+    /** The first marks, a line each. */
+    private void words(GuiGraphics g, Font font, int x, int y, int wide, int lines) {
+        for (MonitorView.Mark m : view.marks().stream().limit(lines).toList()) {
+            g.drawString(font, font.plainSubstrByWidth(name(m).append("  ").append(where(m)).getString(), wide), x, y, colour(m), false);
+            y += LINE;
+        }
+    }
+
+    private void scope(GuiGraphics g, Font font, int cx, int cy, int r) {
+        Minecraft mc = Minecraft.getInstance();
+        glide.frame();
+        float heading = glide.to(0, view.heading());
+        for (int i = 1; i <= 4; i++) {
+            Scope.ring(g, cx, cy, r * i / 4f, i == 4 ? EDGE : GRID);
+            if (r >= 70 || i % 2 == 0) g.drawString(font, distance(view.range() * i / 4), cx + 3, cy + r * i / 4 - 9, GRID, false);
+        }
+        for (int a = 0; a < 360; a += 30) Scope.line(g, cx, cy, a, r * 0.95f, r, EDGE);
+        g.drawCenteredString(font, Component.translatable("screen.modernarsenal.sonar.north"), Scope.x(cx, -heading, r - 8), Scope.y(cy, -heading, r - 8) - 4, DIM);
+        boolean sweeps = false, sees = false;
+        for (MonitorView.Source s : view.sources()) {
+            sees |= s.on();
+            sweeps |= s.on() && s.station() == MonitorView.Station.SEARCH;
+            if (!s.on() || s.station() != MonitorView.Station.TRACK) continue;
+            for (int side : new int[]{-1, 1}) Scope.line(g, cx, cy, s.azimuth() + side * RadarBlockEntity.SECTOR, 0, r, GRID);
+        }
+        if (sweeps && mc.level != null) {
+            double time = mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
+            for (int i = 0; i < 12; i++) Scope.line(g, cx, cy, RadarBlockEntity.beam(time) - 1.5f * i - heading, 4, r, Scope.fade(TEXT, 0.4f - 0.032f * i));
+        }
+        // the own vehicle, bow up
+        g.fill(cx - 1, cy - 4, cx + 1, cy + 4, TEXT);
+        g.fill(cx - 2, cy - 1, cx + 2, cy + 4, TEXT);
+        if (!sees) g.drawCenteredString(font, Component.translatable(KEY + (view.sources().isEmpty() ? "none" : "silent")), cx, cy - r / 2, WARN);
+        for (MonitorView.Mark m : view.marks()) mark(g, font, m, cx, cy, r);
+    }
+
+    private void mark(GuiGraphics g, Font font, MonitorView.Mark m, int cx, int cy, int r) {
+        float azimuth = glide.to(m.id(), m.azimuth());
+        int colour = colour(m);
+        double d = m.distance() < 0 ? r * 0.7 : r * Math.min(1, m.distance() / view.range());
+        int x = Scope.x(cx, azimuth, d), y = Scope.y(cy, azimuth, d);
+        boolean dark = (m.kind() == Kind.HELD || m.kind() == Kind.TORPEDO) && System.currentTimeMillis() / 250 % 2 == 0;
+        if (m.distance() < 0) Scope.line(g, cx, cy, azimuth, 8, r, Scope.fade(colour, dark ? 0.25f : 0.35f + 0.6f * m.strength()));
+        else colour = Scope.fade(colour, Math.max(0.3f, 1 - m.age() / 230f));
+        String id = String.valueOf(m.id());
+        if (m.distance() < 0) {
+            g.fill(x - font.width(id) / 2 - 1, y - 5, x + font.width(id) / 2 + 2, y + 5, BACK);
+            g.drawString(font, id, x - font.width(id) / 2, y - 4, colour, false);
+        } else {
+            sign(g, m, x, y, colour);
+            g.drawString(font, id, x + 6, y - 4, colour, false);
+        }
+        if (m.id() == view.chosen()) g.renderOutline(x - 7, y - 7, 14, 14, view.guns() > 0 && !m.friend() ? WARN : TEXT);
+        dots.add(new Dot(x, y, m.id()));
+    }
+
+    /** An aircraft points up, a submarine and a torpedo down, a ship lies flat, a vehicle is square. */
+    private static void sign(GuiGraphics g, MonitorView.Mark m, int x, int y, int colour) {
+        switch (m.kind()) {
+            case AIR -> {
+                for (int i = 0; i < 4; i++) g.fill(x - i, y - 3 + 2 * i, x + i + 1, y - 1 + 2 * i, colour);
+            }
+            case SUBMARINE, TORPEDO, OWN_TORPEDO -> {
+                for (int i = 0; i < 4; i++) g.fill(x - i, y + 2 - 2 * i, x + i + 1, y + 4 - 2 * i, colour);
+            }
+            case SHIP -> {
+                g.fill(x - 4, y - 1, x + 5, y + 1, colour);
+                g.fill(x - 3, y + 1, x + 4, y + 3, colour);
+                g.fill(x - 1, y - 3, x + 2, y - 1, colour);
+            }
+            case GROUND -> g.fill(x - 3, y - 3, x + 4, y + 4, colour);
+            default -> g.fill(x - 2, y - 2, x + 3, y + 3, colour);
+        }
+    }
+
+    private static MutableComponent name(MonitorView.Mark m) {
+        boolean sonar = switch (m.kind()) {
+            case TORPEDO, PING, SUBMARINE, OWN_TORPEDO -> true;
+            default -> false;
+        };
+        return Component.literal(m.id() + "  ").append(m.friend() ? Component.translatable(KEY + "friendly")
+                : Component.translatable("screen.modernarsenal." + (sonar ? "sonar" : "radar") + ".kind." + m.kind().name().toLowerCase(Locale.ROOT)));
+    }
+
+    private static Component where(MonitorView.Mark m) {
+        MutableComponent text = Component.empty().append(Scope.side(m.azimuth()));
+        if (m.distance() >= 0) text.append(", ").append(distance(m.distance()));
+        if (m.depth() > 0.5f) text.append(", ").append(Component.translatable(KEY + "deep", Math.round(m.depth())));
+        if (m.speed() >= 0) {
+            if (m.kind() == Kind.AIR) text.append(", ").append(Component.translatable(KEY + "high", Math.round(m.height())));
+            text.append(", ").append(Component.translatable(KEY + "speed", Math.round(m.speed())));
+        }
+        return text;
+    }
+
+    private static Component distance(float blocks) {
+        String key = "screen.modernarsenal.radar.";
+        if (blocks < 1000) return Component.translatable(key + "m", Math.round(blocks));
+        return Component.translatable(key + "km", blocks % 1000 == 0 ? String.valueOf(Math.round(blocks / 1000)) : String.format(Locale.ROOT, "%.1f", blocks / 1000));
+    }
+
+    private static int colour(MonitorView.Mark m) {
+        if (m.friend()) return FRIEND;
+        return switch (m.kind()) {
+            case HELD, TORPEDO -> 0xFFFF5040;
+            case TRACK, PING -> 0xFFFFC040;
+            case AIR -> 0xFFFFE070;
+            case SUBMARINE -> 0xFFFF9A5A;
+            case SHIP -> 0xFF7CE0FF;
+            case GROUND -> 0xFFE0A070;
+            case FOUND, SEARCH -> 0xFF90F080;
+            case OWN_TORPEDO -> FRIEND;
+        };
+    }
+}

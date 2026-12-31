@@ -1,0 +1,34 @@
+package dev.modernarsenal.weapons.navy;
+
+import dev.modernarsenal.ModernArsenal;
+import dev.modernarsenal.optics.net.LoaderPacket;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
+import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
+import net.neoforged.neoforge.network.handling.IPayloadContext;
+
+/** A player has touched a monitor. */
+public record MonitorAsk(BlockPos pos, Act act, int arg) implements CustomPacketPayload {
+
+    /**
+     * {@code ZOOM} by so many steps, 0 fits it to the targets; {@code CHOOSE} the mark of this number; {@code STATION}
+     * in its place on the list: a radar is switched, a sonar pings; {@code FRIEND} the chosen one.
+     */
+    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND }
+
+    public static final Type<MonitorAsk> TYPE = new Type<>(ModernArsenal.id("monitor_ask"));
+    public static final StreamCodec<FriendlyByteBuf, MonitorAsk> CODEC = StreamCodec.ofMember(
+            (ask, buf) -> buf.writeBlockPos(ask.pos).writeEnum(ask.act).writeVarInt(ask.arg),
+            buf -> new MonitorAsk(buf.readBlockPos(), buf.readEnum(Act.class), buf.readVarInt()));
+
+    static void handle(MonitorAsk ask, IPayloadContext context) {
+        if (LoaderPacket.near(context.player(), ask.pos)
+                && context.player().level().getBlockEntity(ask.pos) instanceof MonitorBlockEntity monitor) monitor.main().act(ask.act, ask.arg);
+    }
+
+    @Override
+    public Type<? extends CustomPacketPayload> type() {
+        return TYPE;
+    }
+}

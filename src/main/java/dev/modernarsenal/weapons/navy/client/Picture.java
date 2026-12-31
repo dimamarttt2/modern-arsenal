@@ -3,25 +3,13 @@ package dev.modernarsenal.weapons.navy.client;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.network.chat.Component;
 
-import java.util.List;
-
-/** A station's round display, drawn the same in its window and on a monitor. */
+/** A station's round display, drawn in its window. */
 abstract class Picture {
-
-    /** One contact in words. */
-    record Line(Component text, int colour) {}
 
     protected final Scope.Glide glide = new Scope.Glide();
 
-    abstract Component title();
-
-    abstract List<Line> lines();
-
     abstract int back();
-
-    abstract int text();
 
     abstract void draw(GuiGraphics g, int cx, int cy, int r);
 

@@ -11,6 +11,8 @@ import dev.modernarsenal.optics.loader.LoaderArm;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.SightBlockEntity;
 import dev.modernarsenal.weapons.block.GunHost;
+import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
+import dev.modernarsenal.weapons.navy.Station;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -26,6 +28,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
 
 import java.util.List;
 import java.util.Locale;
@@ -41,12 +44,15 @@ import java.util.Optional;
  * while the connector is put away. A click on a mount means the channel on it, or the weapon with the mount as its drives.
  * ATGM: launchers are joined into one. Mount: a mount is picked, then a weapon or a channel is attached or taken off;
  * the mount again ends.
+ * Whatever the tool, a click on a monitor picks it: then stations and optics channels are linked to it, until it is
+ * clicked again.
  */
 public class OpticsConnectorItem extends Item {
 
     private static final String TOOL = "tool";
     private static final String SIGHT = "sight";
     private static final String GROUP = "group";
+    private static final String MONITOR = "monitor";
     private static final String MOUNT = "mount";
     private static final String MODE = "mode";
     private static final String MODULE = "module";
@@ -65,10 +71,55 @@ public class OpticsConnectorItem extends Item {
                 tag.putString(TOOL, next.name());
                 tag.remove(GROUP);
                 tag.remove(MOUNT);
+                tag.remove(MONITOR);
             });
             message(player, "optics.modernarsenal.connector.tool", Component.translatable(next.translationKey()));
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    /** Ahead of the block: a monitor and a station would open their displays. */
+    @Override
+    public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
+        Level level = context.getLevel();
+        Player player = context.getPlayer();
+        BlockEntity clicked = level.getBlockEntity(context.getClickedPos());
+        BlockPos pos = pickedMonitor(stack);
+        boolean monitor = clicked instanceof MonitorBlockEntity, station = clicked instanceof Station;
+        if (player == null || !monitor && !station && (pos == null || !(clicked instanceof OpticsModuleBlockEntity))) return InteractionResult.PASS;
+        if (level.isClientSide) return InteractionResult.SUCCESS;
+        MonitorBlockEntity picked = pos != null && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof MonitorBlockEntity m ? m.main() : null;
+        if (monitor) pickMonitor(stack, player, picked, ((MonitorBlockEntity) clicked).main());
+        else if (picked == null) {
+            edit(stack, tag -> tag.remove(MONITOR));
+            message(player, "block.modernarsenal.monitor.first");
+        } else {
+            boolean linked = station ? picked.toggleStation(clicked.getBlockPos()) : picked.toggleGun(clicked.getBlockPos());
+            Component name = clicked.getBlockState().getBlock().getName();
+            if (station) message(player, "block.modernarsenal.monitor." + (linked ? "linked" : picked.stations().isEmpty() ? "all" : "unlinked"), name);
+            else if (linked && !((OpticsModuleBlockEntity) clicked).hasSight()) message(player, "block.modernarsenal.monitor.no_sight");
+            else message(player, "block.modernarsenal.monitor." + (linked ? "gun" : "gun_off"), name);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    private static void pickMonitor(ItemStack stack, Player player, MonitorBlockEntity picked, MonitorBlockEntity clicked) {
+        if (picked == clicked && player.isShiftKeyDown()) {
+            clicked.clearLinks();
+            message(player, "block.modernarsenal.monitor.cleared");
+            return;
+        }
+        edit(stack, tag -> {
+            tag.remove(MONITOR);
+            if (picked != clicked) tag.putLong(MONITOR, clicked.getBlockPos().asLong());
+        });
+        message(player, "block.modernarsenal.monitor." + (picked == clicked ? "done" : "picked"));
+    }
+
+    /** The monitor stations and channels are being linked to, null when none. */
+    public static BlockPos pickedMonitor(ItemStack stack) {
+        CompoundTag tag = data(stack);
+        return tag.contains(MONITOR) ? BlockPos.of(tag.getLong(MONITOR)) : null;
     }
 
     @Override
@@ -80,6 +131,12 @@ public class OpticsConnectorItem extends Item {
 
         ItemStack stack = context.getItemInHand();
         BlockPos clicked = context.getClickedPos();
+        BlockPos screen = pickedMonitor(stack);
+        if (screen != null && !(level.getBlockEntity(screen) instanceof MonitorBlockEntity)) edit(stack, tag -> tag.remove(MONITOR));
+        else if (screen != null) {
+            message(player, "block.modernarsenal.monitor.what");
+            return InteractionResult.FAIL;
+        }
 
         switch (tool(stack)) {
             case MOUNT -> {

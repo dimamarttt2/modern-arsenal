@@ -11,6 +11,8 @@ import dev.modernarsenal.optics.block.SightBlockEntity;
 import dev.modernarsenal.optics.item.ConnectorTool;
 import dev.modernarsenal.optics.item.OpticsConnectorItem;
 import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
+import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
+import dev.modernarsenal.weapons.navy.Station;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -71,7 +73,7 @@ public final class ConnectorOverlay {
     private static final Map<BlockPos, Double> STACK = new HashMap<>();
 
     public static final ResourceLocation HUD = ModernArsenal.id("connector_hud");
-    private static final int HINT = 0xA0A0A0;
+    private static final int HINT = 0xA0A0A0, MONITOR = 0x6BE0A0;
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(ConnectorOverlay::onScroll);
@@ -129,6 +131,11 @@ public final class ConnectorOverlay {
         Minecraft mc = Minecraft.getInstance();
         Optional<ItemStack> stack = connector();
         if (mc.options.hideGui || mc.level == null || stack.isEmpty() || SightSession.active()) return;
+        if (OpticsConnectorItem.pickedMonitor(stack.get()) != null) {
+            hudLine(graphics, graphics.guiHeight() - 100, Component.translatable("optics.modernarsenal.hud.monitor"),
+                    Component.translatable("optics.modernarsenal.hud.monitor_hint"), MONITOR);
+            return;
+        }
         ConnectorTool tool = OpticsConnectorItem.tool(stack.get());
         LinkType mode = OpticsConnectorItem.mode(stack.get());
         switch (tool) {
@@ -178,6 +185,11 @@ public final class ConnectorOverlay {
         Level level = Minecraft.getInstance().level;
         Optional<ItemStack> stack = connector();
         if (level == null || stack.isEmpty()) return;
+        BlockPos picked = OpticsConnectorItem.pickedMonitor(stack.get());
+        if (picked != null) {
+            if (level.getBlockEntity(picked) instanceof MonitorBlockEntity monitor) monitor(level, monitor.main());
+            return;
+        }
         if (OpticsConnectorItem.tool(stack.get()) == ConnectorTool.ATGM) launchers(level, stack.get());
         if (OpticsConnectorItem.tool(stack.get()) != ConnectorTool.OPTICS) return;
 
@@ -196,6 +208,16 @@ public final class ConnectorOverlay {
         if (OpticsConnectorItem.accepts(level, OpticsConnectorItem.mode(stack.get()), hovered)) {
             outline(level, "hover", hovered, color(OpticsConnectorItem.mode(stack.get())));
         }
+    }
+
+    /** The whole screen with its stations and the channels it lays; without links, nothing but the screen. */
+    private static void monitor(Level level, MonitorBlockEntity monitor) {
+        BlockPos far = monitor.mainPos().relative(monitor.right(), monitor.wide() - 1).above(monitor.high() - 1);
+        Outliner.getInstance().showAABB("monitor", box(level, monitor.getBlockPos()).minmax(box(level, far))).colored(WHITE).lineWidth(OUTLINE);
+        for (BlockPos pos : monitor.stations()) if (level.isLoaded(pos)) outline(level, "station" + pos.asLong(), pos, MONITOR);
+        for (BlockPos pos : monitor.guns()) if (level.isLoaded(pos)) outline(level, "laid" + pos.asLong(), pos, color(LinkType.TURRET_BEARING));
+        BlockPos hovered = hovered();
+        if (hovered != null && (level.getBlockEntity(hovered) instanceof Station || level.getBlockEntity(hovered) instanceof OpticsModuleBlockEntity)) outline(level, "hover", hovered, WHITE);
     }
 
     /** The launchers joined so far, or those joined to the one looked at. */
@@ -229,7 +251,7 @@ public final class ConnectorOverlay {
         Minecraft mc = Minecraft.getInstance();
         Level level = mc.level;
         Optional<ItemStack> stack = optics();
-        if (level == null || stack.isEmpty() || pickedSight(level, stack.get()).isEmpty()) return;
+        if (level == null || stack.isEmpty() || OpticsConnectorItem.pickedMonitor(stack.get()) != null || pickedSight(level, stack.get()).isEmpty()) return;
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         Camera camera = event.getCamera();
         STACK.clear();

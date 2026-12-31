@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.function.Consumer;
 
 /**
  * Hears radars and radiates nothing: from twice the range they see at, the direction and what the radar does. Sounds
@@ -82,6 +83,18 @@ public class WarnerBlockEntity extends Station {
         signals.values().removeIf(s -> now - s.tick > KEPT);
         if (signals.values().stream().anyMatch(s -> s.kind == Kind.HELD)) sound(at, SoundEvents.NOTE_BLOCK_BIT.value(), 1.5f, 1.9f);
         else if (news) sound(at, SoundEvents.NOTE_BLOCK_BIT.value(), 1, 1.2f);
+    }
+
+    @Override
+    protected MonitorView.Station sort() {
+        return MonitorView.Station.WARNER;
+    }
+
+    @Override
+    void report(Consumer<MonitorBlockEntity.Contact> out, long now) {
+        // apart from the vehicle the radar stands on: that one may be seen as well
+        signals.forEach((radar, s) -> out.accept(new MonitorBlockEntity.Contact(new UUID(radar.getBlockPos().asLong(), s.id),
+                MonitorBlockEntity.Kind.valueOf(s.kind.name()), s.way, null, null, -1, s.strength, (int) (now - s.tick))));
     }
 
     @Override

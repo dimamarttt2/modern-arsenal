@@ -3,12 +3,13 @@ package dev.modernarsenal.weapons.navy;
 import com.mojang.serialization.MapCodec;
 import dev.modernarsenal.offset.OffsetBlock;
 import dev.modernarsenal.settings.SettingsPacket;
+import dev.modernarsenal.weapons.navy.client.Monitors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
@@ -21,7 +22,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.Map;
 
-/** A screen for the bridge. Right-click opens the display of the station it shows, sneaking its settings. */
+/** A screen for the bridge, larger with more of them side by side. A touch of the glass works it, sneaking opens its settings. */
 public class MonitorBlock extends OffsetBlock {
 
     public static final MapCodec<MonitorBlock> CODEC = simpleCodec(MonitorBlock::new);
@@ -52,15 +53,26 @@ public class MonitorBlock extends OffsetBlock {
         return createTickerHelper(type, Navy.MONITOR_BE.get(), (l, p, s, monitor) -> monitor.tick());
     }
 
+    /** One added to a screen looks where the screen does. */
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        BlockState state = super.getStateForPlacement(context);
+        BlockState beside = context.getLevel().getBlockState(context.getClickedPos().relative(context.getClickedFace().getOpposite()));
+        return beside.is(this) && beside.getValue(FACING).getAxis() != context.getClickedFace().getAxis() ? state.setValue(FACING, beside.getValue(FACING)) : state;
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!level.isClientSide && !state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) monitor.leave();
+        super.onRemove(state, level, pos, newState, moving);
+    }
+
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) {
-            Station station = monitor.shown();
-            if (player.isShiftKeyDown()) SettingsPacket.open(server, pos);
-            else if (station != null) {
-                station.monitored(server);
-                station.show(server);
-            } else server.displayClientMessage(Component.translatable("block.modernarsenal.monitor.nothing"), true);
+        if (level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) {
+            if (player.isShiftKeyDown()) {
+                if (player instanceof ServerPlayer server) SettingsPacket.open(server, monitor.main().getBlockPos());
+            } else if (level.isClientSide) Monitors.touch(monitor);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

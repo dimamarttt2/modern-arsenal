@@ -1,6 +1,6 @@
 package dev.modernarsenal.ponder;
 
-import dev.modernarsenal.offset.OffsetFeature;
+import dev.modernarsenal.optics.OpticsRegistries;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
@@ -262,43 +262,70 @@ final class NavyScenes {
     }
 
     static void monitor(SceneBuilder scene, SceneBuildingUtil util) {
-        scene.title("monitor", "Watching a station from the bridge");
-        scene.configureBasePlate(0, 0, 7);
-        scene.scaleSceneView(0.9F);
+        scene.title("monitor", "One picture from all stations");
+        scene.configureBasePlate(0, 0, 9);
+        scene.scaleSceneView(0.75F);
         scene.showBasePlate();
         scene.idle(10);
 
-        BlockPos radar = util.grid().at(1, 3, 5), monitor = util.grid().at(4, 2, 4);
-        Vec3 antenna = util.vector().centerOf(radar), glass = util.vector().of(4.5, 2.5, 4.8);
-        scene.world().showSection(util.select().fromTo(1, 1, 5, 1, 3, 5), Direction.DOWN);
-        scene.world().showSection(util.select().fromTo(4, 1, 5, 5, 2, 5), Direction.DOWN);
+        BlockPos search = util.grid().at(1, 3, 7), track = util.grid().at(1, 2, 4), first = util.grid().at(4, 2, 6);
+        Vec3 antenna = util.vector().centerOf(search), glass = util.vector().of(4.5, 2.5, 6.8);
+        scene.world().showSection(util.select().fromTo(4, 1, 7, 6, 3, 7), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(1, 1, 7, 1, 3, 7), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(1, 1, 4, 1, 2, 4), Direction.DOWN);
         scene.idle(15);
-        radiate(scene, radar);
-        scene.overlay().showControls(antenna, Pointing.DOWN, 50).rightClick().withItem(Navy.MONITOR_ITEM.toStack());
-        scene.overlay().showText(80).attachKeyFrame().pointAt(antenna).placeNearTarget()
-                .text("Click a sonar, a radar or a warning receiver with the monitor in hand to choose what it will show");
-        scene.idle(90);
-        scene.world().showSection(util.select().position(monitor), Direction.SOUTH);
+        radiate(scene, search);
+        radiate(scene, track);
+        scene.world().showSection(util.select().position(first), Direction.SOUTH);
         scene.idle(10);
-        scene.world().modifyBlockEntity(monitor, MonitorBlockEntity.class, screen -> screen.show(radar));
-        scene.overlay().showLine(PonderPalette.GREEN, antenna, glass, 70);
-        scene.overlay().showText(90).attachKeyFrame().pointAt(glass).placeNearTarget()
-                .text("Then place it, on the bridge for example. It may stand far from the station, as long as both are loaded");
-        scene.idle(100);
-        scene.overlay().showText(80).attachKeyFrame().pointAt(glass).placeNearTarget()
-                .text("Placed without a choice, it finds the nearest station of its vehicle by itself");
-        scene.idle(90);
         scene.overlay().showText(100).attachKeyFrame().pointAt(glass).placeNearTarget()
-                .text("The picture is live and everyone near sees it: the own ship in the middle, the bow up, the first two contacts in words");
+                .text("Just place the monitor: it finds every radar, sonar and warning receiver of its vehicle by itself");
+        scene.overlay().showLine(PonderPalette.GREEN, antenna, glass, 90);
+        scene.overlay().showLine(PonderPalette.GREEN, util.vector().centerOf(track), glass, 90);
         scene.idle(110);
-        scene.overlay().showControls(glass, Pointing.DOWN, 50).rightClick();
-        scene.overlay().showText(80).attachKeyFrame().pointAt(glass).placeNearTarget()
-                .text("Right-click opens the full display from here, with every button of the station");
-        scene.idle(90);
-        scene.overlay().showControls(glass, Pointing.DOWN, 50).rightClick().withItem(OffsetFeature.ADJUSTER.toStack());
-        scene.overlay().showText(80).attachKeyFrame().pointAt(glass).placeNearTarget()
-                .text("The optics adjuster moves and tilts the monitor");
-        scene.idle(90);
+
+        scene.overlay().showControls(glass, Pointing.DOWN, 40).rightClick().withItem(Navy.MONITOR_ITEM.toStack());
+        scene.overlay().showText(90).attachKeyFrame().pointAt(glass).placeNearTarget()
+                .text("Right-click a monitor with another one: they grow into one screen, up to 8 by 8, of any rectangular shape");
+        scene.idle(15);
+        for (int[] size : new int[][]{{2, 1}, {3, 1}, {3, 2}}) {
+            Selection added = size[1] == 1 ? util.select().position(first.east(size[0] - 1)) : util.select().fromTo(first.above(), first.offset(2, 1, 0));
+            scene.world().showSection(added, Direction.SOUTH);
+            scene.idle(10);
+            for (int y = 0; y < size[1]; y++) for (int x = 0; x < size[0]; x++) {
+                int cellX = x, cellY = y;
+                scene.world().modifyBlockEntity(first.offset(size[0] - 1 - x, y, 0), MonitorBlockEntity.class, m -> m.cell(cellX, cellY, size[0], size[1]));
+            }
+            scene.idle(5);
+        }
+        scene.idle(45);
+        Vec3 middle = util.vector().of(5.5, 3, 6.8);
+        scene.overlay().showText(90).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("The bow is up, the own vehicle in the middle. What several stations see is one mark, and everyone near sees the picture");
+        scene.idle(100);
+        scene.overlay().showControls(middle, Pointing.DOWN, 70).rightClick();
+        scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("Touch the glass with a right-click: a mark to choose the target, keys to change the scale, switch a radar on or send a ping. An empty place opens it in a window");
+        scene.idle(120);
+
+        BlockPos channel = util.grid().at(7, 2, 2);
+        Vec3 lens = util.vector().centerOf(channel);
+        scene.world().showSection(util.select().fromTo(7, 1, 2, 7, 2, 2), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showControls(middle, Pointing.DOWN, 35).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
+        scene.overlay().showText(80).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("To lay guns on the target, right-click the monitor with the optics connector...");
+        scene.idle(50);
+        scene.overlay().showControls(lens, Pointing.DOWN, 35).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
+        scene.overlay().showLine(PonderPalette.OUTPUT, middle, lens, 110);
+        scene.idle(40);
+        scene.overlay().showText(110).attachKeyFrame().pointAt(lens).placeNearTarget()
+                .text("...then the optics channel of the gun. It follows the target chosen on the monitor until somebody looks through the channel");
+        scene.idle(120);
+        scene.overlay().showControls(antenna, Pointing.DOWN, 50).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
+        scene.overlay().showText(100).attachKeyFrame().pointAt(antenna).placeNearTarget()
+                .text("Link a station the same way and the monitor shows only the linked ones");
+        scene.idle(110);
         scene.markAsFinished();
     }
 

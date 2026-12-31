@@ -8,7 +8,6 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 
-import java.util.List;
 import java.util.Locale;
 
 /** What a sonar sees. */
@@ -24,16 +23,6 @@ final class SonarPicture extends Picture {
         // the pause jumping up is a ping, whoever asked for it
         if (view != null && now.pause() > view.pause()) pinged = System.currentTimeMillis();
         view = now;
-    }
-
-    @Override
-    Component title() {
-        return Component.translatable("block.modernarsenal.sonar");
-    }
-
-    @Override
-    List<Line> lines() {
-        return view.marks().stream().map(m -> new Line(name(m).append("  ").append(where(m)), colour(m.kind()))).toList();
     }
 
     @Override
@@ -79,11 +68,6 @@ final class SonarPicture extends Picture {
     @Override
     int back() {
         return BACK;
-    }
-
-    @Override
-    int text() {
-        return TEXT;
     }
 
     static MutableComponent name(SonarView.Mark m) {

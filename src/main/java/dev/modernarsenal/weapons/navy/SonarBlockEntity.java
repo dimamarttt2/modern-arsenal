@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
+import java.util.function.Consumer;
 
 /**
  * Listens all round for what makes noise in the water: that gives a bearing and betrays nothing. A ping finds silent
@@ -177,6 +178,22 @@ public class SonarBlockEntity extends Station {
         // apart from the hull's own noise: a pinging ship is both
         hear(new UUID(~source.getMostSignificantBits(), source.getLeastSignificantBits()), Kind.PING, from, at, 1 - from.distanceTo(at) / (2 * PING_RANGE));
         sound(at, SoundEvents.AMETHYST_BLOCK_RESONATE, 1, 0.9f);
+    }
+
+    @Override
+    protected MonitorView.Station sort() {
+        return MonitorView.Station.SONAR;
+    }
+
+    @Override
+    MonitorView.Source source(double heading) {
+        return new MonitorView.Source(sort(), works(), 0, pause());
+    }
+
+    @Override
+    void report(Consumer<MonitorBlockEntity.Contact> out, long now) {
+        contacts.forEach((source, c) -> out.accept(new MonitorBlockEntity.Contact(source, MonitorBlockEntity.Kind.valueOf(c.kind.name()),
+                c.way, c.echo, null, c.echo == null ? -1 : c.depth, c.loud, (int) (now - (c.echo == null ? c.tick : c.echoed)))));
     }
 
     @Override
