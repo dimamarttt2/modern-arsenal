@@ -22,7 +22,10 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
@@ -32,9 +35,12 @@ public abstract class Station extends OffsetBlockEntity {
     /** Ticks between two pictures for the display, and after which a silent watcher is forgotten. */
     protected static final int PICTURE = 5;
     private static final int WATCHED = 40;
+    private static final double REACH = 64;
 
     private final PortRegistration port = new PortRegistration();
-    private final Map<ServerPlayer, Long> watching = new WeakHashMap<>();
+    private static final Set<Station> ALL = Collections.newSetFromMap(new WeakHashMap<>());
+
+    private final Map<ServerPlayer, Long> watching = new WeakHashMap<>(), atMonitors = new WeakHashMap<>();
 
     protected Station(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
@@ -105,6 +111,25 @@ public abstract class Station extends OffsetBlockEntity {
         PacketDistributor.sendToPlayer(player, view(true));
     }
 
+    /** The one closest to a monitor, on the same vehicle or, on land, within {@link #REACH}; null for none. */
+    static Station nearest(ServerLevel level, BlockPos monitor) {
+        SubLevel body = Sable.HELPER.getContaining(level, monitor);
+        Vec3 at = Vec3.atCenterOf(monitor);
+        Vec3 from = body == null ? at : body.logicalPose().transformPosition(at);
+        return ALL.stream().filter(s -> s.level == level && !s.isRemoved() && (body == null ? s.body() == null && s.inWorld().distanceTo(from) < REACH
+                : Hulls.joined(body, s.own()))).min(Comparator.comparingDouble(s -> s.inWorld().distanceToSqr(from))).orElse(null);
+    }
+
+    /** By this station, or by a monitor that shows it. */
+    boolean near(ServerPlayer player) {
+        return LoaderPacket.near(player, worldPosition) || player.isAlive() && level.getGameTime() - atMonitors.getOrDefault(player, -WATCHED - 1L) <= WATCHED;
+    }
+
+    void monitored(ServerPlayer player) {
+        atMonitors.put(player, level.getGameTime());
+        watched(player);
+    }
+
     void watched(ServerPlayer player) {
         watching.put(player, level.getGameTime());
     }
@@ -112,6 +137,7 @@ public abstract class Station extends OffsetBlockEntity {
     @Override
     protected void serverTick() {
         super.serverTick();
+        ALL.add(this);
         long now = level.getGameTime();
         work((ServerLevel) level);
         if ((now + worldPosition.asLong()) % PICTURE == 0) {

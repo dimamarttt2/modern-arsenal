@@ -20,7 +20,7 @@ final class AtgmFlame {
         boolean boost = missile.motor() == AtgmMissile.BOOST;
         RandomSource random = RandomSource.create(missile.getId() * 31L + (long) ((missile.tickCount + partial) * 3));
         float flicker = 0.75f + 0.5f * random.nextFloat();
-        Vec3 back = missile.heading().scale(-1);
+        Vec3 back = missile.heading(partial).scale(-1);
         Vec3 nozzle = back.scale(AtgmMissileRenderer.NOZZLE);
         Vec3 side = back.cross(Math.abs(back.y) < 0.99 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
         Vec3 other = back.cross(side);

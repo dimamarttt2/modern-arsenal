@@ -1,7 +1,6 @@
 package dev.modernarsenal.weapons.navy;
 
 import dev.modernarsenal.ModernArsenal;
-import dev.modernarsenal.optics.net.LoaderPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -20,8 +19,8 @@ public record RadarAsk(BlockPos pos, Act act, int id) implements CustomPacketPay
             buf -> new RadarAsk(buf.readBlockPos(), buf.readEnum(Act.class), buf.readVarInt()));
 
     static void handle(RadarAsk ask, IPayloadContext context) {
-        if (!(context.player() instanceof ServerPlayer player) || !LoaderPacket.near(player, ask.pos)
-                || !(player.level().getBlockEntity(ask.pos) instanceof Station station)) return;
+        if (!(context.player() instanceof ServerPlayer player) || !player.level().isLoaded(ask.pos)
+                || !(player.level().getBlockEntity(ask.pos) instanceof Station station) || !station.near(player)) return;
         station.watched(player);
         if (!(station instanceof RadarBlockEntity radar)) return;
         if (ask.act == Act.SWITCH) radar.turnOn(!radar.on());

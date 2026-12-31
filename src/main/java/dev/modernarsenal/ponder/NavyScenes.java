@@ -1,7 +1,10 @@
 package dev.modernarsenal.ponder;
 
+import dev.modernarsenal.offset.OffsetFeature;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
+import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
+import dev.modernarsenal.weapons.navy.Navy;
 import dev.modernarsenal.weapons.navy.RadarBlock;
 import net.createmod.catnip.math.Pointing;
 import net.createmod.ponder.api.PonderPalette;
@@ -255,6 +258,47 @@ final class NavyScenes {
         scene.overlay().showText(100).attachKeyFrame().pointAt(ear).placeNearTarget()
                 .text("The output held of its bus port can set off smoke or anything else by itself");
         scene.idle(110);
+        scene.markAsFinished();
+    }
+
+    static void monitor(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("monitor", "Watching a station from the bridge");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.9F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos radar = util.grid().at(1, 3, 5), monitor = util.grid().at(4, 2, 4);
+        Vec3 antenna = util.vector().centerOf(radar), glass = util.vector().of(4.5, 2.5, 4.8);
+        scene.world().showSection(util.select().fromTo(1, 1, 5, 1, 3, 5), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(4, 1, 5, 5, 2, 5), Direction.DOWN);
+        scene.idle(15);
+        radiate(scene, radar);
+        scene.overlay().showControls(antenna, Pointing.DOWN, 50).rightClick().withItem(Navy.MONITOR_ITEM.toStack());
+        scene.overlay().showText(80).attachKeyFrame().pointAt(antenna).placeNearTarget()
+                .text("Click a sonar, a radar or a warning receiver with the monitor in hand to choose what it will show");
+        scene.idle(90);
+        scene.world().showSection(util.select().position(monitor), Direction.SOUTH);
+        scene.idle(10);
+        scene.world().modifyBlockEntity(monitor, MonitorBlockEntity.class, screen -> screen.show(radar));
+        scene.overlay().showLine(PonderPalette.GREEN, antenna, glass, 70);
+        scene.overlay().showText(90).attachKeyFrame().pointAt(glass).placeNearTarget()
+                .text("Then place it, on the bridge for example. It may stand far from the station, as long as both are loaded");
+        scene.idle(100);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(glass).placeNearTarget()
+                .text("Placed without a choice, it finds the nearest station of its vehicle by itself");
+        scene.idle(90);
+        scene.overlay().showText(100).attachKeyFrame().pointAt(glass).placeNearTarget()
+                .text("The picture is live and everyone near sees it: the own ship in the middle, the bow up, the first two contacts in words");
+        scene.idle(110);
+        scene.overlay().showControls(glass, Pointing.DOWN, 50).rightClick();
+        scene.overlay().showText(80).attachKeyFrame().pointAt(glass).placeNearTarget()
+                .text("Right-click opens the full display from here, with every button of the station");
+        scene.idle(90);
+        scene.overlay().showControls(glass, Pointing.DOWN, 50).rightClick().withItem(OffsetFeature.ADJUSTER.toStack());
+        scene.overlay().showText(80).attachKeyFrame().pointAt(glass).placeNearTarget()
+                .text("The optics adjuster moves and tilts the monitor");
+        scene.idle(90);
         scene.markAsFinished();
     }
 

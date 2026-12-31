@@ -7,6 +7,8 @@ import dev.modernarsenal.optics.OpticsRegistries;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.SightBlockEntity;
 import dev.modernarsenal.weapons.WeaponsRegistries;
+import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
+import dev.modernarsenal.weapons.navy.Navy;
 import dev.modernarsenal.synaxis.cable.LuacuitCables;
 import dev.rew1nd.sableschematicapi.api.blueprint.SableBlueprintEventRegistry;
 import dev.rew1nd.sableschematicapi.api.blueprint.SableBlueprintMapperRegistry;
@@ -26,6 +28,7 @@ public final class SchematicCompat implements CompatModule {
             LinkMapper module = new LinkMapper(OpticsModuleBlockEntity::remapLinks);
             SableBlueprintMapperRegistry.register(OpticsRegistries.OPTICS_MODULE_BE.get(), module);
             SableBlueprintMapperRegistry.register(WeaponsRegistries.WEAPON_STATION_BE.get(), module);
+            SableBlueprintMapperRegistry.register(Navy.MONITOR_BE.get(), new LinkMapper(MonitorBlockEntity::remapLinks));
             if (LuacuitCables.enabled()) SableBlueprintEventRegistry.register(new CableEvent());
         }));
     }

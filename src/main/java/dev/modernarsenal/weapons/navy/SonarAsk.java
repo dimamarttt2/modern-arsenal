@@ -1,7 +1,6 @@
 package dev.modernarsenal.weapons.navy;
 
 import dev.modernarsenal.ModernArsenal;
-import dev.modernarsenal.optics.net.LoaderPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
@@ -17,8 +16,8 @@ public record SonarAsk(BlockPos pos, boolean ping) implements CustomPacketPayloa
             (ask, buf) -> buf.writeBlockPos(ask.pos).writeBoolean(ask.ping), buf -> new SonarAsk(buf.readBlockPos(), buf.readBoolean()));
 
     static void handle(SonarAsk ask, IPayloadContext context) {
-        if (!(context.player() instanceof ServerPlayer player) || !LoaderPacket.near(player, ask.pos)
-                || !(player.level().getBlockEntity(ask.pos) instanceof SonarBlockEntity sonar)) return;
+        if (!(context.player() instanceof ServerPlayer player) || !player.level().isLoaded(ask.pos)
+                || !(player.level().getBlockEntity(ask.pos) instanceof SonarBlockEntity sonar) || !sonar.near(player)) return;
         sonar.watched(player);
         if (ask.ping) sonar.ping();
     }

@@ -2,9 +2,9 @@ package dev.modernarsenal.weapons.navy;
 
 import dev.modernarsenal.registry.MARegistries;
 import dev.modernarsenal.registry.TabSection;
-import dev.modernarsenal.weapons.navy.client.RadarScreen;
-import dev.modernarsenal.weapons.navy.client.SonarScreen;
+import dev.modernarsenal.weapons.navy.client.Monitors;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -39,6 +39,13 @@ public final class Navy {
             MARegistries.BLOCK_ENTITIES.register("radar_warner",
                     () -> BlockEntityType.Builder.of(WarnerBlockEntity::new, RADAR_WARNER.get()).build(null));
 
+    public static final DeferredBlock<MonitorBlock> MONITOR = MARegistries.BLOCKS.registerBlock("monitor", MonitorBlock::new,
+            BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion().lightLevel(state -> 4));
+    public static final DeferredItem<MonitorItem> MONITOR_ITEM = MARegistries.ITEMS.register("monitor", () -> new MonitorItem(MONITOR.get(), new Item.Properties()));
+    public static final DeferredHolder<BlockEntityType<?>, BlockEntityType<MonitorBlockEntity>> MONITOR_BE =
+            MARegistries.BLOCK_ENTITIES.register("monitor",
+                    () -> BlockEntityType.Builder.of(MonitorBlockEntity::new, MONITOR.get()).build(null));
+
     private static DeferredBlock<RadarBlock> radar(String name, RadarBlock.Mode mode) {
         return MARegistries.BLOCKS.registerBlock(name, p -> new RadarBlock(mode, p),
                 BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion());
@@ -47,10 +54,11 @@ public final class Navy {
     public static void init(IEventBus modBus) {
         TabSection.NAVY.items.add(SONAR_ITEM);
         TabSection.NAVY.items.addAll(RADAR_ITEMS);
+        TabSection.NAVY.items.add(MONITOR_ITEM);
         modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1")
-                .playToClient(SonarView.TYPE, SonarView.CODEC, (view, context) -> SonarScreen.show(view))
+                .playToClient(SonarView.TYPE, SonarView.CODEC, (view, context) -> Monitors.show(view))
                 .playToServer(SonarAsk.TYPE, SonarAsk.CODEC, SonarAsk::handle)
-                .playToClient(RadarView.TYPE, RadarView.CODEC, (view, context) -> RadarScreen.show(view))
+                .playToClient(RadarView.TYPE, RadarView.CODEC, (view, context) -> Monitors.show(view))
                 .playToServer(RadarAsk.TYPE, RadarAsk.CODEC, RadarAsk::handle));
     }
 

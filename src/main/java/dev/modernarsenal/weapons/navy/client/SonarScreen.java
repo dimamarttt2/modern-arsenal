@@ -1,7 +1,6 @@
 package dev.modernarsenal.weapons.navy.client;
 
 import dev.modernarsenal.weapons.navy.SonarAsk;
-import dev.modernarsenal.weapons.navy.SonarBlockEntity;
 import dev.modernarsenal.weapons.navy.SonarView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -11,24 +10,21 @@ import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.Locale;
-
 /** The sonar's display, bow up: a line towards everything heard, a dot where the last ping found it, and in words what that means. */
 public final class SonarScreen extends Screen {
 
     private static final String KEY = "screen.modernarsenal.sonar.";
-    private static final int BACK = 0xF0081410, EDGE = 0xFF2E5A48, GRID = 0xFF1C4334, DIM = 0xFF5F8F7C, TEXT = 0xFFB8F0D8, WARN = 0xFFFF7A5A;
+    private static final int BACK = SonarPicture.BACK, EDGE = SonarPicture.EDGE, DIM = SonarPicture.DIM, TEXT = SonarPicture.TEXT, WARN = SonarPicture.WARN;
     private static final int LIST = 176, PAD = 8, ROW = 22, HINT = 40;
 
-    private final Scope.Glide glide = new Scope.Glide();
+    private final SonarPicture picture = new SonarPicture();
     private SonarView view;
     private Button ping;
     private int ticks;
-    private long pinged = Long.MIN_VALUE / 2;
 
     private SonarScreen(SonarView view) {
         super(Component.translatable("block.modernarsenal.sonar"));
-        this.view = view;
+        update(view);
     }
 
     public static void show(SonarView view) {
@@ -38,9 +34,8 @@ public final class SonarScreen extends Screen {
     }
 
     private void update(SonarView now) {
-        // the pause jumping up is a ping, whoever asked for it
-        if (now.pause() > view.pause()) pinged = System.currentTimeMillis();
         view = now;
+        picture.view(now);
     }
 
     private int radius() {
@@ -106,53 +101,8 @@ public final class SonarScreen extends Screen {
         g.fill(x - 1, y - 1, right + 1, bottom() + 1, EDGE);
         g.fill(x, y, right, bottom(), BACK);
         int r = radius(), cx = x + PAD + r, cy = y + PAD + 12 + r;
-        scope(g, cx, cy, r);
+        picture.draw(g, cx, cy, r);
         list(g);
-    }
-
-    private void scope(GuiGraphics g, int cx, int cy, int r) {
-        glide.frame();
-        float heading = glide.to(-1, view.heading());
-        for (int i = 1; i <= 4; i++) Scope.ring(g, cx, cy, r * i / 4f, i == 4 ? EDGE : GRID);
-        for (int a = 0; a < 360; a += 30) Scope.line(g, cx, cy, a, a % 90 == 0 ? r / 4f : r * 0.95f, r, GRID);
-        for (int i = 1; i <= 4; i++) {
-            g.drawString(font, String.valueOf(Math.round(SonarBlockEntity.PING_RANGE * i / 4)), cx + 3, cy + r * i / 4 - 9, GRID, false);
-        }
-        g.drawCenteredString(font, Component.translatable(KEY + "north"), Scope.x(cx, -heading, r - 8), Scope.y(cy, -heading, r - 8) - 4, DIM);
-        g.drawCenteredString(font, Component.translatable(KEY + "course", String.format(Locale.ROOT, "%03d", Math.floorMod(Math.round(heading), 360))),
-                cx, cy - r - 11, TEXT);
-        float wave = (System.currentTimeMillis() - pinged) / 1200f;
-        if (wave < 1) Scope.ring(g, cx, cy, r * wave, Scope.fade(TEXT, 1 - wave));
-        if (!view.works()) {
-            g.drawCenteredString(font, Component.translatable(KEY + "dry"), cx, cy - 4, WARN);
-            return;
-        }
-        // the own ship, bow up
-        g.fill(cx - 1, cy - 4, cx + 1, cy + 4, TEXT);
-        g.fill(cx - 2, cy - 1, cx + 2, cy + 4, TEXT);
-        for (SonarView.Mark m : view.marks()) {
-            int colour = colour(m.kind());
-            float azimuth = glide.to(2 * m.id(), m.azimuth());
-            if (m.age() < 0) {
-                Scope.line(g, cx, cy, azimuth, 8, r, Scope.fade(colour, 0.35f + 0.65f * m.loud()));
-                number(g, m, Scope.x(cx, azimuth, r * 0.7), Scope.y(cy, azimuth, r * 0.7), colour);
-                continue;
-            }
-            Scope.line(g, cx, cy, azimuth, r * 0.93f, r, colour);
-            float echo = glide.to(2 * m.id() + 1, m.echoAzimuth());
-            double d = r * Math.min(1, m.distance() / SonarBlockEntity.PING_RANGE);
-            int px = Scope.x(cx, echo, d), py = Scope.y(cy, echo, d);
-            int faded = Scope.fade(colour, 1 - 0.7f * m.age() / SonarBlockEntity.ECHO_KEPT);
-            g.fill(px - 2, py - 2, px + 2, py + 2, faded);
-            number(g, m, px + 7, py, faded);
-        }
-    }
-
-    private void number(GuiGraphics g, SonarView.Mark m, int x, int y, int colour) {
-        String text = String.valueOf(m.id());
-        int half = font.width(text) / 2;
-        g.fill(x - half - 1, y - 5, x + half + 2, y + 5, BACK);
-        g.drawString(font, text, x - half, y - 4, colour, false);
     }
 
     private void list(GuiGraphics g) {
@@ -164,25 +114,15 @@ public final class SonarScreen extends Screen {
         }
         for (SonarView.Mark m : view.marks()) {
             if (y + ROW > end) break;
-            int colour = colour(m.kind());
+            int colour = SonarPicture.colour(m.kind());
             g.fill(x, y, x + 2, y + ROW - 4, colour);
-            Component name = Component.translatable(KEY + "kind." + m.kind().name().toLowerCase(Locale.ROOT));
-            g.drawString(font, Component.literal(m.id() + "  ").append(name), x + 6, y, colour, false);
-            Component where = m.age() < 0 ? Scope.side(m.azimuth()) : Component.translatable(KEY + "echo",
-                    Scope.side(m.echoAzimuth()), Math.round(m.distance()), Math.round(m.depth()));
+            g.drawString(font, SonarPicture.name(m), x + 6, y, colour, false);
+            Component where = SonarPicture.where(m);
             g.drawString(font, where, x + 6, y + 9, DIM, false);
             y += ROW;
         }
         if (view.works()) g.drawWordWrap(font, Component.translatable(KEY + "hint"), x, end + 2, LIST, DIM);
     }
 
-    private static int colour(SonarBlockEntity.Kind kind) {
-        return switch (kind) {
-            case TORPEDO -> 0xFFFF5040;
-            case PING -> 0xFFFFC040;
-            case SUBMARINE -> 0xFFFF9A5A;
-            case SHIP -> 0xFF7CE0FF;
-            case OWN_TORPEDO -> 0xFF70E070;
-        };
-    }
+
 }

@@ -17,6 +17,7 @@ import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 
 import java.util.List;
@@ -48,8 +49,8 @@ public final class AtgmMissileRenderer extends EntityRenderer<AtgmMissile> {
     @Override
     public void render(AtgmMissile missile, float yaw, float partial, PoseStack pose, MultiBufferSource buffers, int light) {
         pose.pushPose();
-        pose.mulPose(Axis.YP.rotationDegrees(missile.getYRot() + 180));
-        pose.mulPose(Axis.XP.rotationDegrees(missile.getXRot()));
+        pose.mulPose(Axis.YP.rotationDegrees(missile.yaw(partial) + 180));
+        pose.mulPose(Axis.XP.rotationDegrees(Mth.lerp(partial, missile.xRotO, missile.getXRot())));
         String type = type(missile);
         float roll = roll(type);
         if (roll != 0) pose.mulPose(Axis.ZP.rotationDegrees((missile.tickCount + partial) * roll));

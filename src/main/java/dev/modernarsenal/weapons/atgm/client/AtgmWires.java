@@ -192,7 +192,7 @@ final class AtgmWires {
     /** Where the wire leaves the missile, also one flying on past the client's entities; null once it is gone. */
     private static Vec3 tail(AtgmMissile missile, float pt) {
         if (missile.isRemoved()) return FarShellsClient.far(missile.getId(), pt).orElse(null);
-        return missile.getPosition(pt).subtract(missile.heading().scale(AtgmMissileRenderer.NOZZLE));
+        return missile.getPosition(pt).subtract(missile.heading(pt).scale(AtgmMissileRenderer.NOZZLE));
     }
 
     /** Where a point of a block's own space is this frame, on its Sable body. */

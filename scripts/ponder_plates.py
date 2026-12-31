@@ -234,6 +234,11 @@ write("navy/radar_warner", 7, 5, {
     (5, 1, 1): IRON, (5, 2, 1): facing(MA + "radar_track", "south"),
     **{(x, y, 3): LAND for x in range(2, 5) for y in range(1, 4)},
 })
+write("navy/monitor", 7, 5, {
+    (1, 1, 5): IRON, (1, 2, 5): IRON, (1, 3, 5): facing(MA + "radar_search", "north"),
+    **{(x, y, 5): IRON for x in (4, 5) for y in (1, 2)},
+    (4, 2, 4): facing(MA + "monitor", "south"),
+})
 # the missile behind the breech is loaded, the one over the barrel flies out of it
 write("atgm/gun_launched", 7, 4, {
     (3, 1, 3): IRON,

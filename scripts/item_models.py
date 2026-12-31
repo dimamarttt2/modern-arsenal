@@ -429,6 +429,17 @@ def radar_warner():
     return els
 
 
+def monitor():
+    """A flat screen on the wall at z=0: a deep bezel under a hood, the glass sunk in it."""
+    els = [box([0.5, 0.5, 0], [15.5, 15.5, 2.5], "steel_dk"), box([1.5, 1.5, 2.5], [14.5, 14.5, 3], "black"),
+           box([0.5, 14.5, 2.5], [15.5, 15.5, 3.5], "body"), box([0.5, 0.5, 2.5], [15.5, 1.5, 3.5], "body"),
+           box([0.5, 1.5, 2.5], [1.5, 14.5, 3.5], "body"), box([14.5, 1.5, 2.5], [15.5, 14.5, 3.5], "body"),
+           box([0.5, 15.5, 0], [15.5, 16, 5], "steel_dk")]
+    for x in (0.7, 14.7):
+        els += [box([x, y, 3.5], [x + 0.6, y + 0.6, 3.75], "steel") for y in (0.7, 14.7)]
+    return els
+
+
 def torpedo_cover():
     return cyl(8, 8, -16.5, -16.3, 4.6, "red")
 
@@ -853,6 +864,7 @@ MODELS = {
     "block/radar_search_whole": (lambda: radar_search() + radar_search_antenna(), DISPLAY_SIGHT),
     "block/radar_track": (radar_track, DISPLAY_SIGHT),
     "block/radar_warner": (radar_warner, DISPLAY_SIGHT),
+    "block/monitor": (monitor, DISPLAY_SIGHT),
     "block/sight": (sight, DISPLAY_SIGHT),
     "block/full_mount": (full_mount, DISPLAY),
     "block/vertical_mount": (vertical_mount, DISPLAY),
@@ -874,6 +886,7 @@ EXTRA = {
     "item/radar_search": {"parent": "modernarsenal:block/radar_search_whole"},
     "item/radar_track": {"parent": "modernarsenal:block/radar_track"},
     "item/radar_warner": {"parent": "modernarsenal:block/radar_warner"},
+    "item/monitor": {"parent": "modernarsenal:block/monitor"},
     "item/sight": {"parent": "modernarsenal:block/sight"},
     "item/full_mount": {"parent": "modernarsenal:block/full_mount"},
     "item/vertical_mount": {"parent": "modernarsenal:block/vertical_mount"},
@@ -894,7 +907,7 @@ BLOCKSTATES = {
     "full_mount": {"variants": {"": {"model": "modernarsenal:block/full_mount"}}},
     "vertical_mount": {"variants": {"": {"model": "modernarsenal:block/vertical_mount"}}},
 } | {k: {"variants": {f"facing={d}": {"model": f"modernarsenal:block/{k}"} | ({"y": y} if y else {})
-                      for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}} for k in ("sight", "sonar", "radar_search", "radar_track", "radar_warner")
+                      for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}} for k in ("sight", "sonar", "radar_search", "radar_track", "radar_warner", "monitor")
 } | {f"atgm_tube_{k}": facing_parts([(f"atgm_tube_{k}", {"ammo": "0"}), (f"atgm_tube_{k}_loaded", {"ammo": "1"})])
      for k in SINGLES}
 

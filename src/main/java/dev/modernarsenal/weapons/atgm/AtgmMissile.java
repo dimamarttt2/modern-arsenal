@@ -4,6 +4,7 @@ import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.armor.era.EraHits;
 import dev.modernarsenal.armor.era.EraNodeBlockEntity;
 import dev.modernarsenal.core.era.Threat;
+import dev.modernarsenal.core.motion.Playback;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -73,6 +74,8 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
     /** The locked point's last world position and speed, blocks a tick. */
     private Vec3 lastPoint;
     private Vec3 lockMotion = Vec3.ZERO;
+    /** The client's: the server's positions, shown evenly. */
+    private Playback playback;
 
     public AtgmMissile(EntityType<? extends AtgmMissile> type, Level level) {
         super(type, level);
@@ -123,8 +126,16 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
 
     /** The way the nose points. */
     public Vec3 heading() {
-        double yaw = getYRot() * Mth.DEG_TO_RAD, pitch = getXRot() * Mth.DEG_TO_RAD;
+        return heading(1);
+    }
+
+    public Vec3 heading(float partial) {
+        double yaw = yaw(partial) * Mth.DEG_TO_RAD, pitch = Mth.lerp(partial, xRotO, getXRot()) * Mth.DEG_TO_RAD;
         return new Vec3(Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch));
+    }
+
+    public float yaw(float partial) {
+        return Mth.rotLerp(partial, yRotO, getYRot());
     }
 
     /** Guided by a laser beam from its sight. */
@@ -144,8 +155,10 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
     @Override
     public void tick() {
         super.tick();
-        // the client only shows the server's positions, sent every tick and drawn between ticks
-        if (!(level() instanceof ServerLevel level)) return;
+        if (!(level() instanceof ServerLevel level)) {
+            if (playback != null) show(playback.next());
+            return;
+        }
         AtgmType type = typeId == null ? null : Atgm.type(typeId).orElse(null);
         if (type == null) {
             discard();
@@ -164,6 +177,19 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
         setDeltaMovement(velocity);
         setPos(to);
         face(velocity);
+    }
+
+    @Override
+    public void lerpTo(double x, double y, double z, float yRot, float xRot, int steps) {
+        if (playback == null) playback = new Playback(getX(), getY(), getZ());
+        playback.add(x, y, z);
+    }
+
+    /** The nose follows the way it goes: the angles the server sends come in steps of over a degree. */
+    private void show(double[] at) {
+        Vec3 to = new Vec3(at[0], at[1], at[2]), way = to.subtract(position());
+        setPos(to);
+        if (way.lengthSqr() > 1e-4) face(way);
     }
 
     void expire(ServerLevel level) {

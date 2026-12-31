@@ -28,11 +28,13 @@ public final class RadarRenderer extends PartRenderer<RadarBlockEntity> {
     }
 
     public static void init(IEventBus modBus) {
+        Monitors.init();
         modBus.addListener((ModelEvent.RegisterAdditional e) -> e.register(ANTENNA));
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) -> {
             e.registerBlockEntityRenderer(Navy.SONAR_BE.get(), PartRenderer::new);
             e.registerBlockEntityRenderer(Navy.WARNER_BE.get(), PartRenderer::new);
             e.registerBlockEntityRenderer(Navy.RADAR_BE.get(), RadarRenderer::new);
+            e.registerBlockEntityRenderer(Navy.MONITOR_BE.get(), MonitorRenderer::new);
         });
     }
 
