@@ -20,14 +20,22 @@ import dev.modernarsenal.optics.block.LinkType;
 import dev.modernarsenal.mount.Mount;
 import dev.modernarsenal.mount.Seat;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.ByteBufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import dev.modernarsenal.optics.block.FireControl;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
+import dev.modernarsenal.optics.sight.Sight;
+import dev.modernarsenal.optics.sight.SightBulk;
 import dev.modernarsenal.optics.sight.SightData;
 import dev.modernarsenal.optics.sight.SightPainter;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 import org.jetbrains.annotations.Nullable;
@@ -37,11 +45,21 @@ import org.joml.Vector3f;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
 /** A linked sight on the screen: what the channel knows now, and GUI quads for the figures. */
 final class CustomSightDraw implements SightPainter {
+
+    /** Fewer figures go with the others, a buffer of their own costs more. */
+    private static final int BAKED_FROM = 200;
+    /** A stroke this much off its width is worth making the buffer again, as the magnification changes. */
+    private static final double WIDTH_ERROR = 0.05;
+    private static final Map<SightBulk, Baked> BAKED = new IdentityHashMap<>();
+
+    /** @param half half a stroke's width in the figures' own units */
+    private record Baked(VertexBuffer buffer, double half) {}
 
     private final GuiGraphics g;
     private final Map<String, ResourceLocation> textures;
@@ -342,6 +360,71 @@ final class CustomSightDraw implements SightPainter {
             double a = Math.toRadians(from + (to - from) * i / n), b = Math.toRadians(from + (to - from) * (i + 1) / n);
             quad(argb, x + out * Math.sin(a), y - out * Math.cos(a), x + out * Math.sin(b), y - out * Math.cos(b),
                     x + in * Math.sin(b), y - in * Math.cos(b), x + in * Math.sin(a), y - in * Math.cos(a));
+        }
+    }
+
+    /** Many figures at once from the graphics card's memory: only where they are and their colour are set each frame. */
+    @Override
+    public void bulk(SightBulk bulk, double x, double y, double scale, double turn, double width, int color, float alpha) {
+        if (bulk.count() < BAKED_FROM || !(scale > 0)) {
+            SightPainter.super.bulk(bulk, x, y, scale, turn, width, color, alpha);
+            return;
+        }
+        double half = Math.max(width, pixel) / 2 / scale;
+        Baked baked = BAKED.get(bulk);
+        if (baked == null || !bulk.filled() && Math.abs(baked.half / half - 1) > WIDTH_ERROR) {
+            if (baked != null) baked.buffer.close();
+            baked = bake(bulk, half);
+            BAKED.put(bulk, baked);
+        }
+        g.flush();
+        int c = color == 0 ? palette : color;
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableDepthTest();
+        RenderSystem.disableCull();
+        RenderSystem.setShaderColor((c >> 16 & 255) / 255F, (c >> 8 & 255) / 255F, (c & 255) / 255F, Math.clamp(alpha, 0F, 1F));
+        Matrix4f at = new Matrix4f(RenderSystem.getModelViewMatrix()).mul(g.pose().last().pose())
+                .translate((float) x, (float) y, 0).rotateZ((float) Math.toRadians(turn)).scale((float) scale, (float) scale, 1);
+        baked.buffer.bind();
+        baked.buffer.drawWithShader(at, RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
+        VertexBuffer.unbind();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
+        RenderSystem.enableCull();
+        RenderSystem.enableDepthTest();
+        RenderSystem.disableBlend();
+    }
+
+    private static Baked bake(SightBulk bulk, double half) {
+        float[] p = bulk.points();
+        VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        try (ByteBufferBuilder memory = new ByteBufferBuilder(bulk.count() * 4 * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
+            BufferBuilder quads = new BufferBuilder(memory, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            if (bulk.filled()) {
+                for (int i = 0; i + 8 <= p.length; i += 8) corners(quads, p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7]);
+            } else {
+                for (int i = 0; i + 4 <= p.length; i += 4) {
+                    float x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3];
+                    double length = Math.max(1e-6, Math.hypot(x1 - x0, y1 - y0));
+                    float nx = (float) (-(y1 - y0) / length * half), ny = (float) ((x1 - x0) / length * half);
+                    corners(quads, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
+                }
+            }
+            buffer.bind();
+            buffer.upload(quads.buildOrThrow());
+            VertexBuffer.unbind();
+        }
+        return new Baked(buffer, half);
+    }
+
+    private static void corners(BufferBuilder quads, float... xy) {
+        for (int i = 0; i < 8; i += 2) quads.addVertex(xy[i], xy[i + 1], 0).setColor(0xFFFFFFFF);
+    }
+
+    static void release(Sight sight) {
+        for (SightBulk bulk : sight.bulks()) {
+            Baked baked = BAKED.remove(bulk);
+            if (baked != null) baked.buffer.close();
         }
     }
 

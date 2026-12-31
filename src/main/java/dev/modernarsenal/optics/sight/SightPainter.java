@@ -21,5 +21,24 @@ public interface SightPainter {
 
     void image(String texture, double x0, double y0, double x1, double y1, float alpha);
 
+    /**
+     * @param x     where the figures' own zero is
+     * @param scale of their places, the width is in pixels already
+     * @param turn  degrees clockwise about their zero
+     */
+    default void bulk(SightBulk bulk, double x, double y, double scale, double turn, double width, int color, float alpha) {
+        double cos = Math.cos(Math.toRadians(turn)) * scale, sin = Math.sin(Math.toRadians(turn)) * scale;
+        float[] p = bulk.points();
+        double[] at = new double[bulk.filled() ? 8 : 4];
+        for (int i = 0; i + at.length <= p.length; i += at.length) {
+            for (int j = 0; j < at.length; j += 2) {
+                at[j] = x + p[i + j] * cos - p[i + j + 1] * sin;
+                at[j + 1] = y + p[i + j] * sin + p[i + j + 1] * cos;
+            }
+            if (bulk.filled()) shape(at, color, alpha);
+            else line(at[0], at[1], at[2], at[3], width, color, alpha);
+        }
+    }
+
     enum Align { LEFT, CENTER, RIGHT }
 }

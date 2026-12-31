@@ -43,12 +43,14 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
     private static final double HALF = 540;
     private static final int MAX_COPIES = 2000;
     private static final int MAX_FIGURES = 20000;
+    /** So many lines that do not change are drawn together. */
+    private static final int BULK = 200;
     private static final Set<String> TOP = Set.of("name", "note", "crew", "zoom", "smooth_zoom", "grows", "fixed_width", "picture", "tv",
             "color", "manual_elevation", "vars", "elements");
     private static final Set<String> PLACES = Set.of("reticle", "screen", "target", "lead", "gaze");
     private static final Pattern HOLE = Pattern.compile("\\{([^{}]*)}"), FORMAT = Pattern.compile("(.*):\\s*(\\+?0\\d*(?:\\.0+)?)", Pattern.DOTALL);
 
-    enum Type { LINE, LINES, PATH, BOX, BOXES, CIRCLE, TEXT, IMAGE }
+    enum Type { LINE, LINES, PATH, BOX, BOXES, CIRCLE, TEXT, IMAGE, FILLS }
 
     /** A loop: from, to, step, or the values themselves, or the ranges a scale marks. */
     record Loop(String name, Formula from, Formula to, Formula step, List<Object> values, SightRanges ranges) {}
@@ -58,7 +60,7 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
     record Element(Type type, Set<Integer> steps, String place, List<Loop> loops, Map<String, Formula> let, Formula when, Formula drawnAt,
                    Formula scale, int color, Formula opacity, Formula width, Formula turn, Formula[] about, Formula[] move, List<Window> clip, int[][] mirrors,
                    Formula[][] points, boolean closed, boolean fill, Formula radius, Formula tall, Formula[] arc, List<Hole> text, String tail,
-                   Formula size, SightPainter.Align align, Formula room, String texture) {}
+                   Formula size, SightPainter.Align align, Formula room, String texture, SightBulk bulk) {}
 
     /** Vertical field of view at a magnification, degrees. */
     public static double field(double magnification) {
@@ -80,6 +82,11 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
 
     public String name(String language) {
         return names.getOrDefault(language, names.getOrDefault("en", names.isEmpty() ? "" : names.values().iterator().next()));
+    }
+
+    /** What a painter may have kept ready. */
+    public List<SightBulk> bulks() {
+        return elements.stream().map(e -> e.bulk).filter(java.util.Objects::nonNull).toList();
     }
 
     public static Sight parse(String json) {
@@ -173,6 +180,12 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
             double turn = e.turn == null ? 0 : e.turn.number(s);
             double ax = e.about == null ? 0 : e.about[0].number(s), ay = e.about == null ? 0 : e.about[1].number(s);
             double cos = Math.cos(Math.toRadians(turn)), sin = Math.sin(Math.toRadians(turn));
+            if (e.bulk != null) {
+                double mx = e.move == null ? 0 : e.move[0].number(s), my = e.move == null ? 0 : e.move[1].number(s);
+                double x = o[0] + (ax + mx - ax * cos + ay * sin) * k, y = o[1] + (ay + my - ax * sin - ay * cos) * k;
+                if (real(x, y, k, turn, w * kw)) painter.bulk(e.bulk, x, y, k, turn, w * kw, e.color, alpha);
+                return;
+            }
             double[][] p = new double[e.points.length][];
             for (int i = 0; i < p.length; i++) {
                 p[i] = new double[e.points[i].length];
@@ -250,6 +263,7 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
                     double size = (e.size == null ? 20 : e.size.number(s)) * k, room = e.room == null ? 0 : e.room.number(s) * k;
                     if (!text.toString().isBlank() && real(c[0], c[1], size, room, turn)) out.text(text.toString(), c[0], c[1], size, e.align, room, turn, e.color, alpha);
                 }
+                case FILLS -> { }
                 case IMAGE -> {
                     double[] a = at.of(p[0][0], p[0][1]), b = at.of(p[0][2], p[0][3]);
                     if (real(a[0], a[1], b[0], b[1])) out.image(e.texture, a[0], a[1], b[0], b[1], alpha);
@@ -417,13 +431,15 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
                 } else throw bad("repeat." + r.getKey() + " must be [from, to, step], {\"in\": [values]} or {\"ranges\": \"gun\", \"every\": [500, 100]}");
             }
             Map<String, Formula> let = formulas(o, "let", path + ".let");
-            Formula[][] points = switch (type) {
+            SightBulk bulk = bulk(o, type);
+            Formula[][] points = bulk != null ? new Formula[0][] : switch (type) {
                 case LINE -> new Formula[][]{point(o, "from", 2), point(o, "to", 2)};
                 case LINES -> rows(o, "lines", 4, 5);
                 case PATH -> rows(o, "points", 2, 2);
                 case BOXES -> rows(o, "boxes", 4, 4);
                 case BOX, IMAGE -> new Formula[][]{point(o, "box", 4)};
                 case CIRCLE, TEXT -> new Formula[][]{point(o, "at", 2)};
+                case FILLS -> throw bad("fills must be plain numbers, eight each, without clip and mirror");
             };
             Formula turn = null;
             Formula[] about = null;
@@ -446,7 +462,25 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
                     o.has("move") ? point(o, "move", 2) : null, windows(o), mirrors, points,
                     flag(o, "closed"), o.has("fill") ? o.get("fill").getAsBoolean() : type == Type.BOX || type == Type.BOXES, formula(o, "r"), formula(o, "ry"), o.has("arc") ? point(o, "arc", 2) : null,
                     List.copyOf(holes), tail, formula(o, "size"), o.has("align") ? SightPainter.Align.valueOf(o.get("align").getAsString().toUpperCase(java.util.Locale.ROOT)) : SightPainter.Align.CENTER,
-                    formula(o, "max_width"), type == Type.IMAGE ? text(o, "texture") : "");
+                    formula(o, "max_width"), type == Type.IMAGE ? text(o, "texture") : "", bulk);
+        }
+
+        /** Rows of plain numbers, null when they have to be worked out one by one. */
+        private SightBulk bulk(JsonObject o, Type type) {
+            if (type != Type.LINES && type != Type.FILLS || o.has("clip") || o.has("mirror")) return null;
+            JsonArray rows = array(o, type == Type.LINES ? "lines" : "fills");
+            int each = type == Type.LINES ? 4 : 8;
+            if (type == Type.LINES && rows.size() < BULK) return null;
+            float[] points = new float[rows.size() * each];
+            for (int i = 0; i < rows.size(); i++) {
+                if (!rows.get(i).isJsonArray() || rows.get(i).getAsJsonArray().size() != each) return null;
+                JsonArray row = rows.get(i).getAsJsonArray();
+                for (int j = 0; j < each; j++) {
+                    if (!row.get(j).isJsonPrimitive() || !row.get(j).getAsJsonPrimitive().isNumber()) return null;
+                    points[i * each + j] = row.get(j).getAsFloat();
+                }
+            }
+            return new SightBulk(points, type == Type.FILLS);
         }
 
         /** Splits a text at its {formula:format} holes; returns what follows the last. */

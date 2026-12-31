@@ -51,11 +51,10 @@ import java.util.zip.ZipInputStream;
 final class CustomSights {
 
     private static final Logger LOG = LogUtils.getLogger();
-    private static final int MAX_BLK = 2 << 20;
     /** How long the notes on a War Thunder sight stay on the screen. */
     private static final long NOTES_MILLIS = 15_000;
     private static final String BLK = "blk/";
-    private static final int MAX_FILE = 8 << 20, MAX_ALL = 32 << 20, MAX_FILES = 100;
+    private static final int MAX_FILE = 16 << 20, MAX_ALL = 32 << 20, MAX_FILES = 100;
     private static final Pattern ZOOM = Pattern.compile("\\d{1,3}(\\.\\d+)?(\\s*,\\s*\\d{1,3}(\\.\\d+)?){0,11}");
     /** A link that failed is tried again after this long. */
     private static final long RETRY_MILLIS = 30_000;
@@ -77,6 +76,9 @@ final class CustomSights {
         /** A local file's last change when it was read, and when that was last looked at. */
         long stamp, looked;
     }
+
+    /** @param war the sight itself when it is a War Thunder one */
+    private record Ready(Map<String, byte[]> files, @Nullable Loaded war) {}
 
     private static final Map<String, Slot> CACHE = new HashMap<>();
     private static int textureCount;
@@ -110,10 +112,14 @@ final class CustomSights {
         Loaded old = slot == null ? null : slot.sight;
         fresh.sight = old;
         CACHE.put(key, fresh);
-        CompletableFuture.supplyAsync(() -> read(link)).whenComplete((files, failure) -> Minecraft.getInstance().execute(() -> {
+        CompletableFuture.supplyAsync(() -> {
+            Map<String, byte[]> files = read(link);
+            // a drawing of thousands of strokes takes a while: not on the game thread
+            return new Ready(files, warThunder(files, zoom(link), thermal));
+        }).whenComplete((ready, failure) -> Minecraft.getInstance().execute(() -> {
             try {
                 if (failure != null) throw failure;
-                fresh.sight = build(files, zoom(link), thermal);
+                fresh.sight = ready.war != null ? ready.war : build(ready.files, thermal);
                 release(old);
             } catch (Throwable e) {
                 Throwable cause = e.getCause() == null ? e : e.getCause();
@@ -139,7 +145,9 @@ final class CustomSights {
     }
 
     private static void release(@Nullable Loaded loaded) {
-        if (loaded != null) loaded.textures().values().forEach(Minecraft.getInstance().getTextureManager()::release);
+        if (loaded == null) return;
+        loaded.textures().values().forEach(Minecraft.getInstance().getTextureManager()::release);
+        CustomSightDraw.release(loaded.sight());
     }
 
     private static Path path(String name) {
@@ -211,7 +219,7 @@ final class CustomSights {
 
     private static byte[] limited(InputStream in) throws IOException {
         byte[] data = in.readNBytes(MAX_FILE + 1);
-        if (data.length > MAX_FILE) throw new IOException("the file is larger than 8 MB");
+        if (data.length > MAX_FILE) throw new IOException("the file is larger than 16 MB");
         return data;
     }
 
@@ -239,17 +247,18 @@ final class CustomSights {
         return files;
     }
 
-    /** On the game thread: a pack's thermal or day sight by its name, else the first of its list. */
-    private static Loaded build(Map<String, byte[]> files, @Nullable double[] zoom, boolean thermal) throws IOException {
+    @Nullable
+    private static Loaded warThunder(Map<String, byte[]> files, @Nullable double[] zoom, boolean thermal) {
         String blk = files.keySet().stream().filter(n -> n.startsWith(BLK)).sorted().findFirst().orElse(null);
-        if (blk != null) {
-            byte[] data = files.get(blk);
-            if (data.length > MAX_BLK) throw new IOException("the .blk is larger than 2 MB");
-            WarThunderSight war = WarThunderSight.convert(text(data), zoom, thermal);
-            Sight sight = Sight.parse(war.json());
-            LOG.info("War Thunder sight {}: {}, not drawn: {}, figures left out: {}", blk.substring(BLK.length()), war.notes(), war.skipped(), war.dropped());
-            return new Loaded(sight, style(sight), Map.of(), notes(war), System.currentTimeMillis() + NOTES_MILLIS);
-        }
+        if (blk == null) return null;
+        WarThunderSight war = WarThunderSight.convert(text(files.get(blk)), zoom, thermal);
+        Sight sight = Sight.parse(war.json());
+        LOG.info("War Thunder sight {}: {}, not drawn: {}, figures left out: {}", blk.substring(BLK.length()), war.notes(), war.skipped(), war.dropped());
+        return new Loaded(sight, style(sight), Map.of(), notes(war), System.currentTimeMillis() + NOTES_MILLIS);
+    }
+
+    /** On the game thread: a pack's thermal or day sight by its name, else the first of its list. */
+    private static Loaded build(Map<String, byte[]> files, boolean thermal) throws IOException {
         String name = "sights/" + (thermal ? "thermal" : "day") + ".json";
         if (!files.containsKey(name)) {
             byte[] pack = files.get("pack.json");

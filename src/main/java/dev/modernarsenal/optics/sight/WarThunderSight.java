@@ -28,12 +28,14 @@ import java.util.Set;
  */
 public record WarThunderSight(String json, List<String> notes, List<String> skipped, int dropped) {
 
-    private static final int MAX_LINES = 12_000, MAX_FIGURES = 2_500, MAX_MARKS = 600, MAX_TEXT = 60;
+    private static final int MAX_LINES = 200_000, MAX_QUADS = 100_000, MAX_FIGURES = 2_500, MAX_MARKS = 600, MAX_TEXT = 60;
     /**
      * The game keeps a vehicle's own magnifications, the file has none. From 2.5, which most old sights have: a file that
      * mixes thousandths with parts of the screen fits together at its own magnification only.
      */
     private static final double[] ZOOM = {2.5, 12};
+    /** More circles than this are a drawing: they are made of lines, to be drawn together. */
+    private static final int CIRCLES = 200;
     /** Screen heights are the unit of what is not in thousandths. */
     private static final double SCREEN = 1080;
     /** Of a text and a line of size 1, pixels. */
@@ -78,7 +80,7 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
         private final double stroke, font;
         private final WarThunderDial dial;
         private double opacity = 1;
-        private int lines, figures, marks, dropped;
+        private int lines, quads, circles, figures, marks, dropped;
 
         Converter(Blk root, double[] zoom, boolean palette) {
             this.root = root;
@@ -321,19 +323,33 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
                 if (broken(b, 2, "tl", "tr", "br", "bl")) continue;
                 double[][] q = {b.numbers("tl", 0, 0), b.numbers("tr", 0, 0), b.numbers("br", 0, 0), b.numbers("bl", 0, 0)};
                 double[] c = b.numbers("center", Arrays.stream(q).mapToDouble(p -> p[0]).sum() / 4, Arrays.stream(q).mapToDouble(p -> p[1]).sum() / 4);
-                JsonObject f = placed(b, "path", c[0], c[1]);
-                JsonArray points = new JsonArray();
+                if (quads++ >= MAX_QUADS) {
+                    dropped++;
+                    continue;
+                }
                 double k = unit(b);
-                for (double[] p : q) points.add(array(p[0] * k, p[1] * k));
-                f.add("points", points);
-                f.addProperty("closed", true);
-                f.addProperty("fill", true);
-                limited(f);
+                double[] points = new double[8];
+                for (int i = 0; i < 8; i++) points[i] = q[i / 2][i % 2] * k;
+                boolean mils = b.flag("thousandth", false);
+                JsonObject f = together("fills", 1, mils, b.flag("move", false), turn(b, c[0], c[1], mils));
+                if (f != null) f.getAsJsonArray("fills").add(array(points));
             }
             for (Blk b : root.all("drawCircles", "circle")) {
                 double[] pos = b.numbers("pos", 0, 0), part = b.numbers("segment", 0, 360);
                 double k = unit(b), diameter = b.number("diameter", 0);
                 if (diameter <= 0 || part[0] == part[1]) continue;
+                if (circles++ >= CIRCLES) {
+                    boolean mils = b.flag("thousandth", false);
+                    String turn = turn(b, pos[0], pos[1], mils);
+                    double r = diameter / 2, span = part[1] - part[0];
+                    int n = (int) Math.ceil(Math.abs(span) / (r * k * (mils ? mil * zoom[0] : 1) > 30 ? 6 : 20));
+                    for (int i = 0; i < n; i++) {
+                        double a = Math.toRadians(part[0] + span * i / n), z = Math.toRadians(part[0] + span * (i + 1) / n);
+                        line(mils, b.flag("move", false), turn, b.number("size", 1), pos[0] + r * Math.sin(a), pos[1] + r * Math.cos(a),
+                                pos[0] + r * Math.sin(z), pos[1] + r * Math.cos(z));
+                    }
+                    continue;
+                }
                 JsonObject f = placed(b, "circle", pos[0], pos[1]);
                 f.add("at", array(pos[0] * k, pos[1] * k));
                 f.addProperty("r", diameter / 2 * k);
@@ -418,20 +434,35 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
         }
 
         private void line(boolean mils, boolean moves, String turn, double x0, double y0, double x1, double y1) {
+            line(mils, moves, turn, 1, x0, y0, x1, y1);
+        }
+
+        private void line(boolean mils, boolean moves, String turn, double size, double x0, double y0, double x1, double y1) {
             if (lines++ >= MAX_LINES) {
                 dropped++;
                 return;
             }
-            JsonObject group = alike.computeIfAbsent(mils + " " + moves + " " + turn, key -> {
-                JsonObject f = figure("lines");
-                f.addProperty("width", own(mils, stroke));
-                place(f, mils, moves, turn);
-                f.add("lines", new JsonArray());
-                add(f);
-                return f;
-            });
+            JsonObject group = together("lines", size, mils, moves, turn);
             double k = mils ? 1 : SCREEN;
-            group.getAsJsonArray("lines").add(array(x0 * k, y0 * k, x1 * k, y1 * k));
+            if (group != null) group.getAsJsonArray("lines").add(array(x0 * k, y0 * k, x1 * k, y1 * k));
+        }
+
+        /** The element of all lines or filled quads drawn alike, null when there are too many different ones. */
+        private JsonObject together(String type, double size, boolean mils, boolean moves, String turn) {
+            String key = type + size + " " + mils + " " + moves + " " + turn;
+            JsonObject group = alike.get(key);
+            if (group != null) return group;
+            if (figures++ >= MAX_FIGURES) {
+                dropped++;
+                return null;
+            }
+            group = figure(type);
+            group.addProperty("width", own(mils, size * stroke));
+            place(group, mils, moves, turn);
+            group.add(type, new JsonArray());
+            add(group);
+            alike.put(key, group);
+            return group;
         }
 
         private void limited(JsonObject figure) {
