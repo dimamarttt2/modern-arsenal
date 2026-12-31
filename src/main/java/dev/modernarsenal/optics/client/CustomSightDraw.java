@@ -19,6 +19,7 @@ import dev.ryanhcode.sable.Sable;
 import dev.modernarsenal.optics.block.LinkType;
 import dev.modernarsenal.mount.Mount;
 import dev.modernarsenal.mount.Seat;
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.ByteBufferBuilder;
@@ -77,12 +78,19 @@ final class CustomSightDraw implements SightPainter {
     static void draw(GuiGraphics g, CustomSights.Loaded custom, @Nullable OpticsModuleBlockEntity m, int h, float cx, float cy,
                      float shift, int palette) {
         float k = h / 1080F;
+        SightData data = data(m, shift / k, points(m, g.guiWidth(), h, k));
+        g.flush();
+        boolean smooth = SightCanvas.begin();
         g.pose().pushPose();
         g.pose().translate(cx, cy, 0);
         g.pose().scale(k, k, 1);
-        custom.sight().draw(data(m, shift / k, points(m, g.guiWidth(), h, k)), new CustomSightDraw(g, custom.textures(), palette, k));
-        g.pose().popPose();
-        g.flush();
+        try {
+            custom.sight().draw(data, new CustomSightDraw(g, custom.textures(), palette, k));
+        } finally {
+            g.pose().popPose();
+            g.flush();
+            if (smooth) SightCanvas.end(g);
+        }
     }
 
     private static SightData data(@Nullable OpticsModuleBlockEntity m, double shift, Map<String, double[]> points) {
@@ -380,7 +388,7 @@ final class CustomSightDraw implements SightPainter {
         g.flush();
         int c = color == 0 ? palette : color;
         RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
+        blend();
         RenderSystem.disableDepthTest();
         RenderSystem.disableCull();
         RenderSystem.setShaderColor((c >> 16 & 255) / 255F, (c >> 8 & 255) / 255F, (c & 255) / 255F, Math.clamp(alpha, 0F, 1F));
@@ -393,6 +401,12 @@ final class CustomSightDraw implements SightPainter {
         RenderSystem.enableCull();
         RenderSystem.enableDepthTest();
         RenderSystem.disableBlend();
+    }
+
+    /** As the GUI's own quads: the alpha adds up right on a layer that starts empty. */
+    private static void blend() {
+        RenderSystem.blendFuncSeparate(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
+                GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
     }
 
     private static Baked bake(SightBulk bulk, double half) {
@@ -485,6 +499,7 @@ final class CustomSightDraw implements SightPainter {
         if (id == null) return;
         g.flush();
         RenderSystem.enableBlend();
+        blend();
         g.setColor(1, 1, 1, alpha);
         g.pose().pushPose();
         g.pose().translate(x0, y0, 0);
