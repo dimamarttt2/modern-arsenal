@@ -81,3 +81,4 @@ scripts/publish-telegram.ps1
 /scripts/relaunch.ps1
 /scripts/render-schem.ps1
 /tools/sight/jobs/
+libs/local/

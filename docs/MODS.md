@@ -160,6 +160,8 @@ Jade нужен как API: подсказка с бронёй блока (FEATU
 ### Сборка 6.9.6 и BnT 3.2.0 (по jar и исходникам, 2026-12-30)
 
 - 6.9.6 (zip, 124 мода): BnT 3.0.4, aeronautics 1.3.3, sable 2.0.6, vestalihy 2.6.0, shaolib 0.1.3, let_it_walk 1.0.0; Synaxis остался 1.5.0, `synaxis_patchpack` 1.0.0 на месте. Убраны tfmg, cbc-realistic-ballistics, cbcmsmwcompat. Наш код компилируется с этими jar, цели миксинов на месте; миксины к убранным модам необязательные. В игре не запускали.
+- Vestalis обновлён до 6.9.6 31.12.2026 (прежний набор — `mods_before_6.9.6` рядом). Jar модов, которых в сборке больше нет, а поддержка осталась (Realistic Ballistics, TFMG), лежат для компиляции в `libs/local`, не в git.
+- **AirCombanautics 0.0.1** (`acecombat_aero`, All Rights Reserved): есть `radar` (авиационный) и `aa_radar` (ПВО, на ходу не работает). Отдельного API и порта Synaxis в jar не видно; публичны `RadarRegistry.radars(ServerLevel)`, `RadarBlockEntity.contacts()`, `RadarLocks.locks()`.
 - Аддоны сборки (control_engineering 1.4.8a, synaxisplus 1.0.10, synaxis_limits 1.0.1, synaxis-dbw-labels) не ссылаются на классы и методы, которых нет в Synaxis 1.7.0.
 - BnT 3.0.4: `BntTuning`, `Arm` и `KineticBlockEntityPhysicsAccess`, на которых стоит `TrackPort`, для нас не изменились.
 - BnT 3.2.0 (28.12.2026, в 6.9.6 его нет): у record `BntSuspension.Arm` девятое поле `Vec3 up`. Поэтому `ArmRide` копирует его по компонентам и годится для любой версии (проверено запуском на 3.0.0 и 3.2.0); до 0.38.0 мод на 3.2.0 падал бы с `NoSuchMethodError` при записи `travel` или `pitch`.

@@ -99,7 +99,8 @@ def compatJars = [
         'DistantHorizons-*.jar',
         'sable-photomancy-*.jar',
 ]
-def compatTree = packMods.exists() ? fileTree(packMods) { include compatJars } : files()
+// libs/local (not in git): jars of supported mods the pack no longer has
+def compatTree = files(packMods.exists() ? fileTree(packMods) { include compatJars } : [], fileTree('libs/local') { include compatJars })
 def synaxisJar = file("libs/maven/com/verr1/synaxis/${synaxis_version}/synaxis-${synaxis_version}.jar")
 
 // Create, Sable and Aeronautics keep most of their classes in nested jars (Flywheel, Ponder, Registrate,
