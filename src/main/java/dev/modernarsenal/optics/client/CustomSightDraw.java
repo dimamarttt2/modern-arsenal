@@ -114,7 +114,7 @@ final class CustomSightDraw implements SightPainter {
         v.put("day", (double) now.getDayOfMonth());
         v.put("month", (double) now.getMonthValue());
         v.put("year", (double) now.getYear());
-        v.put("thermal", SightSession.thermalPicture());
+        v.put("thermal", SightSession.picturePalette() != null);
         v.put("elevation", Math.toDegrees(Math.asin(Math.clamp(forward.y, -1F, 1F))));
         for (String none : new String[]{"round", "round_local", "round_name"}) v.put(none, "");
         Map<String, Float> sensors = new HashMap<>();
@@ -341,6 +341,13 @@ final class CustomSightDraw implements SightPainter {
         return Math.round(Math.clamp(alpha, 0F, 1F) * 255) << 24 | (c & 0xFFFFFF);
     }
 
+    /** A filled figure wider than this both ways is a plate under something, not a stroke, px of a 1080 screen. */
+    private static final double PLATE = 12;
+
+    private static int ink(int argb) {
+        return SightOverlay.ink(argb);
+    }
+
     /** The GUI culls quads wound the other way than GuiGraphics.fill winds them. */
     private void quad(int argb, double x0, double y0, double x1, double y1, double x2, double y2, double x3, double y3) {
         boolean flip = x0 * y1 - x1 * y0 + x1 * y2 - x2 * y1 + x2 * y3 - x3 * y2 + x3 * y0 - x0 * y3 > 0;
@@ -357,13 +364,14 @@ final class CustomSightDraw implements SightPainter {
         double length = Math.hypot(x1 - x0, y1 - y0);
         if (length < 1e-6) return;
         double t = Math.max(width, pixel) / 2, nx = -(y1 - y0) / length * t, ny = (x1 - x0) / length * t;
-        quad(argb(color, alpha), x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
+        quad(ink(argb(color, alpha)), x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
     }
 
     @Override
     public void box(double x0, double y0, double x1, double y1, int color, float alpha) {
         double right = Math.max(x1, x0 + pixel), bottom = Math.max(y1, y0 + pixel);
-        quad(argb(color, alpha), x0, y0, x0, bottom, right, bottom, right, y0);
+        boolean plate = Math.min(right - x0, bottom - y0) > PLATE;
+        quad(plate ? argb(color, alpha) : ink(argb(color, alpha)), x0, y0, x0, bottom, right, bottom, right, y0);
     }
 
     @Override
@@ -371,7 +379,7 @@ final class CustomSightDraw implements SightPainter {
         if (to <= from) return;
         int n = (int) Math.ceil((to - from) / 4);
         double half = Math.max(width, pixel) / 2, in = Math.max(0, radius - half), out = radius + half;
-        int argb = argb(color, alpha);
+        int argb = ink(argb(color, alpha));
         for (int i = 0; i < n; i++) {
             double a = Math.toRadians(from + (to - from) * i / n), b = Math.toRadians(from + (to - from) * (i + 1) / n);
             quad(argb, x + out * Math.sin(a), y - out * Math.cos(a), x + out * Math.sin(b), y - out * Math.cos(b),
@@ -394,7 +402,7 @@ final class CustomSightDraw implements SightPainter {
             BAKED.put(bulk, baked);
         }
         g.flush();
-        int c = color == 0 ? palette : color;
+        int c = SightOverlay.ink(color == 0 ? palette : color);
         RenderSystem.enableBlend();
         blend();
         RenderSystem.disableDepthTest();
@@ -458,7 +466,12 @@ final class CustomSightDraw implements SightPainter {
         for (int i = 0; i < n; i++) area += p[2 * i] * p[(2 * i + 3) % p.length] - p[(2 * i + 2) % p.length] * p[2 * i + 1];
         List<Integer> left = new ArrayList<>(n);
         for (int i = 0; i < n; i++) left.add(area > 0 ? i : n - 1 - i);
-        int argb = argb(color, alpha);
+        double width = 0, height = 0;
+        for (int i = 0; i < n; i++) {
+            width = Math.max(width, Math.abs(p[2 * i] - p[0]));
+            height = Math.max(height, Math.abs(p[2 * i + 1] - p[1]));
+        }
+        int argb = Math.min(width, height) > PLATE ? argb(color, alpha) : ink(argb(color, alpha));
         for (int i = 0, missed = 0; left.size() > 2 && missed < left.size(); ) {
             int size = left.size();
             int a = left.get((i + size - 1) % size), b = left.get(i % size), c = left.get((i + 1) % size);
@@ -497,7 +510,7 @@ final class CustomSightDraw implements SightPainter {
         g.pose().mulPose(Axis.ZP.rotationDegrees((float) angle));
         g.pose().scale((float) scale, (float) scale, 1);
         int left = align == Align.LEFT ? 0 : align == Align.RIGHT ? -font.width(text) : -font.width(text) / 2;
-        g.drawString(font, text, left, -font.lineHeight / 2 + 1, argb(color, alpha), false);
+        g.drawString(font, text, left, -font.lineHeight / 2 + 1, ink(argb(color, alpha)), false);
         g.pose().popPose();
     }
 

@@ -1,6 +1,7 @@
 package dev.modernarsenal.optics.client;
 
 import dev.modernarsenal.optics.SightReticle;
+import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.SightBlockEntity;
 import net.minecraft.client.Minecraft;
@@ -11,6 +12,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -321,21 +323,22 @@ public final class SightSession {
 
     private static float previewZoom;
     private static int previewStep = -1;
-    private static boolean previewThermal;
+    private static ThermalPalette previewPalette;
 
     /**
      * While a menu draws a sight the magnification and the channel are the ones it shows; 0 and -1 give the session's
      * back.
      */
-    static void preview(float zoom, int step, boolean thermal) {
+    static void preview(float zoom, int step, @Nullable ThermalPalette palette) {
         previewZoom = zoom;
         previewStep = step;
-        previewThermal = thermal;
+        previewPalette = palette;
     }
 
-    /** Whether the picture being drawn is a thermal one. */
-    static boolean thermalPicture() {
-        return previewZoom > 0 ? previewThermal : ThermalView.active();
+    /** The palette of the thermal picture being drawn, null for a day one. */
+    @Nullable
+    static ThermalPalette picturePalette() {
+        return previewZoom > 0 ? previewPalette : ThermalView.active() ? ThermalView.palette() : null;
     }
 
     /** Vertical field of view of the last frame, degrees. */

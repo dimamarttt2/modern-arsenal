@@ -7,7 +7,7 @@
 >
 > Нужно сходство 1 к 1 со скриншотом — раздел 12: программа сама измеряет штрихи и проверяет ответ по пикселям.
 >
-> В игре: файл кладут в `modernarsenal/sights`, в канале выбирают прицел «Кастомный» и пишут имя файла или https-ссылку.
+> В игре: файл кладут в `modernarsenal/sights` (можно в подпапку), в настройках канала открывают выбор прицела, вкладку «Мои файлы»: там поиск по всем папкам, превью и кнопка «Открыть папку», файл можно перетащить прямо в окно. Вместо файла можно вписать https-ссылку.
 >
 > Готовый прицел War Thunder (`.blk` из `UserSights`) переделывать не нужно: мод читает его сам, ссылка на файл ставится туда же, куда и на этот (docs/OPTICS.md, «Прицелы из War Thunder»).
 >
@@ -52,7 +52,7 @@ Games the screenshots come from (MTC and others) have their own: a square or a r
 - Write the unit next to a figure as the real sight does; if it prints "м/сек", the value must be converted to m/s.
 - A value may be missing (no range, no lock): `has(x)`, `or(x, 0)`, or show "---".
 - Words of the sight stay in the language of the real device; do not invent words, lamps or readouts it has not.
-- The thermal channel uses the same file.
+- The thermal channel uses the same file. There the game itself repaints what you drew black or near black (each of red, green, blue up to #30) into the line colour of the imager: white on white-hot, light blue on ironbow, green on the green screen. So draw the marks black as on the day sight and do not make them white by hand. Repainted: strokes, rings, letters and thin boxes. A filled box or path wider than 12 px both ways is a plate under something and keeps its colour. Any other colour stays as drawn.
 
 ## 1. What you make
 
@@ -103,7 +103,7 @@ If you were not told the magnifications or the vehicle, take those of the real s
 | grows | no | true: the reticle grows with the zoom, as if drawn on the glass (first focal plane). false (usual): it keeps its size. Scales are right both ways |
 | fixed_width | no | with "grows": strokes keep their width while the figure grows |
 | picture | no | "round" eyepiece, "rounded" screen, "full" (usual), or a number: width / height of a picture between black sides, e.g. 1.333. Or "textures/<name>.png" laid over the view |
-| color | no | colour of figures that have none: "#RRGGBB", or "palette": the line colour of the thermal picture. Thermal sights: "palette" or "#FFFFFF" |
+| color | no | colour of figures that have none: "#RRGGBB", or "palette": the line colour of the picture, black in the day one. Black follows the thermal palette by itself; write a colour only where the real sight shows one |
 | tv | no | true: the day picture is a black and white TV camera |
 | manual_elevation | no | true: no laying computer. The gun stays parallel to the line of sight and the gunner lays a sinking mark on the target (TPD-K1) |
 | vars | no | {"name": "formula"} values used by many figures. A later one may use earlier ones |

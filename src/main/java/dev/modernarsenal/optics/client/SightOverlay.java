@@ -1,5 +1,10 @@
 package dev.modernarsenal.optics.client;
 
+import java.util.HashMap;
+import java.io.InputStream;
+import java.io.IOException;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import com.mojang.blaze3d.platform.NativeImage;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.SightReticle;
 import dev.modernarsenal.optics.ThermalPalette;
@@ -84,6 +89,19 @@ public final class SightOverlay {
     private static final float ALPHA = 0.85F;
 
     /** A War Thunder sight in a thermal channel stands out on each palette: the cold most of the picture is dark. */
+    /**
+     * What a sight draws black takes the line colour of the thermal picture, as War Thunder sights do; other colours
+     * and the day picture stay as drawn.
+     */
+    static int ink(int color) {
+        ThermalPalette palette = SightSession.picturePalette();
+        if (palette == null || (color >> 16 & 255) > DARK || (color >> 8 & 255) > DARK || (color & 255) > DARK) return color;
+        return color & 0xFF000000 | warLine(palette) & 0xFFFFFF;
+    }
+
+    /** No channel of a colour counted as black is brighter. */
+    private static final int DARK = 0x30;
+
     private static int warLine() {
         return warLine(ThermalView.active() ? ThermalView.palette() : null);
     }
@@ -469,7 +487,7 @@ public final class SightOverlay {
         if (style != null) {
             int at = Math.max(0, Math.min(style.steps().size() - 1, index));
             SightStyle.Step step = style.step(at);
-            SightSession.preview((float) step.magnification(), at, thermal);
+            SightSession.preview((float) step.magnification(), at, palette);
             g.pose().pushPose();
             g.pose().translate(x, y, 0);
             if (style.frameAspect() > 0) {
@@ -488,7 +506,7 @@ public final class SightOverlay {
             g.pose().popPose();
             // the drawing of a linked sight goes through a layer of its own and takes screen coordinates
             if (custom != null) CustomSightDraw.draw(g, custom, null, h, x + w / 2F, y + h / 2F, 0, custom.war() ? warLine(palette) : LINE);
-            SightSession.preview(0, -1, false);
+            SightSession.preview(0, -1, null);
         } else {
             String status = CustomSights.status(link, thermal);
             g.drawCenteredString(Minecraft.getInstance().font, status, x + w / 2, y + h / 2 - 4, 0xFFFFFFFF);
@@ -614,7 +632,7 @@ public final class SightOverlay {
             double r0 = (major ? d.tick()[2] : d.tick()[0]) * k, r1 = (major ? d.tick()[3] : d.tick()[1]) * k;
             double x0 = cx + Math.sin(a) * r0, y0 = cy + Math.cos(a) * r0, x1 = cx + Math.sin(a) * r1, y1 = cy + Math.cos(a) * r1;
             if (Math.hypot(x1 - w / 2.0, y1 - h / 2.0) > clip) continue;
-            quadLine(buf, pose, x0, y0, x1, y1, Math.max(1, d.width() * (major ? 1.5 : 1) * k), d.color());
+            quadLine(buf, pose, x0, y0, x1, y1, Math.max(1, d.width() * (major ? 1.5 : 1) * k), ink(d.color()));
             any = true;
         }
         if (any) BufferUploader.drawWithShader(buf.buildOrThrow());
@@ -624,7 +642,7 @@ public final class SightOverlay {
         for (int n = 0; n <= d.km(); n++) {
             double a = Math.toRadians((n - km) * d.degreesPerKm() + d.label()[1]);
             double x = cx + Math.sin(a) * d.label()[0] * k, y = cy + Math.cos(a) * d.label()[0] * k;
-            if (Math.hypot(x - w / 2.0, y - h / 2.0) <= clip) text(g, String.valueOf(n), (float) x, (float) y, d.label()[2] * k, d.color());
+            if (Math.hypot(x - w / 2.0, y - h / 2.0) <= clip) text(g, String.valueOf(n), (float) x, (float) y, d.label()[2] * k, ink(d.color()));
         }
     }
 
@@ -673,10 +691,10 @@ public final class SightOverlay {
                 if (y > h || y < 0) break;
                 float[] bar = l.minorTick() != null && r % l.majorEvery() != 0 ? l.minorTick() : l.tick();
                 if (bar == null) {
-                    quadLine(buf, pose, x - 4 * k, y + 6 * k, x, y, t, l.color());
-                    quadLine(buf, pose, x, y, x + 4 * k, y + 6 * k, t, l.color());
+                    quadLine(buf, pose, x - 4 * k, y + 6 * k, x, y, t, ink(l.color()));
+                    quadLine(buf, pose, x, y, x + 4 * k, y + 6 * k, t, ink(l.color()));
                 } else {
-                    quadLine(buf, pose, x + bar[0] * k, y, x + bar[1] * k, y, Math.max(1, l.tickWidth() * k), l.color());
+                    quadLine(buf, pose, x + bar[0] * k, y, x + bar[1] * k, y, Math.max(1, l.tickWidth() * k), ink(l.color()));
                 }
             }
         });
@@ -687,7 +705,7 @@ public final class SightOverlay {
             float x = x0 + (r - l.from()) * l.dx() * k + sideAt(sides, r, converged, h);
             float y = y0 + (l.up() ? -fall(drop, h) : fall(drop, h));
             if (y > h || y < 0) break;
-            text(g, String.valueOf(r), x + l.labelX() * k, y + l.labelDy() * k, l.size() * k, l.color());
+            text(g, String.valueOf(r), x + l.labelX() * k, y + l.labelDy() * k, l.size() * k, ink(l.color()));
         }
     }
 
@@ -697,7 +715,7 @@ public final class SightOverlay {
         float drop = along(drops, Math.max(0, range));
         float y = oy + line.y() * k - fall(Float.isNaN(drop) ? 0 : drop, h);
         float t = Math.max(1, line.width() * k);
-        rect(g, ox + line.x0() * k, y - t / 2, ox + line.x1() * k, y + t / 2, line.color());
+        rect(g, ox + line.x0() * k, y - t / 2, ox + line.x1() * k, y + t / 2, ink(line.color()));
     }
 
     /** A scale given every hundred blocks, between the hundreds at a range; none at the muzzle, NaN past its end. */
@@ -730,20 +748,20 @@ public final class SightOverlay {
                 for (int i = 1; i <= l.count(); i++) {
                     float x = ox + side * off[i];
                     if (i % l.chevronEvery() == 0) {
-                        quadLine(buf, pose, x - cw, y + ch, x, y, t, l.color());
-                        quadLine(buf, pose, x, y, x + cw, y + ch, t, l.color());
+                        quadLine(buf, pose, x - cw, y + ch, x, y, t, ink(l.color()));
+                        quadLine(buf, pose, x, y, x + cw, y + ch, t, ink(l.color()));
                     } else {
-                        quadLine(buf, pose, x, y, x, y + (i % l.longEvery() == 0 ? l.tick()[1] : l.tick()[0]) * k, t, l.color());
+                        quadLine(buf, pose, x, y, x, y + (i % l.longEvery() == 0 ? l.tick()[1] : l.tick()[0]) * k, t, ink(l.color()));
                     }
                 }
             }
         });
         for (int side = -1; side <= 1; side += 2) {
             for (int i = l.labelEvery(); i <= l.count(); i += l.labelEvery()) {
-                text(g, number(i * l.step()), ox + side * off[i], y + l.labelDy() * k, l.size() * k, l.color());
+                text(g, number(i * l.step()), ox + side * off[i], y + l.labelDy() * k, l.size() * k, ink(l.color()));
             }
         }
-        draw(g, l.unit(), ox + off[l.count()] + cw + 3 * k, y + l.labelDy() * k, l.size() * k, l.color(), false);
+        draw(g, l.unit(), ox + off[l.count()] + cw + 3 * k, y + l.labelDy() * k, l.size() * k, ink(l.color()), false);
     }
 
     /** The rangefinder scale: each foot as high above the base line as the target stands at its range. */
@@ -760,18 +778,18 @@ public final class SightOverlay {
             top[i] = base - fall((float) Math.atan(s.height() / (r * (double) FireControl.LADDER_STEP)), h);
         }
         strokes(g, (buf, pose) -> {
-            quadLine(buf, pose, x0 - foot, base, x0 + n * s.dx() * k + foot, base, t, s.color());
+            quadLine(buf, pose, x0 - foot, base, x0 + n * s.dx() * k + foot, base, t, ink(s.color()));
             for (int i = 0; i <= n; i++) {
                 float x = x0 + i * s.dx() * k;
-                quadLine(buf, pose, x - foot, top[i], x + foot, top[i], t, s.color());
-                quadLine(buf, pose, x, top[i], x, top[i] - stem, t, s.color());
+                quadLine(buf, pose, x - foot, top[i], x + foot, top[i], t, ink(s.color()));
+                quadLine(buf, pose, x, top[i], x, top[i] - stem, t, ink(s.color()));
             }
         });
         for (int i = 0; i <= n; i++) {
             text(g, String.valueOf(s.from() + sign * i * s.every()), x0 + i * s.dx() * k, top[i] - stem - s.size() * 0.6F * k,
-                    s.size() * k, s.color());
+                    s.size() * k, ink(s.color()));
         }
-        text(g, number(s.height()).replace('.', ','), x0 + n * s.dx() * k, base + s.size() * k, s.size() * k, s.color());
+        text(g, number(s.height()).replace('.', ','), x0 + n * s.dx() * k, base + s.size() * k, s.size() * k, ink(s.color()));
     }
 
     private static String number(float v) {
@@ -798,7 +816,7 @@ public final class SightOverlay {
         if (b == null) return;
         float k = h / 1080F;
         float hw = b[0] * k, hh = b[1] * k, lx = b[2] * k, ly = b[3] * k, t = Math.max(1, b[4] * k);
-        int color = step.palette() ? LINE : step.color();
+        int color = ink(step.palette() ? LINE : step.color());
         float cx = w / 2F;
         float cy = h / 2F;
         for (int sx = -1; sx <= 1; sx += 2) {
@@ -820,9 +838,9 @@ public final class SightOverlay {
         float s = reticleScale(style, step);
         float k = h / 1080F * s;
         float kw = style.fixedWidth() ? h / 1080F * step.scale() : k;
-        int color = src.palette() ? LINE : src.color();
-        int ringColor = src.ringColor() != 0 ? src.ringColor() : color;
-        if (src.texture() != null) texture(g, src.texture(), w, h, cx - w / 2F, cy - h / 2F, s, false);
+        int color = ink(src.palette() ? LINE : src.color());
+        int ringColor = src.ringColor() != 0 ? ink(src.ringColor()) : color;
+        if (src.texture() != null) texture(g, inked(src.texture()), w, h, cx - w / 2F, cy - h / 2F, s, false);
         for (float[] r : src.rects()) {
             float x0 = cx + r[0] * k, x1 = cx + r[2] * k, y0 = cy + r[1] * k, y1 = cy + r[3] * k;
             if (x1 - x0 < 1) { float m = (x0 + x1) / 2; x0 = m - 0.5F; x1 = m + 0.5F; }
@@ -889,6 +907,32 @@ public final class SightOverlay {
      * A 16:9 sight texture as tall as the screen, centred and shifted; a vignette also blacks out the sides a wider
      * screen leaves.
      */
+    /** A reticle's texture with its black in the thermal line colour; made once for each colour. */
+    private static ResourceLocation inked(ResourceLocation texture) {
+        int color = ink(0xFF000000);
+        if (color == 0xFF000000) return texture;
+        return INKED.computeIfAbsent(texture + " " + color, key -> {
+            try (InputStream in = Minecraft.getInstance().getResourceManager().open(texture)) {
+                NativeImage image = NativeImage.read(in);
+                for (int x = 0; x < image.getWidth(); x++) {
+                    for (int y = 0; y < image.getHeight(); y++) {
+                        // the image keeps red in the low byte
+                        int abgr = image.getPixelRGBA(x, y);
+                        if ((abgr & 255) > DARK || (abgr >> 8 & 255) > DARK || (abgr >> 16 & 255) > DARK) continue;
+                        image.setPixelRGBA(x, y, abgr & 0xFF000000 | (color & 255) << 16 | color & 0xFF00 | color >> 16 & 255);
+                    }
+                }
+                ResourceLocation id = ModernArsenal.id("inked/" + INKED.size());
+                Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+                return id;
+            } catch (IOException e) {
+                return texture;
+            }
+        });
+    }
+
+    private static final Map<String, ResourceLocation> INKED = new HashMap<>();
+
     private static void texture(GuiGraphics g, ResourceLocation texture, int w, int h, float dx, float dy, float scale, boolean fillSides) {
         float tw = h * 16F / 9F * scale;
         float th = h * scale;
@@ -971,7 +1015,7 @@ public final class SightOverlay {
                     .replace("{range}", String.format("%04d", Math.max(0, Math.min(range, 9999))))
                     .replace("{fov}", String.format(java.util.Locale.ROOT, "%.1f", SightStyle.field(SightSession.zoom())))
                     .replace("{date}", LocalDateTime.now().format(LABEL_DATE)).replace("{time}", LocalDateTime.now().format(OSD_TIME));
-            text(g, s, cx + (b[0] + b[2]) / 2 * k, cy + (b[1] + b[3]) / 2 * k, fitted(s, l.size(), b[2] - b[0]) * k, l.color());
+            text(g, s, cx + (b[0] + b[2]) / 2 * k, cy + (b[1] + b[3]) / 2 * k, fitted(s, l.size(), b[2] - b[0]) * k, l.fill() == 0 ? ink(l.color()) : l.color());
         }
     }
 
