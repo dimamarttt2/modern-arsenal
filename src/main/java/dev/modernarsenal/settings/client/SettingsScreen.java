@@ -13,6 +13,7 @@ import com.verr1.synaxis.foundation.ui.UiPage;
 import com.verr1.synaxis.foundation.ui.UiSchema;
 import com.verr1.synaxis.foundation.ui.Unit;
 import dev.modernarsenal.optics.SightReticle;
+import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.client.ChairButtonScreen;
 import dev.modernarsenal.optics.client.ManagerScreen;
@@ -168,10 +169,17 @@ public final class SettingsScreen extends Screen {
         return minecraft.level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity m ? m.customSight(thermal) : "";
     }
 
-    /** Whether the picture a sight setting is for is a thermal one: the thermal row's, or of a thermal-only channel. */
-    private boolean thermalPicture(String id) {
-        return id.equals("thermal_reticle")
-                || minecraft.level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity m && m.thermalOnly();
+    /** The palette of the picture a sight setting is for: the thermal row's or a thermal-only channel's, else null. */
+    private ThermalPalette palette(String id) {
+        OpticsModuleBlockEntity m = minecraft.level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity o ? o : null;
+        if (!id.equals("thermal_reticle") && (m == null || !m.thermalOnly())) return null;
+        // the palette's row holds a choice before the block has it
+        for (Row row : rows) {
+            if (row instanceof OptionRow option && option.field.id().equals("thermal_palette") && option.value() instanceof Integer i) {
+                return ThermalPalette.of(i);
+            }
+        }
+        return m == null ? ThermalPalette.WHITE_HOT : m.thermalPalette();
     }
 
     private void openPage(int index) {
@@ -659,7 +667,7 @@ public final class SettingsScreen extends Screen {
             }
             UiFieldElement own = link;
             minecraft.setScreen(new SightPickerScreen(SettingsScreen.this, field.label(), (List<Integer>) options.values(),
-                    (Integer) value(), customSight(thermal), thermalPicture(field.id()), this::set,
+                    (Integer) value(), customSight(thermal), palette(field.id()), this::set,
                     file -> { if (own != null) own.command().ifPresent(command -> send(command, file)); }, browse));
         }
 
@@ -730,7 +738,7 @@ public final class SettingsScreen extends Screen {
             boolean thermal = of.field.id().equals("thermal_reticle");
             // the box is cut by the panel's scroll area too
             g.enableScissor(contentLeft(), contentTop(), contentRight(), contentBottom());
-            SightPreview.draw(g, value, customSight(thermal), thermalPicture(of.field.id()), x, top, PREVIEW_W, PREVIEW_H);
+            SightPreview.draw(g, value, customSight(thermal), palette(of.field.id()), x, top, PREVIEW_W, PREVIEW_H);
             g.disableScissor();
         }
     }

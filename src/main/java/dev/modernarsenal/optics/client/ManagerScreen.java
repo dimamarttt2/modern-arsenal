@@ -311,7 +311,7 @@ public final class ManagerScreen extends Screen {
         int x = columnLeft(CHANNELS), y = height - FOOT - h + 6;
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
         boolean thermal = m.thermalOnly();
-        SightOverlay.preview(g, m.reticle(thermal), SightSession.link(m, thermal), thermal, 0, x, y, w, h);
+        SightOverlay.preview(g, m.reticle(thermal), SightSession.link(m, thermal), thermal ? m.thermalPalette() : null, 0, x, y, w, h);
     }
 
     private void row(GuiGraphics g, int column, int row, boolean hovered, int mouseX) {

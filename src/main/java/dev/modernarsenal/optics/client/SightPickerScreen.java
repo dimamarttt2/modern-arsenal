@@ -1,6 +1,7 @@
 package dev.modernarsenal.optics.client;
 
 import dev.modernarsenal.optics.SightReticle;
+import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity.Crew;
 import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
@@ -13,6 +14,7 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
 
+import javax.annotation.Nullable;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -36,7 +38,8 @@ public final class SightPickerScreen extends Screen {
                          String folder) {}
 
     private final Screen parent;
-    private final boolean thermal;
+    /** The palette of a thermal picture, null for a day one. */
+    private final ThermalPalette palette;
     private final int current;
     private final IntConsumer choose;
     private final String custom;
@@ -60,10 +63,10 @@ public final class SightPickerScreen extends Screen {
      * @param browse  opens on the files
      */
     public SightPickerScreen(Screen parent, Component title, List<Integer> values, int current, String custom,
-                             boolean thermal, IntConsumer choose, Consumer<String> chooseFile, boolean browse) {
+                             @Nullable ThermalPalette palette, IntConsumer choose, Consumer<String> chooseFile, boolean browse) {
         super(title);
         this.parent = parent;
-        this.thermal = thermal;
+        this.palette = palette;
         this.current = current;
         this.choose = choose;
         this.custom = custom;
@@ -336,7 +339,7 @@ public final class SightPickerScreen extends Screen {
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
         // a folder chosen with the arrows has nothing to draw
         if (entry.folder != null) return;
-        SightStyle style = SightOverlay.preview(g, entry.reticle, entry.link, thermal, step, x, y, w, h);
+        SightStyle style = SightOverlay.preview(g, entry.reticle, entry.link, palette, step, x, y, w, h);
         int line = y + h + 6;
         if (style != null) {
             int count = style.steps().size();
@@ -361,7 +364,7 @@ public final class SightPickerScreen extends Screen {
     private void large(GuiGraphics g) {
         int w = Math.min(width, height * 16 / 9), h = w * 9 / 16;
         g.fill(0, 0, width, height, 0xFF000000);
-        SightStyle style = SightOverlay.preview(g, selected.reticle, selected.link, thermal, step, (width - w) / 2, (height - h) / 2, w, h);
+        SightStyle style = SightOverlay.preview(g, selected.reticle, selected.link, palette, step, (width - w) / 2, (height - h) / 2, w, h);
         if (style != null) step = Math.min(step, style.steps().size() - 1);
         g.drawString(font, Component.translatable("optics.modernarsenal.picker.back"), 6, 6, ACCENT);
     }

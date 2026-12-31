@@ -1,8 +1,10 @@
 package dev.modernarsenal.optics.client;
 
 import dev.modernarsenal.optics.SightReticle;
+import dev.modernarsenal.optics.ThermalPalette;
 import net.minecraft.client.gui.GuiGraphics;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 /** The sight a setting's value names, drawn in a box of a menu. */
@@ -27,8 +29,8 @@ public final class SightPreview {
         return at >= 0 && at < server.size() ? server.get(at) : null;
     }
 
-    public static void draw(GuiGraphics g, int value, String custom, boolean thermal, int x, int y, int w, int h) {
-        SightOverlay.preview(g, reticle(value), link(value, custom), thermal, 0, x, y, w, h);
+    public static void draw(GuiGraphics g, int value, String custom, @Nullable ThermalPalette palette, int x, int y, int w, int h) {
+        SightOverlay.preview(g, reticle(value), link(value, custom), palette, 0, x, y, w, h);
     }
 
     private SightPreview() {}

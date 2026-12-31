@@ -33,6 +33,7 @@ import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
+import javax.annotation.Nullable;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 
@@ -84,8 +85,12 @@ public final class SightOverlay {
 
     /** A War Thunder sight in a thermal channel stands out on each palette: the cold most of the picture is dark. */
     private static int warLine() {
-        if (!ThermalView.active()) return LINE;
-        return switch (ThermalView.palette()) {
+        return warLine(ThermalView.active() ? ThermalView.palette() : null);
+    }
+
+    private static int warLine(@Nullable ThermalPalette palette) {
+        if (palette == null) return LINE;
+        return switch (palette) {
             case WHITE_HOT -> WHITE_HOT_LINE;
             case IRONBOW -> IRONBOW_LINE;
             case GREEN -> GREEN_LINE;
@@ -445,13 +450,21 @@ public final class SightOverlay {
      * A sight as a menu shows it, in a box of the screen: without a session, at one of its magnifications and with
      * nothing loaded. Returns its style, null while a linked one is read or cannot be.
      */
-    static SightStyle preview(GuiGraphics g, SightReticle reticle, String link, boolean thermal, int index, int x, int y, int w, int h) {
+    static SightStyle preview(GuiGraphics g, SightReticle reticle, String link, @Nullable ThermalPalette palette, int index,
+                              int x, int y, int w, int h) {
+        boolean thermal = palette != null;
         CustomSights.Loaded custom = reticle.linked() ? CustomSights.get(link, thermal) : null;
-        LINE = DAY_LINE;
-        TEXT = DAY_TEXT;
+        LINE = palette == ThermalPalette.GREEN ? GREEN_LINE : DAY_LINE;
+        TEXT = palette == ThermalPalette.GREEN ? GREEN_TEXT : DAY_TEXT;
         g.enableScissor(x, y, x + w, y + h);
-        g.fillGradient(x, y, x + w, y + h / 2, thermal ? 0xFF6E6E6E : 0xFF8FB4DC, thermal ? 0xFF8A8A8A : 0xFFD5E4EE);
-        g.fillGradient(x, y + h / 2, x + w, y + h, thermal ? 0xFF585858 : 0xFF7D9A55, thermal ? 0xFF303030 : 0xFF46592F);
+        // a cold sky over warmer ground, in the colours the imager gives them
+        int[] back = palette == null ? new int[]{0xFF8FB4DC, 0xFFD5E4EE, 0xFF7D9A55, 0xFF46592F} : switch (palette) {
+            case WHITE_HOT -> new int[]{0xFF5A5A5A, 0xFF7A7A7A, 0xFF8A8A8A, 0xFF505050};
+            case IRONBOW -> new int[]{0xFF1C0536, 0xFF4A0872, 0xFFB4194A, 0xFF5C0A78};
+            case GREEN -> new int[]{0xFF0C3410, 0xFF145218, 0xFF227A28, 0xFF0E3C12};
+        };
+        g.fillGradient(x, y, x + w, y + h / 2, back[0], back[1]);
+        g.fillGradient(x, y + h / 2, x + w, y + h, back[2], back[3]);
         SightStyle style = custom != null ? custom.style() : reticle.linked() ? null : SightStyles.get(reticle);
         if (style != null) {
             int at = Math.max(0, Math.min(style.steps().size() - 1, index));
@@ -474,7 +487,7 @@ public final class SightOverlay {
             }
             g.pose().popPose();
             // the drawing of a linked sight goes through a layer of its own and takes screen coordinates
-            if (custom != null) CustomSightDraw.draw(g, custom, null, h, x + w / 2F, y + h / 2F, 0, custom.war() ? warLine() : LINE);
+            if (custom != null) CustomSightDraw.draw(g, custom, null, h, x + w / 2F, y + h / 2F, 0, custom.war() ? warLine(palette) : LINE);
             SightSession.preview(0, -1, false);
         } else {
             String status = CustomSights.status(link, thermal);
