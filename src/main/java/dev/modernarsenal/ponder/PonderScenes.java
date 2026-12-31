@@ -65,7 +65,10 @@ public final class PonderScenes implements PonderPlugin {
             helper.forComponents(MountScenes.VERTICAL).addStoryBoard("mount/vertical", MountScenes::vertical);
             MultiSceneBuilder mounts = helper.forComponents(MountScenes.FULL, MountScenes.VERTICAL)
                     .addStoryBoard("optics_connector/mount", MountScenes::connector);
-            if (ModList.get().isLoaded("createbigcannons")) mounts.addStoryBoard("mount/cannon", MountScenes::cannon);
+            if (ModList.get().isLoaded("createbigcannons")) {
+                mounts.addStoryBoard("mount/cannon", MountScenes::cannon).addStoryBoard("optics_channel/battery", MountScenes::battery);
+                channels.addStoryBoard("optics_channel/battery", MountScenes::battery);
+            }
         }
     }
 }

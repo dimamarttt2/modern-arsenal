@@ -4,6 +4,7 @@ import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.mount.MountPart;
 import dev.modernarsenal.optics.OpticsRegistries;
 import dev.modernarsenal.optics.block.LinkType;
+import dev.modernarsenal.optics.client.OpticsClient;
 import dev.modernarsenal.optics.item.ConnectorTool;
 import net.createmod.catnip.math.Pointing;
 import net.createmod.ponder.api.PonderPalette;
@@ -24,9 +25,12 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Consumer;
 
 import static dev.modernarsenal.ponder.OpticsChannelScenes.connect;
+import static dev.modernarsenal.ponder.OpticsChannelScenes.key;
 import static dev.modernarsenal.ponder.OpticsChannelScenes.marks;
 import static dev.modernarsenal.ponder.OpticsChannelScenes.run;
 
@@ -203,6 +207,121 @@ final class MountScenes {
                 .text("To load it with a Mechanical Arm, choose the mount as the target of the arm");
         scene.idle(90);
         scene.markAsFinished();
+    }
+
+    /** Several cannons of one channel on one point: those that got there fire. */
+    static void battery(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("optics_channel_battery", "Battery fire");
+        scene.configureBasePlate(0, 0, 11);
+        scene.scaleSceneView(0.65F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos sight = util.grid().at(0, 1, 7), channel = util.grid().at(0, 2, 6);
+        Vec3 screen = util.vector().blockSurface(sight, Direction.WEST), lens = util.vector().centerOf(channel).add(0, -6 / 16.0, 0);
+        List<BlockPos> mounts = new ArrayList<>();
+        List<ElementLink<WorldSectionElement>> cannons = new ArrayList<>();
+        for (int x = 2; x <= 8; x += 3) {
+            BlockPos mount = util.grid().at(x, 1, 7);
+            mounts.add(mount);
+            data(scene, util, mount, tag -> {
+                tag.putLong("WEAPON", mount.above().subtract(mount).asLong());
+                tag.putString("front", "north");
+                tag.putBoolean("assembled", true);
+            });
+            scene.world().showSection(util.select().position(mount), Direction.DOWN);
+            ElementLink<WorldSectionElement> cannon = scene.world().showIndependentSection(util.select().fromTo(x, 2, 3, x, 2, 8), Direction.DOWN);
+            scene.world().configureCenterOfRotation(cannon, util.vector().centerOf(mount.above()));
+            cannons.add(cannon);
+            scene.idle(5);
+        }
+        scene.idle(10);
+        scene.overlay().showText(70).attachKeyFrame().pointAt(util.vector().topOf(mounts.get(1).above())).placeNearTarget()
+                .text("Three cannons of one ship, each assembled on a mount of its own");
+        scene.idle(80);
+
+        scene.world().showSection(util.select().fromTo(0, 1, 6, 0, 2, 7), Direction.DOWN);
+        scene.idle(15);
+        LinkMarks marks = marks(scene, Vec3.ZERO);
+        scene.overlay().showText(110).attachKeyFrame().pointAt(screen).placeNearTarget()
+                .text("Link the sight, one channel, then every mount: a click on a mount links its weapon too");
+        connect(scene, screen, Pointing.LEFT, () -> marks.sight(sight));
+        connect(scene, lens, Pointing.DOWN, () -> marks.link(LinkType.MODULE, channel, 1));
+        for (BlockPos mount : mounts) {
+            connect(scene, util.vector().blockSurface(mount, Direction.NORTH), Pointing.UP, () -> {
+                marks.link(LinkType.GUN_BEARING, mount, 1);
+                marks.link(LinkType.CANNON, mount.above(), 1);
+            });
+        }
+        scene.idle(20);
+        run(scene, marks::clear);
+        scene.overlay().showControls(lens, Pointing.DOWN, 60).rightClick().whileSneaking();
+        scene.overlay().showText(80).attachKeyFrame().pointAt(lens).placeNearTarget()
+                .text("In the settings of the channel switch on Battery and choose the Battery fire button");
+        scene.idle(90);
+
+        scene.world().showSection(util.select().fromTo(5, 1, 0, 5, 2, 0), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(110).attachKeyFrame().pointAt(util.vector().topOf(5, 2, 0)).placeNearTarget()
+                .text("You lay one cannon, chosen with %1$s. The others turn to the same point by themselves, each for its own shell", key(OpticsClient.WEAPON));
+        float[] rest = {0, 0, 0}, ahead = {23, 0, -23}, aside = {-8, -30, -35};
+        lay(scene, util, mounts, cannons, rest, ahead, 45);
+        scene.idle(65);
+        for (BlockPos mount : mounts) scene.overlay().showOutline(PonderPalette.GREEN, mount, util.select().position(mount), 100);
+        scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.GREEN)
+                .pointAt(util.vector().blockSurface(mounts.get(0), Direction.NORTH)).placeNearTarget()
+                .text("A green mark in the weapon list: the gun is laid and will fire. The battery button fires all of these");
+        scene.idle(60);
+        for (int i = 0; i < 3; i++) shot(scene, mounts.get(i), ahead[i]);
+        scene.idle(50);
+
+        scene.world().hideSection(util.select().fromTo(5, 1, 0, 5, 2, 0), Direction.UP);
+        scene.world().showSection(util.select().fromTo(1, 1, 0, 1, 2, 0), Direction.DOWN);
+        scene.idle(15);
+        scene.addKeyframe();
+        lay(scene, util, mounts, cannons, ahead, aside, 50);
+        scene.overlay().showOutline(PonderPalette.WHITE, mounts.get(2), util.select().position(mounts.get(2)), 160);
+        scene.overlay().showText(80).pointAt(util.vector().blockSurface(mounts.get(2), Direction.NORTH)).placeNearTarget()
+                .text("This one has reached its turning limit. Its mark is grey, and it stays silent");
+        scene.idle(90);
+        for (int i = 0; i < 2; i++) scene.overlay().showOutline(PonderPalette.GREEN, mounts.get(i), util.select().position(mounts.get(i)), 70);
+        scene.overlay().showText(60).colored(PonderPalette.GREEN).pointAt(util.vector().blockSurface(mounts.get(1), Direction.NORTH)).placeNearTarget()
+                .text("The rest fire without it");
+        scene.idle(20);
+        for (int i = 0; i < 2; i++) shot(scene, mounts.get(i), aside[i]);
+        scene.idle(50);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(lens).placeNearTarget()
+                .text("Battery pause in the settings makes them fire in turn instead of all at once");
+        scene.idle(20);
+        for (int i = 0; i < 2; i++) {
+            shot(scene, mounts.get(i), aside[i]);
+            scene.idle(20);
+        }
+        scene.idle(30);
+        scene.markAsFinished();
+    }
+
+    /** Smoke before the muzzle of a cannon laid to this yaw. */
+    private static void shot(SceneBuilder scene, BlockPos mount, float yaw) {
+        Vec3 dir = Vec3.directionFromRotation(0, 180 + yaw);
+        scene.effects().emitParticles(mount.above().getCenter().add(dir.scale(4.9)),
+                scene.effects().simpleParticleEmitter(ParticleTypes.CLOUD, dir.scale(0.4)), 12, 4);
+    }
+
+    /** Turns several mounts with their cannons at once. */
+    private static void lay(SceneBuilder scene, SceneBuildingUtil util, List<BlockPos> mounts, List<ElementLink<WorldSectionElement>> cannons,
+                            float[] from, float[] to, int ticks) {
+        for (int i = 1; i <= ticks; i++) {
+            float part = (float) i / ticks;
+            for (int n = 0; n < mounts.size(); n++) {
+                float now = from[n] + (to[n] - from[n]) * part;
+                data(scene, util, mounts.get(n), tag -> tag.putFloat("targetYaw", now));
+            }
+            scene.idle(1);
+            if (i != 1) continue;
+            for (int n = 0; n < mounts.size(); n++) scene.world().rotateSection(cannons.get(n), 0, from[n] - to[n], 0, ticks);
+        }
+        scene.idle(8);
     }
 
     /** Turns the mount and the cannon on it together; a mount a little behind its target is taken into account. */

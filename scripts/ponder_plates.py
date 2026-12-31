@@ -166,6 +166,17 @@ write("mount/cannon", 7, 4, {
     (2, 1, 3): ("minecraft:lever", {"face": "wall", "facing": "north", "powered": "false"}),
 })
 
+# three cannons that turn onto one target, and another target the right one cannot turn to
+write("optics_channel/battery", 11, 4, {
+    **{(x, 1, 7): facing(MA + "full_mount", "north", {"id": MA + "mount", "Mount": {
+        "name": "Mount", "self_y": 1.0, "companion_y": 1.0, "yaw_accel": 0.0, "pitch_accel": 0.0}}) for x in (2, 5, 8)},
+    **{(x + dx, y, z + 3): block for dx in (-1, 2, 5) for (x, y, z), block in cannon(2).items()},
+    (0, 1, 6): IRON, (0, 2, 6): channel("optics_module"),
+    (0, 1, 7): facing(MA + "sight", "north"),
+    **{(x, 1, 0): IRON for x in (1, 5)},
+    **{(x, 2, 0): ("minecraft:target", {"power": "0"}) for x in (1, 5)},
+})
+
 write("machine_gun/pintle", 5, 5, {
     (2, 1, 2): IRON, (2, 2, 2): facing(MA + "kord", "north"),
     (3, 2, 2): IRON, (4, 2, 2): ("minecraft:lever", {"face": "wall", "facing": "east", "powered": "false"}),
