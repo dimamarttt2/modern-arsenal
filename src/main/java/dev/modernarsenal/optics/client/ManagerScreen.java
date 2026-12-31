@@ -159,6 +159,7 @@ public final class ManagerScreen extends Screen {
         EditBox box = new EditBox(font, x + 1, y, w - 2, 16, Component.translatable("optics.modernarsenal.manager.name"));
         box.setMaxLength(OpticsModuleBlockEntity.MAX_NAME);
         if (before != null) box.setValue(before.getValue());
+        box.moveCursorToStart(false);
         return addRenderableWidget(box);
     }
 
@@ -176,7 +177,10 @@ public final class ManagerScreen extends Screen {
         box.setEditable(name != null);
         box.setHint(hint.copy().withStyle(s -> s.withColor(0x707070)));
         String now = name == null ? "" : name;
-        if ((all || !box.isFocused()) && !box.getValue().equals(now)) box.setValue(now);
+        if ((all || !box.isFocused()) && !box.getValue().equals(now)) {
+            box.setValue(now);
+            box.moveCursorToStart(false);
+        }
     }
 
     private static Component defaultName(int index, int column) {

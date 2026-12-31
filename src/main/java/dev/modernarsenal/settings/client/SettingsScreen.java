@@ -797,14 +797,13 @@ public final class SettingsScreen extends Screen {
         @Override
         void draw(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
             int x = boxLeft(), right = boxRight();
-            if (!box.isFocused() && !box.getValue().equals(shown())) {
-                box.setValue(shown());
-                box.moveCursorToStart(false);
-            }
+            if (!box.isFocused() && !box.getValue().equals(shown())) box.setValue(shown());
             g.fill(x, y + 2, right, y + ROW - 2, box.isFocused() ? 0xFF000000 | ACCENT : 0xFF50555A);
             g.fill(x + 1, y + 3, right - 1, y + ROW - 3, FIELD);
             box.setPosition(x + 4, y + 6);
             box.setWidth(right - x - 8);
+            // a box not typed into shows the beginning; only now it knows its width
+            if (!box.isFocused()) box.moveCursorToStart(false);
             box.render(g, mouseX, mouseY, partialTick);
         }
     }

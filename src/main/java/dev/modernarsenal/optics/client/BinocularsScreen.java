@@ -213,6 +213,7 @@ public final class BinocularsScreen extends Screen {
             EditBox box = new EditBox(font, x + i * boxW, by, boxW - 3, 16, Component.literal("bino " + (i + 1)));
             box.setMaxLength(24);
             box.setValue(fields[i]);
+            box.moveCursorToStart(false);
             box.setFilter(s -> s.isEmpty() || s.equals("-") || s.matches("-?\\d*\\.?\\d*(e-?\\d*)?"));
             boxes.add(addRenderableWidget(box));
         }
