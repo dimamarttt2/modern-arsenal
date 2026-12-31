@@ -10,14 +10,14 @@
     "I": {
       "tag": "c:plates/iron"
     },
-    "A": {
-      "tag": "modernarsenal:era/armor_plate"
-    },
     "S": {
       "item": "create:shaft"
     },
     "P": {
       "item": "create:propeller"
+    },
+    "A": {
+      "tag": "modernarsenal:era/armor_plate"
     },
     "B": {
       "item": "minecraft:blaze_powder"
@@ -26,13 +26,12 @@
   "pattern": [
     " A ",
     "WWW",
-    "WWW",
     "IBI",
     "ISI",
     " P "
   ],
   "result": {
     "id": "modernarsenal:torpedo_straight",
-    "count": 2
+    "count": 1
   }
 }

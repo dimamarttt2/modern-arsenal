@@ -111,10 +111,10 @@ def atgm():
 def navy():
     shaped("sonar", ["ACA", "NTN", "RNR"], {"A": ARMOR, "C": CASING, "N": "minecraft:note_block", "T": TUBE, "R": REDSTONE})
     shaped("torpedo_tube", ["AAA", "P T", "AAA"], {"A": ARMOR, "P": "create:fluid_pipe", "T": TUBE})
-    k = {"W": WARHEAD, "I": IRON, "A": ARMOR, "S": "create:shaft", "P": "create:propeller"}
-    crafters("torpedo_straight", [" A ", "WWW", "WWW", "IBI", "ISI", " P "], k | {"B": "minecraft:blaze_powder"}, 2)
-    crafters("torpedo_acoustic", ["CNC", "WGW", "WWW", "IRI", "ISI", " P "],
-             k | {"C": COPPER, "N": "minecraft:note_block", "G": GUIDANCE, "R": "#c:storage_blocks/redstone"}, 2)
+    k = {"W": WARHEAD, "I": IRON, "S": "create:shaft", "P": "create:propeller"}
+    crafters("torpedo_straight", [" A ", "WWW", "IBI", "ISI", " P "], k | {"A": ARMOR, "B": "minecraft:blaze_powder"}, 1)
+    crafters("torpedo_acoustic", ["CNC", "WGW", "IRI", "ISI", " P "],
+             k | {"C": COPPER, "N": "minecraft:note_block", "G": GUIDANCE, "R": "#c:storage_blocks/redstone"}, 1)
 
 
 if __name__ == "__main__":

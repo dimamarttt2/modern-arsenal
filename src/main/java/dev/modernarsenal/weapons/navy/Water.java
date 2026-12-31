@@ -29,5 +29,13 @@ public final class Water {
                 (l, pos) -> l.isLoaded(pos) && l.getBlockState(pos).blocksMotion() ? Boolean.FALSE : null, l -> Boolean.TRUE);
     }
 
+    /** As {@link #open}, to a hull: past the sea bed to its middle or to the water at its surface. */
+    public static boolean open(Level level, Vec3 from, Hulls.Hull hull) {
+        Vec3 mark = hull.mark();
+        if (open(level, from, mark)) return true;
+        double top = Math.min(hull.box().maxY, surface(level, mark)) - 0.3;
+        return top > mark.y && open(level, from, new Vec3(mark.x, top, mark.z));
+    }
+
     private Water() {}
 }

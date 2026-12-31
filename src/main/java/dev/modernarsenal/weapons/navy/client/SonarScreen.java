@@ -1,6 +1,5 @@
 package dev.modernarsenal.weapons.navy.client;
 
-import com.mojang.math.Axis;
 import dev.modernarsenal.weapons.navy.SonarAsk;
 import dev.modernarsenal.weapons.navy.SonarBlockEntity;
 import dev.modernarsenal.weapons.navy.SonarView;
@@ -14,13 +13,14 @@ import org.lwjgl.glfw.GLFW;
 
 import java.util.Locale;
 
-/** The sonar's display, bow up: a line towards everything heard, a dot where the last ping found it. */
+/** The sonar's display, bow up: a line towards everything heard, a dot where the last ping found it, and in words what that means. */
 public final class SonarScreen extends Screen {
 
     private static final String KEY = "screen.modernarsenal.sonar.";
-    private static final int BACK = 0xF0081410, EDGE = 0xFF2E5A48, GRID = 0xFF1C4334, DIM = 0xFF5F8F7C, TEXT = 0xFFB8F0D8;
-    private static final int LIST = 168, PAD = 8, ROW = 22;
+    private static final int BACK = 0xF0081410, EDGE = 0xFF2E5A48, GRID = 0xFF1C4334, DIM = 0xFF5F8F7C, TEXT = 0xFFB8F0D8, WARN = 0xFFFF7A5A;
+    private static final int LIST = 176, PAD = 8, ROW = 22, HINT = 40;
 
+    private final Scope.Glide glide = new Scope.Glide();
     private SonarView view;
     private Button ping;
     private int ticks;
@@ -90,6 +90,8 @@ public final class SonarScreen extends Screen {
     public void tick() {
         if (++ticks % 20 == 0) PacketDistributor.sendToServer(new SonarAsk(view.pos(), false));
         ping.active = view.works() && view.pause() == 0;
+        ping.setMessage(view.works() && view.pause() > 0 ? Component.translatable(KEY + "wait", (view.pause() + 19) / 20)
+                : Component.translatable(KEY + "ping"));
     }
 
     @Override
@@ -109,55 +111,69 @@ public final class SonarScreen extends Screen {
     }
 
     private void scope(GuiGraphics g, int cx, int cy, int r) {
-        for (int i = 1; i <= 4; i++) ring(g, cx, cy, r * i / 4f, i == 4 ? EDGE : GRID);
-        for (int a = 0; a < 360; a += 30) line(g, cx, cy, a, a % 90 == 0 ? r / 4f : r * 0.95f, r, GRID);
-        int bearing = Math.floorMod(Math.round(view.heading()), 360);
-        g.drawCenteredString(font, String.format(Locale.ROOT, "%03d°", bearing), cx, cy - r - 11, TEXT);
+        glide.frame();
+        float heading = glide.to(-1, view.heading());
+        for (int i = 1; i <= 4; i++) Scope.ring(g, cx, cy, r * i / 4f, i == 4 ? EDGE : GRID);
+        for (int a = 0; a < 360; a += 30) Scope.line(g, cx, cy, a, a % 90 == 0 ? r / 4f : r * 0.95f, r, GRID);
+        for (int i = 1; i <= 4; i++) {
+            g.drawString(font, String.valueOf(Math.round(SonarBlockEntity.PING_RANGE * i / 4)), cx + 3, cy + r * i / 4 - 9, GRID, false);
+        }
+        g.drawCenteredString(font, Component.translatable(KEY + "north"), Scope.x(cx, -heading, r - 8), Scope.y(cy, -heading, r - 8) - 4, DIM);
+        g.drawCenteredString(font, Component.translatable(KEY + "course", String.format(Locale.ROOT, "%03d", Math.floorMod(Math.round(heading), 360))),
+                cx, cy - r - 11, TEXT);
         float wave = (System.currentTimeMillis() - pinged) / 1200f;
-        if (wave < 1) ring(g, cx, cy, r * wave, fade(0xFFB8F0D8, 1 - wave));
+        if (wave < 1) Scope.ring(g, cx, cy, r * wave, Scope.fade(TEXT, 1 - wave));
         if (!view.works()) {
-            g.drawCenteredString(font, Component.translatable(KEY + "dry"), cx, cy - 4, 0xFFFF7A5A);
+            g.drawCenteredString(font, Component.translatable(KEY + "dry"), cx, cy - 4, WARN);
             return;
         }
-        g.fill(cx - 1, cy - 3, cx + 1, cy + 3, TEXT);
+        // the own ship, bow up
+        g.fill(cx - 1, cy - 4, cx + 1, cy + 4, TEXT);
+        g.fill(cx - 2, cy - 1, cx + 2, cy + 4, TEXT);
         for (SonarView.Mark m : view.marks()) {
             int colour = colour(m.kind());
-            line(g, cx, cy, m.azimuth(), r * (0.95f - 0.45f * m.loud()), r, fade(colour, 0.35f + 0.65f * m.loud()));
-            if (m.age() >= 0) {
-                double a = Math.toRadians(m.echoAzimuth()), d = r * Math.min(1, m.distance() / SonarBlockEntity.PING_RANGE);
-                int px = (int) Math.round(cx + Math.sin(a) * d), py = (int) Math.round(cy - Math.cos(a) * d);
-                float left = 1 - 0.7f * m.age() / SonarBlockEntity.ECHO_KEPT;
-                g.fill(px - 2, py - 2, px + 2, py + 2, fade(colour, left));
-                g.drawString(font, String.valueOf(m.id()), px + 4, py - 4, fade(colour, left), false);
-            } else {
-                double a = Math.toRadians(m.azimuth());
-                g.drawCenteredString(font, String.valueOf(m.id()), (int) Math.round(cx + Math.sin(a) * r * 0.4),
-                        (int) Math.round(cy - Math.cos(a) * r * 0.4) - 4, colour);
+            float azimuth = glide.to(2 * m.id(), m.azimuth());
+            if (m.age() < 0) {
+                Scope.line(g, cx, cy, azimuth, 8, r, Scope.fade(colour, 0.35f + 0.65f * m.loud()));
+                number(g, m, Scope.x(cx, azimuth, r * 0.7), Scope.y(cy, azimuth, r * 0.7), colour);
+                continue;
             }
+            Scope.line(g, cx, cy, azimuth, r * 0.93f, r, colour);
+            float echo = glide.to(2 * m.id() + 1, m.echoAzimuth());
+            double d = r * Math.min(1, m.distance() / SonarBlockEntity.PING_RANGE);
+            int px = Scope.x(cx, echo, d), py = Scope.y(cy, echo, d);
+            int faded = Scope.fade(colour, 1 - 0.7f * m.age() / SonarBlockEntity.ECHO_KEPT);
+            g.fill(px - 2, py - 2, px + 2, py + 2, faded);
+            number(g, m, px + 7, py, faded);
         }
     }
 
+    private void number(GuiGraphics g, SonarView.Mark m, int x, int y, int colour) {
+        String text = String.valueOf(m.id());
+        int half = font.width(text) / 2;
+        g.fill(x - half - 1, y - 5, x + half + 2, y + 5, BACK);
+        g.drawString(font, text, x - half, y - 4, colour, false);
+    }
+
     private void list(GuiGraphics g) {
-        int x = listX(), y = top() + PAD, end = bottom() - PAD - 24;
+        int x = listX(), y = top() + PAD, end = bottom() - PAD - 24 - HINT;
         g.drawString(font, title, x, y, TEXT, false);
         y += 14;
-        if (view.marks().isEmpty()) g.drawString(font, Component.translatable(KEY + (view.works() ? "quiet" : "dry")), x, y, DIM, false);
+        if (view.marks().isEmpty()) {
+            g.drawWordWrap(font, Component.translatable(KEY + (view.works() ? "quiet" : "dry.hint")), x, y, LIST, view.works() ? DIM : WARN);
+        }
         for (SonarView.Mark m : view.marks()) {
             if (y + ROW > end) break;
             int colour = colour(m.kind());
             g.fill(x, y, x + 2, y + ROW - 4, colour);
             Component name = Component.translatable(KEY + "kind." + m.kind().name().toLowerCase(Locale.ROOT));
             g.drawString(font, Component.literal(m.id() + "  ").append(name), x + 6, y, colour, false);
-            int azimuth = Math.round(m.azimuth());
-            Component where = m.age() < 0 ? Component.translatable(KEY + "bearing", signed(azimuth))
-                    : Component.translatable(KEY + "echo", signed(azimuth), Math.round(m.distance()), Math.round(m.depth()));
+            Component where = m.age() < 0 ? Scope.side(m.azimuth()) : Component.translatable(KEY + "echo",
+                    Scope.side(m.echoAzimuth()), Math.round(m.distance()), Math.round(m.depth()));
             g.drawString(font, where, x + 6, y + 9, DIM, false);
             y += ROW;
         }
-    }
-
-    private static String signed(int degrees) {
-        return (degrees > 0 ? "+" : "") + degrees;
+        if (view.works()) g.drawWordWrap(font, Component.translatable(KEY + "hint"), x, end + 2, LIST, DIM);
     }
 
     private static int colour(SonarBlockEntity.Kind kind) {
@@ -168,27 +184,5 @@ public final class SonarScreen extends Screen {
             case SHIP -> 0xFF7CE0FF;
             case OWN_TORPEDO -> 0xFF70E070;
         };
-    }
-
-    private static int fade(int colour, float alpha) {
-        return colour & 0xFFFFFF | Math.clamp((int) (alpha * 255), 8, 255) << 24;
-    }
-
-    /** From {@code from} to {@code to} pixels off the centre, {@code azimuth} degrees right of straight up. */
-    private static void line(GuiGraphics g, int cx, int cy, float azimuth, float from, float to, int colour) {
-        g.pose().pushPose();
-        g.pose().translate(cx, cy, 0);
-        g.pose().mulPose(Axis.ZP.rotationDegrees(azimuth));
-        g.fill(0, -Math.round(to), 1, -Math.round(from), colour);
-        g.pose().popPose();
-    }
-
-    private static void ring(GuiGraphics g, int cx, int cy, float r, int colour) {
-        int steps = Math.max(24, (int) (r * 4));
-        for (int i = 0; i < steps; i++) {
-            double a = 2 * Math.PI * i / steps;
-            int x = (int) Math.round(cx + Math.sin(a) * r), y = (int) Math.round(cy - Math.cos(a) * r);
-            g.fill(x, y, x + 1, y + 1, colour);
-        }
     }
 }

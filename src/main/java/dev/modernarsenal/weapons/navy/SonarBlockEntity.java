@@ -65,8 +65,8 @@ public class SonarBlockEntity extends OffsetBlockEntity {
     private static final int LISTEN = 5, KEPT = 40, WATCHED = 40;
     /** Noise: blocks a hull is heard at when it barely moves, more for each block a second, and never more than. */
     private static final double HUM = 48, SPEED_NOISE = 14, MOST = 400;
-    /** Slower is silent, blocks a second. */
-    private static final double SILENT = 0.6;
+    /** Slower is silent, blocks a second; one already heard fades out later, so that it does not flicker. */
+    private static final double SILENT = 0.6, FADES = 0.25;
     private static final double TORPEDO_NOISE = 300;
     /** The own ship's noise: deaf by this much at {@code DEAF_SPEED} blocks a second. */
     private static final double DEAF = 0.75, DEAF_SPEED = 16;
@@ -170,22 +170,21 @@ public class SonarBlockEntity extends OffsetBlockEntity {
 
     private void listen(ServerLevel level, Vec3 at) {
         SubLevel body = body();
-        double speed = body == null ? 0 : Hulls.speed(level, body, body.boundingBox().toMojang().getCenter());
+        double speed = body == null ? 0 : Hulls.speed(body);
         double hearing = 1 - DEAF * Math.min(1, speed / DEAF_SPEED);
         for (Hulls.Hull hull : Hulls.near(level, at, MOST * hearing, own())) {
-            if (hull.speed() < SILENT) continue;
+            if (hull.speed() < (contacts.containsKey(hull.body().getUniqueId()) ? FADES : SILENT)) continue;
             double size = Math.clamp(hull.box().getSize() / 10, 0.5, 2);
-            heard(level, hull.body().getUniqueId(), kind(hull), hull.mark(), at,
-                    Math.min(MOST, (HUM + SPEED_NOISE * hull.speed()) * size) * hearing);
+            double range = Math.min(MOST, (HUM + SPEED_NOISE * hull.speed()) * size) * hearing;
+            double distance = hull.mark().distanceTo(at);
+            if (distance < range && Water.open(level, at, hull)) hear(hull.body().getUniqueId(), kind(hull), hull.mark(), at, 1 - distance / range);
         }
         for (Torpedo torpedo : torpedoes(level, at, TORPEDO_NOISE * hearing)) {
-            heard(level, torpedo.getUUID(), kind(torpedo), torpedo.position(), at, TORPEDO_NOISE * hearing);
+            double range = TORPEDO_NOISE * hearing, distance = torpedo.position().distanceTo(at);
+            if (distance < range && Water.open(level, at, torpedo.position())) {
+                hear(torpedo.getUUID(), kind(torpedo), torpedo.position(), at, 1 - distance / range);
+            }
         }
-    }
-
-    private void heard(ServerLevel level, UUID source, Kind kind, Vec3 mark, Vec3 at, double range) {
-        double distance = mark.distanceTo(at);
-        if (distance < range && Water.open(level, at, mark)) hear(source, kind, mark, at, 1 - distance / range);
     }
 
     private List<Torpedo> torpedoes(ServerLevel level, Vec3 at, double range) {
@@ -207,7 +206,7 @@ public class SonarBlockEntity extends OffsetBlockEntity {
         pinged = level.getGameTime();
         Vec3 at = inWorld();
         for (Hulls.Hull hull : Hulls.near(server, at, PING_RANGE, own())) {
-            if (Water.open(level, at, hull.mark())) echo(hull.body().getUniqueId(), kind(hull), hull.mark(), at);
+            if (Water.open(level, at, hull)) echo(hull.body().getUniqueId(), kind(hull), hull.mark(), at);
         }
         for (Torpedo torpedo : torpedoes(server, at, PING_RANGE / 2)) {
             if (torpedo.position().distanceTo(at) < PING_RANGE / 2 && Water.open(level, at, torpedo.position())) {

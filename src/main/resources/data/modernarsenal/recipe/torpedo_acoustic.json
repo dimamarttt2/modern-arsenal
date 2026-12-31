@@ -10,9 +10,6 @@
     "I": {
       "tag": "c:plates/iron"
     },
-    "A": {
-      "tag": "modernarsenal:era/armor_plate"
-    },
     "S": {
       "item": "create:shaft"
     },
@@ -35,13 +32,12 @@
   "pattern": [
     "CNC",
     "WGW",
-    "WWW",
     "IRI",
     "ISI",
     " P "
   ],
   "result": {
     "id": "modernarsenal:torpedo_acoustic",
-    "count": 2
+    "count": 1
   }
 }
