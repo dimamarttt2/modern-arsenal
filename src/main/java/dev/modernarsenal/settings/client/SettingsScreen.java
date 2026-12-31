@@ -168,6 +168,12 @@ public final class SettingsScreen extends Screen {
         return minecraft.level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity m ? m.customSight(thermal) : "";
     }
 
+    /** Whether the picture a sight setting is for is a thermal one: the thermal row's, or of a thermal-only channel. */
+    private boolean thermalPicture(String id) {
+        return id.equals("thermal_reticle")
+                || minecraft.level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity m && m.thermalOnly();
+    }
+
     private void openPage(int index) {
         commit();
         page = index;
@@ -653,7 +659,7 @@ public final class SettingsScreen extends Screen {
             }
             UiFieldElement own = link;
             minecraft.setScreen(new SightPickerScreen(SettingsScreen.this, field.label(), (List<Integer>) options.values(),
-                    (Integer) value(), customSight(thermal), thermal, this::set,
+                    (Integer) value(), customSight(thermal), thermalPicture(field.id()), this::set,
                     file -> { if (own != null) own.command().ifPresent(command -> send(command, file)); }, browse));
         }
 
@@ -724,7 +730,7 @@ public final class SettingsScreen extends Screen {
             boolean thermal = of.field.id().equals("thermal_reticle");
             // the box is cut by the panel's scroll area too
             g.enableScissor(contentLeft(), contentTop(), contentRight(), contentBottom());
-            SightPreview.draw(g, value, customSight(thermal), thermal, x, top, PREVIEW_W, PREVIEW_H);
+            SightPreview.draw(g, value, customSight(thermal), thermalPicture(of.field.id()), x, top, PREVIEW_W, PREVIEW_H);
             g.disableScissor();
         }
     }

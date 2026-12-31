@@ -321,11 +321,21 @@ public final class SightSession {
 
     private static float previewZoom;
     private static int previewStep = -1;
+    private static boolean previewThermal;
 
-    /** While a menu draws a sight the magnification is the one it shows; 0 and -1 give the session's back. */
-    static void preview(float zoom, int step) {
+    /**
+     * While a menu draws a sight the magnification and the channel are the ones it shows; 0 and -1 give the session's
+     * back.
+     */
+    static void preview(float zoom, int step, boolean thermal) {
         previewZoom = zoom;
         previewStep = step;
+        previewThermal = thermal;
+    }
+
+    /** Whether the picture being drawn is a thermal one. */
+    static boolean thermalPicture() {
+        return previewZoom > 0 ? previewThermal : ThermalView.active();
     }
 
     /** Vertical field of view of the last frame, degrees. */

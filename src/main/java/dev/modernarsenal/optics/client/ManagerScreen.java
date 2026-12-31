@@ -310,7 +310,8 @@ public final class ManagerScreen extends Screen {
         if (h == 0 || of == null || !(minecraft.level.getBlockEntity(of) instanceof OpticsModuleBlockEntity m)) return;
         int x = columnLeft(CHANNELS), y = height - FOOT - h + 6;
         g.fill(x - 1, y - 1, x + w + 1, y + h + 1, 0xFF000000);
-        SightOverlay.preview(g, m.reticle(false), SightSession.link(m, false), false, 0, x, y, w, h);
+        boolean thermal = m.thermalOnly();
+        SightOverlay.preview(g, m.reticle(thermal), SightSession.link(m, thermal), thermal, 0, x, y, w, h);
     }
 
     private void row(GuiGraphics g, int column, int row, boolean hovered, int mouseX) {

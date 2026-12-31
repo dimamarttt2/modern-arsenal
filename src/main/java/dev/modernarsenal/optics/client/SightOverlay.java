@@ -447,17 +447,16 @@ public final class SightOverlay {
      */
     static SightStyle preview(GuiGraphics g, SightReticle reticle, String link, boolean thermal, int index, int x, int y, int w, int h) {
         CustomSights.Loaded custom = reticle.linked() ? CustomSights.get(link, thermal) : null;
-        boolean dark = thermal || reticle.name().endsWith("_THERMAL");
         LINE = DAY_LINE;
         TEXT = DAY_TEXT;
         g.enableScissor(x, y, x + w, y + h);
-        g.fillGradient(x, y, x + w, y + h / 2, dark ? 0xFF6E6E6E : 0xFF8FB4DC, dark ? 0xFF8A8A8A : 0xFFD5E4EE);
-        g.fillGradient(x, y + h / 2, x + w, y + h, dark ? 0xFF585858 : 0xFF7D9A55, dark ? 0xFF303030 : 0xFF46592F);
+        g.fillGradient(x, y, x + w, y + h / 2, thermal ? 0xFF6E6E6E : 0xFF8FB4DC, thermal ? 0xFF8A8A8A : 0xFFD5E4EE);
+        g.fillGradient(x, y + h / 2, x + w, y + h, thermal ? 0xFF585858 : 0xFF7D9A55, thermal ? 0xFF303030 : 0xFF46592F);
         SightStyle style = custom != null ? custom.style() : reticle.linked() ? null : SightStyles.get(reticle);
         if (style != null) {
             int at = Math.max(0, Math.min(style.steps().size() - 1, index));
             SightStyle.Step step = style.step(at);
-            SightSession.preview((float) step.magnification(), at);
+            SightSession.preview((float) step.magnification(), at, thermal);
             g.pose().pushPose();
             g.pose().translate(x, y, 0);
             if (style.frameAspect() > 0) {
@@ -476,7 +475,7 @@ public final class SightOverlay {
             g.pose().popPose();
             // the drawing of a linked sight goes through a layer of its own and takes screen coordinates
             if (custom != null) CustomSightDraw.draw(g, custom, null, h, x + w / 2F, y + h / 2F, 0, custom.war() ? warLine() : LINE);
-            SightSession.preview(0, -1);
+            SightSession.preview(0, -1, false);
         } else {
             String status = CustomSights.status(link, thermal);
             g.drawCenteredString(Minecraft.getInstance().font, status, x + w / 2, y + h / 2 - 4, 0xFFFFFFFF);

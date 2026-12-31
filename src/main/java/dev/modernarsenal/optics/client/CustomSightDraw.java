@@ -114,7 +114,7 @@ final class CustomSightDraw implements SightPainter {
         v.put("day", (double) now.getDayOfMonth());
         v.put("month", (double) now.getMonthValue());
         v.put("year", (double) now.getYear());
-        v.put("thermal", ThermalView.active());
+        v.put("thermal", SightSession.thermalPicture());
         v.put("elevation", Math.toDegrees(Math.asin(Math.clamp(forward.y, -1F, 1F))));
         for (String none : new String[]{"round", "round_local", "round_name"}) v.put(none, "");
         Map<String, Float> sensors = new HashMap<>();
