@@ -1,0 +1,267 @@
+package dev.modernarsenal.ponder;
+
+import dev.modernarsenal.weapons.atgm.Atgm;
+import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
+import dev.modernarsenal.weapons.navy.RadarBlock;
+import net.createmod.catnip.math.Pointing;
+import net.createmod.ponder.api.PonderPalette;
+import net.createmod.ponder.api.element.ElementLink;
+import net.createmod.ponder.api.element.WorldSectionElement;
+import net.createmod.ponder.api.scene.SceneBuilder;
+import net.createmod.ponder.api.scene.SceneBuildingUtil;
+import net.createmod.ponder.api.scene.Selection;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.level.block.LeverBlock;
+import net.minecraft.world.phys.Vec3;
+
+/** What ships fire at each other and find each other with. */
+final class NavyScenes {
+
+    static void torpedoTube(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("torpedo_tube", "Torpedoes");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.9F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos tube = util.grid().at(3, 2, 4), lever = util.grid().at(4, 2, 5);
+        Vec3 side = util.vector().blockSurface(tube, Direction.WEST), top = util.vector().topOf(tube);
+        Vec3 water = util.vector().of(3.5, 1.9, 1.2);
+        scene.world().showSection(util.select().fromTo(0, 1, 0, 6, 1, 2), Direction.UP);
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(2, 1, 3, 4, 2, 6), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("Point the tube over the side: the torpedo drops into the water and keeps its depth there");
+        scene.idle(90);
+
+        scene.overlay().showControls(top, Pointing.DOWN, 40).rightClick().withItem(Atgm.STRAIGHT_TORPEDO.toStack());
+        scene.idle(12);
+        scene.world().modifyBlockEntity(tube, AtgmLauncherBlockEntity.class, bundle -> bundle.load(Atgm.STRAIGHT_TORPEDO.toStack()));
+        scene.overlay().showText(70).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("Right-click it with a torpedo to load it");
+        scene.idle(80);
+
+        scene.world().modifyBlock(lever, state -> state.setValue(LeverBlock.POWERED, true), false);
+        scene.effects().createRedstoneParticles(lever, 0xFF0000, 10);
+        scene.world().modifyBlockEntity(tube, AtgmLauncherBlockEntity.class, AtgmLauncherBlockEntity::unload);
+        scene.effects().emitParticles(water, scene.effects().simpleParticleEmitter(ParticleTypes.SPLASH, new Vec3(0, 0.2, 0)), 20, 8);
+        scene.effects().emitParticles(water, scene.effects().simpleParticleEmitter(ParticleTypes.CLOUD, new Vec3(0, 0, -0.1)), 3, 8);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("A pulse of redstone launches it. The sight itself does not");
+        scene.idle(90);
+        scene.world().modifyBlock(lever, state -> state.setValue(LeverBlock.POWERED, false), false);
+
+        scene.overlay().showText(110).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("To aim it, link the tube to an optics channel as a weapon, just like an ATGM tube");
+        scene.idle(120);
+        scene.overlay().showControls(top, Pointing.DOWN, 90).withItem(Atgm.STRAIGHT_TORPEDO.toStack());
+        scene.overlay().showText(110).attachKeyFrame().pointAt(water).placeNearTarget()
+                .text("The straight-running torpedo takes its course from the sight once, right after the launch. On a locked target it goes to meet it");
+        scene.idle(120);
+        scene.overlay().showControls(top, Pointing.DOWN, 90).withItem(Atgm.ACOUSTIC_TORPEDO.toStack());
+        scene.overlay().showText(110).attachKeyFrame().pointAt(water).placeNearTarget()
+                .text("The homing one goes where the sight looks until it hears a hull ahead. Then it follows that hull, but never its own ship");
+        scene.idle(120);
+        scene.markAsFinished();
+    }
+
+    static void sonar(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("sonar", "Listening and pinging with a sonar");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.9F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos sonar = util.grid().at(1, 1, 3);
+        Vec3 dome = util.vector().centerOf(sonar), bow = util.vector().blockSurface(sonar, Direction.NORTH, -2 / 16F);
+        Vec3 other = util.vector().of(5.5, 2.5, 3.5);
+        Selection own = util.select().fromTo(1, 2, 2, 1, 3, 5).add(util.select().position(sonar));
+        Selection ship = util.select().fromTo(5, 2, 2, 5, 3, 5);
+        scene.world().showSection(own, Direction.DOWN);
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(0, 1, 0, 6, 2, 6).substract(own).substract(ship), Direction.UP);
+        scene.idle(15);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(dome).placeNearTarget()
+                .text("Hang the sonar under the hull. Its dome has to be in the water");
+        scene.idle(90);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(bow).placeNearTarget()
+                .text("The yellow mark looks to the bow: the display counts directions from it");
+        scene.idle(90);
+        scene.overlay().showControls(dome, Pointing.UP, 50).rightClick();
+        scene.overlay().showText(80).attachKeyFrame().pointAt(dome).placeNearTarget()
+                .text("Right-click opens the display. Your ship is in its middle, the bow is up");
+        scene.idle(90);
+
+        ElementLink<WorldSectionElement> target = scene.world().showIndependentSection(ship, Direction.DOWN);
+        scene.world().moveSection(target, new Vec3(0, 0, 1), 0);
+        scene.idle(15);
+        scene.world().moveSection(target, new Vec3(0, 0, -2), 70);
+        scene.overlay().showLine(PonderPalette.BLUE, dome, other, 80);
+        scene.overlay().showText(90).attachKeyFrame().colored(PonderPalette.BLUE).pointAt(other).placeNearTarget()
+                .text("A ship that moves makes noise. The display shows a line towards it: only the direction, not how far it is");
+        scene.idle(100);
+        Vec3 stands = other.add(0, 0, -1);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(stands).placeNearTarget()
+                .text("A ship that stands still is silent, and the display stays empty");
+        scene.idle(90);
+
+        scene.overlay().showLine(PonderPalette.OUTPUT, dome, stands, 100);
+        scene.effects().emitParticles(dome, scene.effects().simpleParticleEmitter(ParticleTypes.BUBBLE, new Vec3(0.2, 0.05, 0)), 6, 20);
+        scene.overlay().showOutline(PonderPalette.OUTPUT, ship, util.select().fromTo(5, 2, 1, 5, 3, 4), 100);
+        scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.OUTPUT).pointAt(stands).placeNearTarget()
+                .text("Space on the display sends a ping. It finds silent ships as well, up to 320 blocks away: a dot with the distance and the depth");
+        scene.idle(120);
+        scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.RED).pointAt(dome).placeNearTarget()
+                .text("But every sonar within 640 blocks hears where the ping came from. Listening gives nothing away");
+        scene.idle(110);
+        scene.overlay().showText(90).attachKeyFrame().pointAt(dome).placeNearTarget()
+                .text("The faster your own ship goes, the worse it hears");
+        scene.idle(100);
+        scene.markAsFinished();
+    }
+
+    static void searchRadar(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("radar_search", "Finding targets with a search radar");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.85F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos radar = util.grid().at(1, 3, 5);
+        Vec3 antenna = util.vector().centerOf(radar);
+        Vec3 near = util.vector().of(5.5, 2, 4.5), hidden = util.vector().of(5.5, 1.5, 0.5);
+        Selection vehicle = util.select().fromTo(5, 1, 4, 5, 1, 5), behind = util.select().position(5, 1, 0);
+        scene.world().showSection(util.select().fromTo(1, 1, 5, 1, 3, 5), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(antenna).placeNearTarget()
+                .text("Put the search radar as high as you can: it sees only what nothing stands in front of");
+        scene.idle(90);
+        scene.overlay().showControls(antenna, Pointing.DOWN, 50).rightClick();
+        scene.overlay().showText(80).attachKeyFrame().pointAt(antenna).placeNearTarget()
+                .text("Right-click opens the display. The radar is silent at first: Space switches it on");
+        scene.idle(60);
+        radiate(scene, radar);
+        scene.idle(40);
+
+        scene.world().showSection(vehicle, Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showLine(PonderPalette.GREEN, antenna, near, 90);
+        scene.overlay().showOutline(PonderPalette.GREEN, vehicle, vehicle, 90);
+        scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.GREEN).pointAt(near).placeNearTarget()
+                .text("Ships, ground vehicles and aircraft all round show as dots, with direction and distance. The mouse wheel changes the scale");
+        scene.idle(110);
+
+        scene.world().showSection(util.select().fromTo(3, 1, 1, 6, 2, 2), Direction.DOWN);
+        scene.idle(5);
+        scene.world().showSection(behind, Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showLine(PonderPalette.RED, antenna, util.vector().of(3.6, 2.5, 2.6), 80);
+        scene.overlay().showText(90).attachKeyFrame().colored(PonderPalette.RED).pointAt(hidden).placeNearTarget()
+                .text("Land hides what is behind it. Submarines under the water are not seen either");
+        scene.idle(100);
+        scene.overlay().showText(110).attachKeyFrame().pointAt(antenna).placeNearTarget()
+                .text("While it radiates, warning receivers hear it from twice its range. Switch it off to hide");
+        scene.idle(120);
+        scene.markAsFinished();
+    }
+
+    static void trackRadar(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("radar_track", "Following targets with a tracking radar");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.85F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos radar = util.grid().at(3, 2, 5), luacuit = util.grid().at(1, 1, 5);
+        Vec3 dish = util.vector().centerOf(radar);
+        Selection first = util.select().fromTo(2, 1, 0, 2, 1, 1);
+        scene.world().showSection(util.select().fromTo(3, 1, 5, 3, 2, 5), Direction.DOWN);
+        scene.idle(15);
+        double far = 4.6;
+        Vec3 left = dish.add(-Math.sin(Math.toRadians(60)) * far * 0.75, 0, -Math.cos(Math.toRadians(60)) * far * 0.75);
+        Vec3 right = dish.add(Math.sin(Math.toRadians(60)) * far * 0.75, 0, -Math.cos(Math.toRadians(60)) * far * 0.75);
+        scene.overlay().showLine(PonderPalette.INPUT, dish, left, 90);
+        scene.overlay().showLine(PonderPalette.INPUT, dish, right, 90);
+        scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.INPUT).pointAt(dish).placeNearTarget()
+                .text("The tracking radar looks only ahead, 60° to each side of its yellow mark. Put it on a turret to turn it");
+        scene.idle(110);
+        scene.overlay().showControls(dish, Pointing.DOWN, 50).rightClick();
+        scene.overlay().showText(70).attachKeyFrame().pointAt(dish).placeNearTarget()
+                .text("Right-click opens the display, Space switches the radar on");
+        scene.idle(50);
+        radiate(scene, radar);
+        scene.idle(30);
+
+        ElementLink<WorldSectionElement> target = scene.world().showIndependentSection(first, Direction.DOWN);
+        scene.idle(10);
+        Vec3 at = util.vector().of(2.5, 1.5, 1);
+        for (int step = 0; step < 6; step++) {
+            scene.world().moveSection(target, new Vec3(0.4, 0, 0), 15);
+            scene.overlay().showLine(PonderPalette.GREEN, dish, at.add(0.4 * step + 0.2, 0, 0), 16);
+            if (step == 0) scene.overlay().showText(90).attachKeyFrame().colored(PonderPalette.GREEN).independent(20)
+                    .text("It holds up to 4 targets at once and knows their height and speed");
+            scene.idle(15);
+        }
+        scene.idle(15);
+        scene.overlay().showText(80).attachKeyFrame().independent(20)
+                .text("Click a target in the list of the display to choose it");
+        scene.idle(90);
+        scene.world().showSection(util.select().position(luacuit), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(130).attachKeyFrame().pointAt(util.vector().topOf(luacuit)).placeNearTarget()
+                .text("The bus port gives the chosen target first. A Luacuit reads its position and locks a sight on it with fcs.lock(), if the channel sees the target");
+        scene.idle(140);
+        scene.markAsFinished();
+    }
+
+    static void warner(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("radar_warner", "Being warned of radars");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.85F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos warner = util.grid().at(1, 2, 5), radar = util.grid().at(5, 2, 1);
+        Vec3 ear = util.vector().centerOf(warner), dish = util.vector().centerOf(radar);
+        scene.world().showSection(util.select().fromTo(1, 1, 5, 1, 2, 6), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(ear).placeNearTarget()
+                .text("The receiver only listens. Nobody can find it by that, and it needs no switching on");
+        scene.idle(90);
+        scene.world().showSection(util.select().fromTo(5, 1, 1, 5, 2, 1), Direction.DOWN);
+        scene.idle(15);
+        radiate(scene, radar);
+        scene.overlay().showLine(PonderPalette.OUTPUT, ear, dish, 100);
+        scene.overlay().showControls(ear, Pointing.DOWN, 50).rightClick();
+        scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.OUTPUT).pointAt(ear).placeNearTarget()
+                .text("It hears a radar from twice the range that radar sees at, and beeps. The display shows a line towards it");
+        scene.idle(120);
+        scene.overlay().showLine(PonderPalette.RED, ear, dish, 100);
+        for (int i = 0; i < 5; i++) {
+            scene.effects().emitParticles(ear.add(0, 0.5, 0), scene.effects().simpleParticleEmitter(ParticleTypes.NOTE, Vec3.ZERO), 1, 1);
+            if (i == 0) scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.RED).pointAt(ear).placeNearTarget()
+                    .text("A red line and beeping without a stop: a tracking radar holds this very vehicle, expect a shot");
+            scene.idle(20);
+        }
+        scene.idle(10);
+        scene.world().showSection(util.select().fromTo(2, 1, 3, 4, 3, 3), Direction.DOWN);
+        scene.idle(10);
+        scene.overlay().showText(90).attachKeyFrame().colored(PonderPalette.GREEN).pointAt(util.vector().of(3, 3, 3.5)).placeNearTarget()
+                .text("Get behind land and the radar loses you");
+        scene.idle(100);
+        scene.overlay().showText(100).attachKeyFrame().pointAt(ear).placeNearTarget()
+                .text("The output held of its bus port can set off smoke or anything else by itself");
+        scene.idle(110);
+        scene.markAsFinished();
+    }
+
+    private static void radiate(SceneBuilder scene, BlockPos radar) {
+        scene.world().modifyBlock(radar, state -> state.setValue(RadarBlock.ON, true), false);
+        scene.effects().indicateSuccess(radar);
+    }
+
+    private NavyScenes() {}
+}

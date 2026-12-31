@@ -197,6 +197,43 @@ write("atgm/tubes", 5, 4, {
     (3, 1, 2): IRON, (3, 2, 2): ("minecraft:lever", {"face": "floor", "facing": "north", "powered": "false"}),
     (0, 1, 3): facing("synaxis:cimulink_luacuit", "up"),
 })
+write("atgm/linking", 7, 4, {
+    (1, 1, 4): IRON, (2, 1, 4): IRON, (2, 2, 4): IRON,
+    (1, 2, 4): facing(MA + "sight", "east"),
+    (2, 1, 1): IRON, (2, 2, 1): channel("optics_module"),
+    (5, 1, 3): IRON, (5, 2, 3): (MA + "atgm_tube_kornet", {"facing": "north", "ammo": "1"}),
+    (5, 1, 5): IRON, (5, 2, 5): ("minecraft:lever", {"face": "floor", "facing": "north", "powered": "false"}),
+})
+WATER = ("minecraft:water", {"level": "0"})
+LAND = ("minecraft:stone", {})
+write("navy/torpedo_tube", 7, 4, {
+    **{(x, 1, z): WATER for x in range(7) for z in range(3)},
+    **{(x, 1, z): IRON for x in range(2, 5) for z in range(3, 7)},
+    (3, 2, 4): (MA + "torpedo_tube", {"facing": "north", "ammo": "0"}),
+    (4, 2, 5): ("minecraft:lever", {"face": "floor", "facing": "north", "powered": "false"}),
+})
+write("navy/sonar", 7, 4, {
+    **{(x, y, z): WATER for x in range(7) for y in (1, 2) for z in range(7)},
+    **{(x, 2, z): IRON for x in (1, 5) for z in range(2, 6)},
+    (1, 3, 4): IRON, (5, 3, 4): IRON,
+    (1, 1, 3): facing(MA + "sonar", "north"),
+})
+write("navy/radar_search", 7, 5, {
+    (1, 1, 5): IRON, (1, 2, 5): IRON,
+    (1, 3, 5): facing(MA + "radar_search", "north"),
+    (5, 1, 4): IRON, (5, 1, 5): IRON, (5, 1, 0): IRON,
+    **{(x, y, z): LAND for x in range(3, 7) for y in (1, 2) for z in (1, 2)},
+})
+write("navy/radar_track", 7, 4, {
+    (3, 1, 5): IRON, (3, 2, 5): facing(MA + "radar_track", "north"),
+    (2, 1, 0): IRON, (2, 1, 1): IRON,
+    (1, 1, 5): facing("synaxis:cimulink_luacuit", "up"),
+})
+write("navy/radar_warner", 7, 5, {
+    (1, 1, 5): IRON, (1, 1, 6): IRON, (1, 2, 5): facing(MA + "radar_warner", "north"),
+    (5, 1, 1): IRON, (5, 2, 1): facing(MA + "radar_track", "south"),
+    **{(x, y, 3): LAND for x in range(2, 5) for y in range(1, 4)},
+})
 # the missile behind the breech is loaded, the one over the barrel flies out of it
 write("atgm/gun_launched", 7, 4, {
     (3, 1, 3): IRON,

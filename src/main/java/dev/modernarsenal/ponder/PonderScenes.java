@@ -7,6 +7,7 @@ import dev.modernarsenal.synaxis.cable.Cables;
 import dev.modernarsenal.weapons.WeaponsRegistries;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import dev.modernarsenal.weapons.atgm.launcher.AtgmLaunchers;
+import dev.modernarsenal.weapons.navy.Navy;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import java.util.stream.Stream;
 import dev.modernarsenal.offset.OffsetFeature;
@@ -48,7 +49,15 @@ public final class PonderScenes implements PonderPlugin {
                 .addStoryBoard("machine_gun/pintle", WeaponScenes::machineGun);
         helper.forComponents(WeaponsRegistries.STATION_MG_ITEM.getId()).addStoryBoard("machine_gun/station", WeaponScenes::station);
         helper.forComponents(Stream.concat(Atgm.ROUNDS.stream(), AtgmLaunchers.TUBE_ITEMS.stream().filter(tube -> tube.getId().getPath().startsWith("atgm"))).map(DeferredHolder::getId).toList())
+                .addStoryBoard("atgm/linking", WeaponScenes::linkTube)
                 .addStoryBoard("atgm/tubes", WeaponScenes::tubes);
+        helper.forComponents(ModernArsenal.id("torpedo_tube"), Atgm.STRAIGHT_TORPEDO.getId(), Atgm.ACOUSTIC_TORPEDO.getId())
+                .addStoryBoard("navy/torpedo_tube", NavyScenes::torpedoTube)
+                .addStoryBoard("atgm/linking", WeaponScenes::linkTube);
+        helper.forComponents(Navy.SONAR_ITEM.getId()).addStoryBoard("navy/sonar", NavyScenes::sonar);
+        helper.forComponents(Navy.RADAR_SEARCH.getId()).addStoryBoard("navy/radar_search", NavyScenes::searchRadar);
+        helper.forComponents(Navy.RADAR_TRACK.getId()).addStoryBoard("navy/radar_track", NavyScenes::trackRadar);
+        helper.forComponents(Navy.RADAR_WARNER.getId()).addStoryBoard("navy/radar_warner", NavyScenes::warner);
         helper.forComponents(Stream.concat(Stream.of(ArmorRegistries.ERA_NODE_ITEM), ArmorRegistries.CELLS.stream()).map(DeferredHolder::getId).toList())
                 .addStoryBoard("era", ArmorScenes::placing)
                 .addStoryBoard("era", ArmorScenes::hits);

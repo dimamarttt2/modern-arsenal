@@ -1,6 +1,7 @@
 package dev.modernarsenal.ponder;
 
 import com.simibubi.create.AllItems;
+import com.verr1.synaxis.registry.SynaxisItems;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.OpticsRegistries;
 import dev.modernarsenal.optics.block.LinkType;
@@ -180,6 +181,95 @@ final class WeaponScenes {
         scene.overlay().showText(100).attachKeyFrame().pointAt(side).placeNearTarget()
                 .text("Linked in the machine gun mode of the connector, it follows another channel as that channel's gun");
         scene.idle(110);
+        scene.markAsFinished();
+    }
+
+    /** Every click from an unlinked tube to a hit. */
+    static void linkTube(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("atgm_linking", "Linking an ATGM to a sight");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.9F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos sight = util.grid().at(1, 2, 4), channel = util.grid().at(2, 2, 1), tube = util.grid().at(5, 2, 3), lever = util.grid().at(5, 2, 5);
+        Vec3 screen = util.vector().blockSurface(sight, Direction.WEST, -6 / 16F);
+        Vec3 lens = util.vector().centerOf(channel).add(0, -6 / 16.0, 0);
+        Vec3 side = util.vector().blockSurface(tube, Direction.WEST);
+        ItemStack connector = OpticsRegistries.OPTICS_CONNECTOR.toStack(), cable = SynaxisItems.CONTROLLER_WIRE_CABLE.get().getDefaultInstance();
+        scene.world().showSection(util.select().layersFrom(1).substract(util.select().fromTo(5, 1, 5, 5, 2, 5)), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(80).attachKeyFrame().independent(20)
+                .text("A guided missile needs a loaded tube, an optics channel and a sight");
+        scene.idle(90);
+
+        LinkMarks marks = marks(scene, Vec3.ZERO);
+        run(scene, () -> marks.tool(ConnectorTool.OPTICS));
+        connect(scene, screen, Pointing.UP, () -> marks.sight(sight));
+        scene.overlay().showText(70).attachKeyFrame().pointAt(screen).placeNearTarget()
+                .text("1. Take the connector and right-click the sight");
+        scene.idle(80);
+        connect(scene, lens, Pointing.UP, () -> marks.link(LinkType.MODULE, channel, 1));
+        scene.overlay().showText(70).attachKeyFrame().pointAt(lens).placeNearTarget()
+                .text("2. Right-click the optics channel");
+        scene.idle(80);
+        scene.overlay().showControls(side, Pointing.UP, 60).scroll().whileSneaking().withItem(connector);
+        scene.overlay().showText(90).attachKeyFrame().independent(20)
+                .text("3. Hold Shift and turn the mouse wheel until the line over the hotbar says: weapon");
+        for (LinkType type = LinkType.MODULE.next(); type != LinkType.CANNON; type = type.next()) {
+            LinkType now = type;
+            scene.idle(9);
+            run(scene, () -> marks.mode(now));
+        }
+        scene.idle(9);
+        run(scene, () -> marks.mode(LinkType.CANNON));
+        scene.idle(55);
+        connect(scene, side, Pointing.UP, () -> marks.link(LinkType.CANNON, tube, 1));
+        scene.overlay().showText(70).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("4. Right-click the tube. It is now a weapon of that channel");
+        scene.idle(85);
+        run(scene, marks::clear);
+
+        WireMarks wires = new WireMarks();
+        scene.addInstruction(s -> {
+            wires.clear();
+            s.addElement(wires);
+        });
+        scene.overlay().showControls(lens, Pointing.DOWN, 40).rightClick().withItem(cable);
+        scene.idle(12);
+        run(scene, () -> wires.source(channel, "x+"));
+        scene.overlay().showText(110).attachKeyFrame().pointAt(lens).placeNearTarget()
+                .text("5. The sight does not launch by itself yet. Right-click the channel with the Controller Wire Cable of Synaxis and turn the wheel to b0");
+        scene.idle(45);
+        scene.overlay().showControls(lens, Pointing.DOWN, 40).scroll().withItem(cable);
+        scene.idle(15);
+        run(scene, () -> wires.signal("b0"));
+        scene.idle(60);
+        scene.overlay().showControls(side, Pointing.UP, 40).rightClick().withItem(cable);
+        scene.idle(12);
+        run(scene, () -> wires.wire(tube, Direction.WEST));
+        scene.overlay().showText(90).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("6. Right-click the tube with it. The key for b0 is set in the channel's settings, under Weapons");
+        scene.idle(100);
+        run(scene, wires::clear);
+        scene.world().showSection(util.select().fromTo(lever.below(), lever), Direction.DOWN);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(util.vector().centerOf(lever)).placeNearTarget()
+                .text("Any other redstone pulse next to the tube launches it too");
+        scene.idle(90);
+
+        scene.overlay().showControls(screen, Pointing.UP, 50).rightClick();
+        scene.overlay().showText(80).attachKeyFrame().pointAt(screen).placeNearTarget()
+                .text("7. Right-click the sight, put the crosshair on the target and press the key");
+        scene.idle(70);
+        launcher(scene, tube, AtgmLauncherBlockEntity::unload);
+        backblast(scene, util, tube);
+        scene.idle(25);
+        scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.GREEN).independent(20)
+                .text("Keep the crosshair on the target until it hits: the missile flies to where you look");
+        scene.idle(110);
+        scene.overlay().showText(90).colored(PonderPalette.RED).independent(20)
+                .text("If it flies straight and does not obey, the tube is not linked or nobody looks through the channel");
+        scene.idle(100);
         scene.markAsFinished();
     }
 

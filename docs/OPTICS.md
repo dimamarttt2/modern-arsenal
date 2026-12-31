@@ -506,6 +506,7 @@ interface GunKinematics {
 
 **Описания предметов по Shift (0.35.0):** `client/ItemTooltips` даёт каждому предмету мода описание в стиле Create, если в языковом файле есть `<предмет>.tooltip.summary` (и `conditionN`/`behaviourN`). У каждого — что делает и короткая отсылка, на обоих языках.
 
+0.53.0: `atgm/linking` (привязка ПТУР по шагам, `WeaponScenes.linkTube`), торпедный аппарат, гидролокатор, РЛС и СПО (`NavyScenes`).
 
 ### Бинокль (2026-12-08)
 
