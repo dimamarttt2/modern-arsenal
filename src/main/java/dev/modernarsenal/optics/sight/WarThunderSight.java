@@ -43,6 +43,8 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
     private static final double RADIAN = 180 / Math.PI;
     /** How far the scale has gone up: with the aim in the middle of the screen, by the drop at the range set. */
     private static final String SET = "or(drop(range),0)", MOVED = "(sight_view=='impact'?" + SET + ":0)";
+    /** A scale growing upwards comes down to a line that itself goes down in 'rising'. */
+    private static final String MOVED_UP = "(" + MOVED + "+(sight_view=='rising'?2*" + SET + ":0))";
     private static final String SIDE_MOVED = "(sight_view=='impact'?or(side(range),0):0)";
     private static final Set<String> SILENT = Set.of("matchExpClass");
     private static final Set<String> DRAWN = Set.of("crosshair_distances", "crosshair_hor_ranges", "ballistics", "drawLines", "drawCircles", "drawTexts", "drawQuads");
@@ -55,7 +57,8 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
         // some files keep the whole sight in one named block
         if (root.blocks.size() == 1 && !DRAWN.contains(root.blocks.getFirst().name) && root.params.isEmpty()) root = root.blocks.getFirst();
         if (root.blocks.stream().noneMatch(b -> DRAWN.contains(b.name)) && !root.has("drawCentralLineVert") && !root.has("drawCentralLineHorz"))
-            throw new IllegalArgumentException("not a War Thunder sight");
+            throw new IllegalArgumentException(root.has("crosshair")
+                    ? "only a vehicle's settings, the sight itself is " + root.text("crosshair", "") + ".blk" : "not a War Thunder sight");
         return new Converter(root, zoom == null ? ZOOM : zoom, palette).run();
     }
 
@@ -190,7 +193,7 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
             double left = -pos[0];
             for (double[] d : distances) {
                 String r = num(d[0]);
-                String y = (up ? "0-" : "") + "(" + at(drop, r) + (moves ? "-" + MOVED : "") + ")";
+                String y = (up ? "0-" : "") + "(" + at(drop, r) + (moves ? "-" + (up ? MOVED_UP : MOVED) : "") + ")";
                 String x = "(" + at(side, r) + (moves ? "-" + SIDE_MOVED : "") + ")";
                 double more = d[1] != 0 ? shift * size[1] : 0;
                 double from = left - more / 2 - Math.max(0, d[2]), to = left + size[0] + more / 2 + Math.max(0, -d[2]);
