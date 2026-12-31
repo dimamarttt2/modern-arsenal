@@ -1,5 +1,6 @@
 package dev.modernarsenal.optics.client;
 
+import com.mojang.logging.LogUtils;
 import dev.modernarsenal.optics.SightReticle;
 import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity.Crew;
@@ -7,6 +8,7 @@ import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
@@ -27,7 +29,7 @@ import java.util.function.IntConsumer;
 /**
  * The choice of a channel's sight: a searched list on the left, the sight under the mouse or the chosen one drawn on
  * the right as the eyepiece shows it, at each of its magnifications. Its second tab goes through the player's own
- * sight files; a file dropped on the window is copied there.
+ * sight files; a file dropped on the window is copied there, one chosen in the system's window is shown first.
  */
 public final class SightPickerScreen extends Screen {
 
@@ -47,6 +49,11 @@ public final class SightPickerScreen extends Screen {
     /** The tab of the player's files is open, at this folder of theirs. */
     private boolean files;
     private String folder = "";
+    /** The system's window is open; one at a time. */
+    private static boolean asking;
+    /** The link of a file chosen outside the sights folder. */
+    private String outside = "";
+    private Button browse, add, open;
     private final List<Entry> all = new ArrayList<>();
     private final List<Entry> shown = new ArrayList<>();
     private Entry selected;
@@ -121,7 +128,7 @@ public final class SightPickerScreen extends Screen {
     }
 
     private int previewWidth() {
-        return Math.min(left() + panelWidth() - PAD - previewLeft(), (panelHeight() - HEAD - 70) * 16 / 9);
+        return Math.min(left() + panelWidth() - PAD - previewLeft(), (panelHeight() - HEAD - (files ? 92 : 70)) * 16 / 9);
     }
 
     private int previewHeight() {
@@ -147,8 +154,14 @@ public final class SightPickerScreen extends Screen {
                 .bounds(right - 164, y, 80, 18).build());
         addRenderableWidget(Button.builder(CommonComponents.GUI_CANCEL, b -> onClose()).bounds(right - 80, y, 80, 18).build());
         if (files) {
-            addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.open_folder"), b -> openFolder())
-                    .bounds(previewLeft(), y, 100, 18).build());
+            int wide = (right - previewLeft() - 4) / 2, second = previewLeft() + wide + 4;
+            browse = addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.browse"), b -> browse())
+                    .bounds(previewLeft(), y - 22, wide, 18).build());
+            add = addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.add"), b -> addOutside())
+                    .bounds(second, y - 22, wide, 18).build());
+            open = addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.picker.open_folder"), b -> openFolder())
+                    .bounds(second, y - 22, wide, 18).build());
+            buttons();
         }
         filter();
         scroll = Mth.clamp(shown.indexOf(selected) - visible() / 2, 0, Math.max(0, shown.size() - visible()));
@@ -157,6 +170,54 @@ public final class SightPickerScreen extends Screen {
     private void tab(boolean toFiles) {
         files = toFiles;
         rebuildWidgets();
+    }
+
+    private void buttons() {
+        browse.active = !asking;
+        add.visible = isOutside();
+        open.visible = !add.visible;
+    }
+
+    private boolean isOutside() {
+        return !outside.isEmpty() && selected.link.equals(outside);
+    }
+
+    private void browse() {
+        asking = true;
+        SightFiles.ask(Component.translatable("optics.modernarsenal.picker.browse_title").getString(),
+                Component.translatable("optics.modernarsenal.picker.browse_kinds").getString()).whenComplete((file, failure) -> minecraft.execute(() -> {
+            asking = false;
+            if (failure != null) {
+                LogUtils.getLogger().warn("Cannot open the system's file window", failure);
+                failed("optics.modernarsenal.picker.browse_failed", "");
+            }
+            if (file == null || minecraft.screen != this) return;
+            if (!SightFiles.isSight(file)) {
+                failed("optics.modernarsenal.picker.not_sight", file.getFileName().toString());
+                return;
+            }
+            String link = SightFiles.link(file);
+            outside = file.startsWith(SightFiles.root()) ? "" : link;
+            selected = fileEntry(link);
+            step = 0;
+        }));
+    }
+
+    /** Copies the file chosen outside into the open folder and selects the copy; false when it could not. */
+    private boolean addOutside() {
+        String added = SightFiles.add(List.of(Path.of(outside)), folder);
+        if (added == null) {
+            failed("optics.modernarsenal.picker.add_failed", leaf(outside));
+            return false;
+        }
+        outside = "";
+        selected = fileEntry(added);
+        rebuildWidgets();
+        return true;
+    }
+
+    private void failed(String key, String file) {
+        SystemToast.add(minecraft.getToasts(), SystemToast.SystemToastId.PERIODIC_NOTIFICATION, Component.translatable(key), Component.literal(file));
     }
 
     private void openFolder() {
@@ -239,7 +300,7 @@ public final class SightPickerScreen extends Screen {
 
     private void apply() {
         if (enter(selected)) return;
-        if (selected.folder != null) return;
+        if (selected.folder != null || isOutside() && !addOutside()) return;
         if (selected.value == SightReticle.CUSTOM.ordinal() && selected.reticle == SightReticle.CUSTOM
                 && !selected.link.isEmpty() && !selected.link.equals(custom)) chooseFile.accept(selected.link);
         if (selected.value != current) choose.accept(selected.value);
@@ -322,6 +383,7 @@ public final class SightPickerScreen extends Screen {
             large(g);
             return;
         }
+        if (files) buttons();
         super.render(g, mouseX, mouseY, partialTick);
         g.drawString(font, title, left() + PAD, top() + 7, ACCENT);
         Entry hovered = entryAt(mouseX, mouseY);
@@ -355,7 +417,7 @@ public final class SightPickerScreen extends Screen {
         if (!entry.vehicles.isEmpty()) about.addAll(font.split(Component.literal(entry.vehicles), w));
         about.addAll(font.split(entry.group, w));
         for (FormattedCharSequence text : about) {
-            if (line > top() + panelHeight() - PAD - 30) break;
+            if (line > top() + panelHeight() - PAD - (files ? 52 : 30)) break;
             g.drawString(font, text, x, line, TEXT);
             line += LINE;
         }
