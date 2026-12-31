@@ -159,7 +159,6 @@ public final class ManagerScreen extends Screen {
         EditBox box = new EditBox(font, x + 1, y, w - 2, 16, Component.translatable("optics.modernarsenal.manager.name"));
         box.setMaxLength(OpticsModuleBlockEntity.MAX_NAME);
         if (before != null) box.setValue(before.getValue());
-        box.moveCursorToStart(false);
         return addRenderableWidget(box);
     }
 
@@ -179,7 +178,9 @@ public final class ManagerScreen extends Screen {
         String now = name == null ? "" : name;
         if ((all || !box.isFocused()) && !box.getValue().equals(now)) {
             box.setValue(now);
+            // the box keeps its old scroll: from the start again, so the end of the name fills it
             box.moveCursorToStart(false);
+            box.moveCursorToEnd(false);
         }
     }
 

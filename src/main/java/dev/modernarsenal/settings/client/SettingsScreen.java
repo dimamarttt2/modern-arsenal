@@ -802,8 +802,11 @@ public final class SettingsScreen extends Screen {
             g.fill(x + 1, y + 3, right - 1, y + ROW - 3, FIELD);
             box.setPosition(x + 4, y + 6);
             box.setWidth(right - x - 8);
-            // a box not typed into shows the beginning; only now it knows its width
-            if (!box.isFocused()) box.moveCursorToStart(false);
+            // a box not typed into ends where its text ends, filled to the left; only now it knows its width
+            if (!box.isFocused()) {
+                box.moveCursorToStart(false);
+                box.moveCursorToEnd(false);
+            }
             box.render(g, mouseX, mouseY, partialTick);
         }
     }
