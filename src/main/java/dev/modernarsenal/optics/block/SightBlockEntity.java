@@ -1,5 +1,7 @@
 package dev.modernarsenal.optics.block;
 
+import dev.modernarsenal.optics.net.LoaderPacket;
+import net.minecraft.world.entity.player.Player;
 import com.verr1.synaxis.content.blocks.kinetic.resistor.KineticResistorBlockEntity;
 import com.verr1.synaxis.content.blocks.motor.AbstractDynamicMotorBlockEntity;
 import com.verr1.synaxis.foundation.cimulink.core.component.ComponentSchema;
@@ -779,5 +781,11 @@ public class SightBlockEntity extends OffsetBlockEntity {
                 }
             }
         }
+    }
+
+    /** As far as its window opens, not only Create's 8 blocks. */
+    @Override
+    public boolean canPlayerUse(Player player) {
+        return super.canPlayerUse(player) || LoaderPacket.near(player, worldPosition);
     }
 }

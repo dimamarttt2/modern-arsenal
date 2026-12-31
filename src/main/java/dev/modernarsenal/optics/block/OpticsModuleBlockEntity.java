@@ -49,6 +49,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -56,6 +57,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import java.util.ArrayList;
+import dev.modernarsenal.optics.net.LoaderPacket;
 import dev.modernarsenal.optics.net.ManagerPacket;
 import net.minecraft.util.StringUtil;
 import net.minecraft.nbt.ListTag;
@@ -952,6 +954,12 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     void setSight(BlockPos pos) {
         sight = pos == null ? null : pos.immutable();
         changed();
+    }
+
+    /** Create's 8 blocks, or beside the sight: its window opens these settings from there. */
+    @Override
+    public boolean canPlayerUse(Player player) {
+        return super.canPlayerUse(player) || sightEntity().filter(s -> LoaderPacket.near(player, s.getBlockPos())).isPresent();
     }
 
     private Optional<SightBlockEntity> sightEntity() {

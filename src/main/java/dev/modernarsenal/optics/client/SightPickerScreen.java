@@ -78,8 +78,7 @@ public final class SightPickerScreen extends Screen {
         this.choose = choose;
         this.custom = custom;
         this.chooseFile = chooseFile;
-        boolean own = current == SightReticle.CUSTOM.ordinal() && !custom.isBlank()
-                && Files.isRegularFile(SightFiles.root().resolve(custom.split("\\|")[0].strip()));
+        boolean own = current == SightReticle.CUSTOM.ordinal() && !custom.isBlank() && SightFiles.has(custom);
         files = browse || own;
         if (own && custom.lastIndexOf('/') > 0) folder = custom.substring(0, custom.lastIndexOf('/'));
         for (int value : values) {
@@ -227,7 +226,15 @@ public final class SightPickerScreen extends Screen {
         } catch (IOException ignored) {
             // the system says what is wrong when it opens
         }
-        Util.getPlatform().openPath(at);
+        // a folder open already would stay behind the game
+        if (Util.getPlatform() == Util.OS.WINDOWS) {
+            try {
+                new ProcessBuilder("explorer.exe", at.toString()).start();
+            } catch (IOException e) {
+                Util.getPlatform().openPath(at);
+            }
+        } else Util.getPlatform().openPath(at);
+        if (minecraft.getWindow().isFullscreen()) GLFW.glfwIconifyWindow(minecraft.getWindow().getWindow());
     }
 
     private void filter() {

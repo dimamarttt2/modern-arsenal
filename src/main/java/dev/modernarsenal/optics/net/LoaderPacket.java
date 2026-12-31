@@ -9,6 +9,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
@@ -40,7 +41,7 @@ public record LoaderPacket(BlockPos module, int number, boolean raise) implement
     }
 
     /** The player is alive and by the block, on whatever body it rides; its chunk is loaded. */
-    static boolean near(ServerPlayer player, BlockPos pos) {
+    public static boolean near(Player player, BlockPos pos) {
         if (!player.isAlive() || !player.level().hasChunkAt(pos)) return false;
         Vec3 at = Vec3.atCenterOf(pos);
         SubLevel body = Sable.HELPER.getContaining(player.level(), pos);

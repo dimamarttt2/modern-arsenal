@@ -9,6 +9,7 @@ import org.lwjgl.util.tinyfd.TinyFileDialogs;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -22,6 +23,15 @@ final class SightFiles {
 
     static Path root() {
         return FMLPaths.GAMEDIR.get().resolve("modernarsenal/sights");
+    }
+
+    /** The link is a file of the sights folder: a web address is no path at all. */
+    static boolean has(String link) {
+        try {
+            return Files.isRegularFile(root().resolve(link.split("\\|")[0].strip()));
+        } catch (InvalidPathException e) {
+            return false;
+        }
     }
 
     static boolean isSight(Path file) {
