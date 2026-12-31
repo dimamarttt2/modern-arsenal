@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "B": {
+      "tag": "c:plates/brass"
+    },
+    "N": {
+      "tag": "c:plates/copper"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "C": {
+      "item": "create:brass_casing"
+    },
+    "S": {
+      "item": "create:shaft"
+    }
+  },
+  "pattern": [
+    "BBB",
+    "NTN",
+    "CSC"
+  ],
+  "result": {
+    "id": "modernarsenal:radar_search",
+    "count": 1
+  }
+}

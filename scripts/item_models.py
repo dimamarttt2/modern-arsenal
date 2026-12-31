@@ -389,6 +389,46 @@ def sonar():
     return els
 
 
+def radar_search():
+    """The pedestal of a navigation radar: a flange, the drive's housing with its cooling ribs, the neck."""
+    els = [box([3, 0, 3], [13, 1, 13], "steel_dk"), box([4, 1, 4], [12, 6.4, 12], "white"), box([4.6, 6.4, 4.6], [11.4, 7.2, 11.4], "grey")]
+    els += [box([x - 0.4, 0.9, z - 0.4], [x + 0.4, 1.5, z + 0.4], "steel") for x in (3.6, 12.4) for z in (3.6, 12.4)]
+    els += [box([11.9, y, 5], [12.4, y + 0.6, 11], "grey") for y in (2, 3.2, 4.4)]
+    els += [box([6.4, 7.2, 6.4], [9.6, 11, 9.6], "grey"), box([6.6, 2.2, 3.7], [9.4, 5, 4.1], "steel_dk"), box([7.2, 1.2, 3.6], [8.8, 1.9, 4.05], "yellow")]
+    return els
+
+
+def radar_search_antenna():
+    """The slotted bar that turns: a white shell, the dark window it radiates through, end caps; its face to the north."""
+    els = [box([-5, 12, 6.2], [21, 15, 9.6], "white"), box([-4.4, 12.5, 5.8], [20.4, 14.5, 6.3], "black")]
+    els += [box([x, 11.8, 6], [x + 0.8, 15.2, 9.8], "steel_dk") for x in (-5.8, 21)]
+    els += [box([6, 11, 6.5], [10, 12.1, 10], "steel_dk"), box([5, 12.6, 9.5], [11, 14.4, 10.6], "grey")]
+    return els
+
+
+def radar_track():
+    """A dish on a yoke: the turntable, two arms, a shallow bowl of rings with its feed on three struts, the box behind."""
+    els = [box([3, 0, 3], [13, 1.2, 13], "steel_dk"), box([4.4, 1.2, 4.4], [11.6, 3, 11.6], "grey")]
+    els += [box([x, 3, 6.6], [x + 1.4, 11, 10.4], "white") for x in (1.4, 13.2)] + [box([1.4, 2, 6.6], [14.6, 3.4, 10.4], "white")]
+    els += cyl(8, 9.5, 5.2, 6, 6.3, "white") + cyl(8, 9.5, 6, 7, 5.6, "white") + cyl(8, 9.5, 7, 8, 4, "grey")
+    els += cyl(8, 9.5, 5.05, 5.2, 5.6, "steel_md") + cyl(8, 9.5, 4.9, 5.05, 4.6, "white")
+    els += cyl(8, 9.5, 2.2, 3.6, 0.9, "black") + cyl(8, 9.5, 3.6, 4.9, 0.4, "steel_dk")
+    els += [box([5, 6.8, 8], [11, 12.2, 11.4], "steel_md"), box([2.8, 8.7, 7.6], [13.2, 10.3, 9.2], "steel_dk")]
+    els += [box([7.2, 0.4, 2.8], [8.8, 1, 3.05], "yellow")]
+    return els
+
+
+def radar_warner():
+    """A receiver on a short mast: a box with a black spiral antenna on each side."""
+    els = [box([5.6, 0, 5.6], [10.4, 0.8, 10.4], "steel_dk"), box([7, 0.8, 7], [9, 5.2, 9], "steel_md"),
+           box([4.2, 5.2, 4.2], [11.8, 10.2, 11.8], "white"), box([4.8, 10.2, 4.8], [11.2, 10.9, 11.2], "grey")]
+    for f, t in (([5.8, 5.9, 3.7], [10.2, 9.5, 4.2]), ([5.8, 5.9, 11.8], [10.2, 9.5, 12.3]),
+                 ([3.7, 5.9, 5.8], [4.2, 9.5, 10.2]), ([11.8, 5.9, 5.8], [12.3, 9.5, 10.2])):
+        els.append(box(f, t, "black"))
+    els += [box([7, 5.3, 3.9], [9, 5.8, 4.25], "yellow")]
+    return els
+
+
 def torpedo_cover():
     return cyl(8, 8, -16.5, -16.3, 4.6, "red")
 
@@ -808,6 +848,11 @@ MODELS = {
     "block/torpedo_tube": (torpedo_tube, DISPLAY_TUBE),
     "block/torpedo_tube_loaded": (lambda: torpedo_tube() + torpedo_cover(), DISPLAY_TUBE),
     "block/sonar": (sonar, DISPLAY_SIGHT),
+    "block/radar_search": (radar_search, None),
+    "block/radar_search_antenna": (radar_search_antenna, None),
+    "block/radar_search_whole": (lambda: radar_search() + radar_search_antenna(), DISPLAY_SIGHT),
+    "block/radar_track": (radar_track, DISPLAY_SIGHT),
+    "block/radar_warner": (radar_warner, DISPLAY_SIGHT),
     "block/sight": (sight, DISPLAY_SIGHT),
     "block/full_mount": (full_mount, DISPLAY),
     "block/vertical_mount": (vertical_mount, DISPLAY),
@@ -826,6 +871,9 @@ for _kind in SINGLES:
 EXTRA = {
     "item/torpedo_tube": {"parent": "modernarsenal:block/torpedo_tube_loaded"},
     "item/sonar": {"parent": "modernarsenal:block/sonar"},
+    "item/radar_search": {"parent": "modernarsenal:block/radar_search_whole"},
+    "item/radar_track": {"parent": "modernarsenal:block/radar_track"},
+    "item/radar_warner": {"parent": "modernarsenal:block/radar_warner"},
     "item/sight": {"parent": "modernarsenal:block/sight"},
     "item/full_mount": {"parent": "modernarsenal:block/full_mount"},
     "item/vertical_mount": {"parent": "modernarsenal:block/vertical_mount"},
@@ -846,7 +894,7 @@ BLOCKSTATES = {
     "full_mount": {"variants": {"": {"model": "modernarsenal:block/full_mount"}}},
     "vertical_mount": {"variants": {"": {"model": "modernarsenal:block/vertical_mount"}}},
 } | {k: {"variants": {f"facing={d}": {"model": f"modernarsenal:block/{k}"} | ({"y": y} if y else {})
-                      for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}} for k in ("sight", "sonar")
+                      for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}} for k in ("sight", "sonar", "radar_search", "radar_track", "radar_warner")
 } | {f"atgm_tube_{k}": facing_parts([(f"atgm_tube_{k}", {"ammo": "0"}), (f"atgm_tube_{k}_loaded", {"ammo": "1"})])
      for k in SINGLES}
 
@@ -925,6 +973,7 @@ ASSEMBLIES = [
     ["item/tool/binoculars", "item/tool/binoculars_wheel"],
     ["item/tool/optics_adjuster", "item/tool/optics_adjuster_dial"],
     ["item/tool/optics_connector", "item/tool/optics_connector_jaw_l", "item/tool/optics_connector_jaw_r"],
+    ["block/radar_search", "block/radar_search_antenna"],
 ] + [[f"entity/atgm_missile_{k}"] for k in ("kornet", "konkurs", "tow2a", "ataka", "spike", "spike_er", "torpedo_straight", "torpedo_acoustic")]
 
 

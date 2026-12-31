@@ -7,7 +7,7 @@ import net.minecraft.client.gui.screens.Screen;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.verr1.synaxis.api.camera.ViewSources;
 import dev.modernarsenal.optics.OpticsRegistries;
-import dev.modernarsenal.weapons.navy.Navy;
+import dev.modernarsenal.weapons.navy.client.RadarRenderer;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -71,8 +71,7 @@ public final class OpticsClient {
                 e.registerBlockEntityRenderer(OpticsRegistries.OPTICS_MODULE_BE.get(), OpticsModuleRenderer::new));
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerBlockEntityRenderer(OpticsRegistries.LASER_RECEIVER_BE.get(), PartRenderer::new));
-        modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
-                e.registerBlockEntityRenderer(Navy.SONAR_BE.get(), PartRenderer::new));
+        RadarRenderer.init(modBus);
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->
                 e.registerBlockEntityRenderer(OpticsRegistries.SIGHT_BE.get(), PartRenderer::new));
         modBus.addListener((FMLClientSetupEvent e) ->

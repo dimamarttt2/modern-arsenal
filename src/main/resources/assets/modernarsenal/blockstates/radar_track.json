@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modernarsenal:block/radar_track"
+    },
+    "facing=east": {
+      "model": "modernarsenal:block/radar_track",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modernarsenal:block/radar_track",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modernarsenal:block/radar_track",
+      "y": 270
+    }
+  }
+}

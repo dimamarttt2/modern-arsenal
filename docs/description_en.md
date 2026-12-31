@@ -33,7 +33,7 @@
 - Ponder guides for most functional blocks and tools.
 
 **Navy**
-- Torpedo tube, straight-running and homing torpedoes, sonar.
+- Torpedo tube, straight-running and homing torpedoes, sonar, search and tracking radars, radar warning receiver.
 
 **For programmers**
 - Sights, guns, launchers, sonar and suspension are on the Synaxis bus: Luacuit, Cimulink, control chair.

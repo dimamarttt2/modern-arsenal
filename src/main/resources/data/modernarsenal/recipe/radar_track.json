@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "N": {
+      "tag": "c:plates/copper"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "P": {
+      "item": "create:precision_mechanism"
+    },
+    "A": {
+      "tag": "modernarsenal:era/armor_plate"
+    },
+    "C": {
+      "item": "create:brass_casing"
+    }
+  },
+  "pattern": [
+    "NNN",
+    "TPT",
+    "ACA"
+  ],
+  "result": {
+    "id": "modernarsenal:radar_track",
+    "count": 1
+  }
+}

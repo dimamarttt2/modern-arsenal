@@ -25,6 +25,9 @@ public final class MAConfig {
     public static final ModConfigSpec.IntValue SHELL_LOAD_AHEAD_TICKS;
     public static final ModConfigSpec.BooleanValue REALISTIC_ARMOR;
     public static final ModConfigSpec.BooleanValue SOLID_PARTS;
+    public static final ModConfigSpec.BooleanValue RADAR_ENABLED;
+    public static final ModConfigSpec.DoubleValue RADAR_SEARCH_RANGE;
+    public static final ModConfigSpec.DoubleValue RADAR_TRACK_RANGE;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -80,6 +83,17 @@ public final class MAConfig {
         SOLID_PARTS = server
                 .comment("Channels, tubes and machine guns are solid where they are drawn, for players and for Sable bodies. Off = nothing collides with them.")
                 .define("solidParts", true);
+        server.pop();
+        server.push("radar");
+        RADAR_ENABLED = server
+                .comment("Radars work. Off = none can be switched on, for events where they are banned.")
+                .define("enabled", true);
+        RADAR_SEARCH_RANGE = server
+                .comment("How far a search radar sees a large vehicle, blocks. Small ones are seen from closer, receivers hear the radar from twice as far.")
+                .defineInRange("searchRange", 8000.0, 100.0, 30000.0);
+        RADAR_TRACK_RANGE = server
+                .comment("The same for a tracking radar.")
+                .defineInRange("trackRange", 5000.0, 100.0, 30000.0);
         server.pop();
         SERVER_SPEC = server.build();
     }
