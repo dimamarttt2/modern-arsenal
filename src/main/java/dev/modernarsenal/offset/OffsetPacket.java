@@ -2,6 +2,7 @@ package dev.modernarsenal.offset;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import dev.modernarsenal.ModernArsenal;
+import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
@@ -21,6 +22,9 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 public record OffsetPacket(int entity, BlockPos module, int x, int y, int z, Quaternionf turn,
                            int piece) implements CustomPacketPayload {
 
+    /** The {@code piece} that stands for an optics channel's viewpoint: its shift from the lens. */
+    public static final int EYE = -2;
+
     /** The player has to stand near the part to move it. */
     private static final double MAX_DISTANCE = 24.0;
 
@@ -29,7 +33,7 @@ public record OffsetPacket(int entity, BlockPos module, int x, int y, int z, Qua
             StreamCodec.ofMember(OffsetPacket::write, OffsetPacket::new);
 
     private OffsetPacket(FriendlyByteBuf buf) {
-        this(buf.readVarInt(), buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readQuaternion(), buf.readVarInt() - 1);
+        this(buf.readVarInt(), buf.readBlockPos(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readQuaternion(), buf.readVarInt() - 2);
     }
 
     private void write(FriendlyByteBuf buf) {
@@ -39,7 +43,7 @@ public record OffsetPacket(int entity, BlockPos module, int x, int y, int z, Qua
         buf.writeVarInt(y);
         buf.writeVarInt(z);
         buf.writeQuaternion(turn);
-        buf.writeVarInt(piece + 1);
+        buf.writeVarInt(piece + 2);
     }
 
     @Override
@@ -64,7 +68,9 @@ public record OffsetPacket(int entity, BlockPos module, int x, int y, int z, Qua
         SubLevel body = Sable.HELPER.getContaining(level, packet.module);
         if (body != null) at = body.logicalPose().transformPosition(at);
         if (player.position().distanceToSqr(at) > MAX_DISTANCE * MAX_DISTANCE) return;
-        if (packet.piece < 0) module.setPose(packet.x, packet.y, packet.z, packet.turn);
+        if (packet.piece == EYE) {
+            if (module instanceof OpticsModuleBlockEntity channel) channel.setEyeShift(packet.x, packet.y, packet.z);
+        } else if (packet.piece < 0) module.setPose(packet.x, packet.y, packet.z, packet.turn);
         else if (module instanceof Assembly assembly) assembly.setPiece(packet.piece, packet.x, packet.y, packet.z, packet.turn);
     }
 }

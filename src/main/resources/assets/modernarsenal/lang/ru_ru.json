@@ -168,6 +168,7 @@
   "optics.modernarsenal.ui.gaze_group.tooltip": "0 — свой взгляд у канала. Каналы с одинаковой группой 1–20 делят взгляд и наводятся вместе: смотришь в один — остальные кладут стволы в ту же точку",
   "item.modernarsenal.optics_adjuster": "Юстировочный ключ",
   "optics.modernarsenal.adjuster.pick": "ПКМ по прицелу, каналу оптики или пулемёту — выбрать (видно сквозь блоки)",
+  "optics.modernarsenal.adjuster.eye": "Точка обзора от линзы: %s %s %s px",
   "optics.modernarsenal.adjuster.offset": "Смещение: X %s  Y %s  Z %s (пикс.) · Поворот: X %s°  Y %s°  Z %s°",
   "optics.modernarsenal.adjuster.hint": "ЛКМ по стрелке — тянуть, по кольцу — вращать (Shift — по 1°) · Shift + ПКМ — сброс · ПКМ мимо — снять выбор",
   "optics.modernarsenal.ui.zoom_time": "Время смены кратности",

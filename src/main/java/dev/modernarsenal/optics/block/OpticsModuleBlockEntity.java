@@ -334,14 +334,42 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         return "Optics";
     }
 
+    /** The viewpoint's shift from the lens in 1/16, along the body's axes, as the adjuster left it. */
+    private int eyeX;
+    private int eyeY;
+    private int eyeZ;
+
+    /** Never farther from the block than the channel itself could be put. */
+    public int[] eyeShift() {
+        return new int[]{within(offsetX(), eyeX), within(offsetY(), eyeY), within(offsetZ(), eyeZ)};
+    }
+
+    private static int within(int offset, int shift) {
+        return Mth.clamp(offset + shift, -MAX_OFFSET, MAX_OFFSET) - offset;
+    }
+
+    public void setEyeShift(int x, int y, int z) {
+        eyeX = within(offsetX(), x);
+        eyeY = within(offsetY(), y);
+        eyeZ = within(offsetZ(), z);
+        setChanged();
+        if (level != null && !level.isClientSide) sendData();
+    }
+
     public Vec3 eyeLocal() {
         return eyeLocal(1);
     }
 
-    /** Camera point in the body's block space: the front of the lens. */
+    /** Camera point in the body's block space: the front of the lens, or as far from it as the adjuster shifted it. */
     public Vec3 eyeLocal(float partialTick) {
+        return eyeLocal(eyeShift(), partialTick);
+    }
+
+    /** The camera point with another shift, as the adjuster previews it. */
+    public Vec3 eyeLocal(int[] shift, float partialTick) {
         Vector3f forward = view(partialTick).transform(new Vector3f(0, 0, -1));
-        return centerLocal(partialTick).add(forward.x * FRONT, forward.y * FRONT, forward.z * FRONT);
+        Vec3 offset = carried(restOffset().add(shift[0] / 16.0, shift[1] / 16.0, shift[2] / 16.0), partialTick);
+        return Vec3.atCenterOf(worldPosition).add(offset).add(forward.x * FRONT, forward.y * FRONT, forward.z * FRONT);
     }
 
     /**
@@ -1753,6 +1781,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
+        tag.putIntArray("eye", new int[]{eyeX, eyeY, eyeZ});
         tag.putString("opticsType", opticsType);
         tag.putDouble("sensitivity", sensitivity);
         tag.putDouble("yawRate", yawRate);
@@ -1819,6 +1848,10 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
+        int[] eye = tag.getIntArray("eye");
+        eyeX = eye.length == 3 ? eye[0] : 0;
+        eyeY = eye.length == 3 ? eye[1] : 0;
+        eyeZ = eye.length == 3 ? eye[2] : 0;
         if (tag.contains("opticsType")) opticsType = tag.getString("opticsType");
         sensitivity = tag.contains("sensitivity") ? tag.getDouble("sensitivity") : 1.0;
         yawRate = tag.contains("yawRate") ? tag.getDouble("yawRate") : DEFAULT_YAW_RATE;

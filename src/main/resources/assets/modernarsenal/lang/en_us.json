@@ -168,6 +168,7 @@
   "optics.modernarsenal.ui.gaze_group.tooltip": "0 is the channel's own gaze. Channels with the same group 1-20 share the gaze and aim together: looking through one, the others aim their guns at the same point",
   "item.modernarsenal.optics_adjuster": "Adjusting Wrench",
   "optics.modernarsenal.adjuster.pick": "Right-click a sight, optics channel or machine gun to select it (works through blocks)",
+  "optics.modernarsenal.adjuster.eye": "Viewpoint from the lens: %s %s %s px",
   "optics.modernarsenal.adjuster.offset": "Offset: X %s  Y %s  Z %s (px) · Rotation: X %s°  Y %s°  Z %s°",
   "optics.modernarsenal.adjuster.hint": "Left-click an arrow to drag, a ring to turn (Shift: by 1°) · Shift + right-click: reset · right-click away: deselect",
   "optics.modernarsenal.ui.zoom_time": "Magnification switch time",

@@ -10,6 +10,7 @@ import dev.modernarsenal.offset.OffsetBlock;
 import dev.modernarsenal.offset.OffsetFeature;
 import dev.modernarsenal.offset.OffsetBlockEntity;
 import dev.modernarsenal.offset.OffsetPacket;
+import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -50,6 +51,8 @@ import java.util.function.UnaryOperator;
  * right-click puts it back to the centre, unturned.
  * A second right-click on a selected assembly (a tube bundle) picks one of its pieces, moved in the assembly's frame.
  * Arrows run along the axes of the body the module stands on and are drawn over everything.
+ * An optics channel selected, the small cube at its lens is its viewpoint: right-click picks it and the arrows shift
+ * the camera away from the channel, which can then hide under decor.
  * Parts carried by a contraption (a coaxial gun on a CBC barrel) are picked and moved the same way, in its block space.
  */
 public final class AdjusterClient {
@@ -64,6 +67,8 @@ public final class AdjusterClient {
     private static final float THICK = 1 / 32F;
     private static final int[] AXIS_COLOR = {0xE84848, 0x4CD84C, 0x4C8CF0};
     private static final int HOT = 0xFFE040;
+    private static final int EYE_COLOR = 0x40E0FF;
+    private static final double EYE_HALF = 1.5 / 16;
     private static final float HOME_THICK = 1 / 160F;
     private static final int HOME_ALPHA = 80;
     private static final int SEND_INTERVAL_MS = 50;
@@ -139,24 +144,46 @@ public final class AdjusterClient {
 
     /** The frame a part's offset runs in: the body's (turned with what carries the part), or the turned assembly's for a piece of it. */
     private static Quaternionf frame(OffsetBlockEntity module, Part part) {
-        return part.piece < 0 ? module.carried(new Quaternionf(), 1) : turn(module);
+        return part.piece >= 0 ? turn(module) : module.carried(new Quaternionf(), 1);
     }
 
     private static Vec3 centre(OffsetBlockEntity module, Part part) {
+        if (part.piece == OffsetPacket.EYE) return eyePoint(module, position(module, part));
         Vec3 centre = module.getBlockPos().getCenter().add(offset(module));
         return part.piece < 0 ? centre : around(pieceOffset(module, part.piece), Vec3.ZERO, turn(module)).add(centre);
     }
 
+    /** Where a channel looks from with the given shift, moving with the channel while that is dragged. */
+    private static Vec3 eyePoint(OffsetBlockEntity module, int[] shift) {
+        return ((OpticsModuleBlockEntity) module).eyeLocal(shift, 1).add(offset(module).subtract(module.offset()));
+    }
+
     private static Quaternionf rotation(OffsetBlockEntity module, Part part) {
+        if (part.piece == OffsetPacket.EYE) return frame(module, part);
         return part.piece < 0 ? turn(module) : turn(module).mul(pieceTurn(module, part.piece));
     }
 
     /** The part's hitbox around its centre, before {@link #rotation}. */
     private static List<AABB> boxes(OffsetBlockEntity module, Part part) {
+        if (part.piece == OffsetPacket.EYE) {
+            return List.of(new AABB(-EYE_HALF, -EYE_HALF, -EYE_HALF, EYE_HALF, EYE_HALF, EYE_HALF));
+        }
         if (part.piece >= 0) return ((Assembly) module).boxes(part.piece);
         BlockState state = module.getBlockState();
         if (!(state.getBlock() instanceof OffsetBlock block)) return List.of();
         return block.partShape(state, module).toAabbs().stream().map(box -> box.move(-0.5, -0.5, -0.5)).toList();
+    }
+
+    /** The stored offset of a part, a piece or a viewpoint, the drag preview while it is being dragged. */
+    private static int[] position(OffsetBlockEntity module, Part part) {
+        if (dragged(module, part.piece)) return preview;
+        return stored(module, part);
+    }
+
+    private static int[] stored(OffsetBlockEntity module, Part part) {
+        if (part.piece == OffsetPacket.EYE) return ((OpticsModuleBlockEntity) module).eyeShift();
+        return part.piece < 0 ? new int[]{module.offsetX(), module.offsetY(), module.offsetZ()}
+                : ((Assembly) module).at(part.piece).clone();
     }
 
     private static boolean holding() {
@@ -191,8 +218,7 @@ public final class AdjusterClient {
         Vec3 dir = axis(level, selected, hoveredAxis, 1F);
         double start = hoveredRing ? angle(origin, dir) : along(origin, dir);
         if (Double.isNaN(start)) return;
-        int[] from = selected.piece < 0 ? new int[]{module.offsetX(), module.offsetY(), module.offsetZ()}
-                : ((Assembly) module).at(selected.piece).clone();
+        int[] from = stored(module, selected);
         Quaternionf turned = selected.piece < 0 ? module.restTurn() : ((Assembly) module).turnOf(selected.piece);
         drag = new Drag(selected, hoveredAxis, hoveredRing, origin, dir, start, from, turned);
         preview = from.clone();
@@ -231,6 +257,9 @@ public final class AdjusterClient {
             Vec3[] axes = new Vec3[3];
             for (int a = 0; a < 3; a++) axes[a] = axis(level, selected, a, pt);
             select(m, quads, module, selected, p -> toWorld(level, selected, p, pt), axes, hoveredAxis, hoveredRing);
+            if (module instanceof OpticsModuleBlockEntity && selected.entity < 0) {
+                eyeMarker(m, quads, module, selected, p -> toWorld(level, selected, p, pt));
+            }
         }
         ps.popPose();
         Lines.draw(quads);
@@ -308,7 +337,8 @@ public final class AdjusterClient {
                     hoveredAxis = a;
                 }
             }
-            for (int a = 0; a < 3 && (hoveredAxis < 0 || hoveredRing); a++) {
+            // a viewpoint only moves, it has no rings
+            for (int a = 0; a < 3 && selected.piece != OffsetPacket.EYE && (hoveredAxis < 0 || hoveredRing); a++) {
                 Vec3 hit = onPlane(origin, axis(level, selected, a, pt));
                 if (hit == null) continue;
                 double d = Math.abs(hit.distanceTo(origin) - RING);
@@ -378,10 +408,14 @@ public final class AdjusterClient {
         } else {
             all.add(part);
         }
+        if (part.entity < 0 && part.sameBlock(selected) && resolve(level, part) instanceof OpticsModuleBlockEntity) {
+            all.add(new Part(part.entity, part.pos, OffsetPacket.EYE));
+        }
     }
 
     private static OffsetBlockEntity resolve(Level level, Part part) {
         OffsetBlockEntity module = block(level, part);
+        if (part.piece == OffsetPacket.EYE) return module instanceof OpticsModuleBlockEntity ? module : null;
         if (part.piece >= 0 && !(module instanceof Assembly assembly && part.piece < assembly.count())) return null;
         return module;
     }
@@ -437,16 +471,28 @@ public final class AdjusterClient {
                                Vec3[] axes, int axis, boolean ring) {
         home(m, quads, module, place);
         outline(m, quads, module, part, place, HOT);
-        gizmo(m, quads, place.apply(centre(module, part)), axes, axis, ring);
+        gizmo(m, quads, place.apply(centre(module, part)), axes, axis, ring, part.piece != OffsetPacket.EYE);
     }
 
-    private static void gizmo(Matrix4f m, BufferBuilder quads, Vec3 o, Vec3[] axes, int hot, boolean ring) {
+    /** The viewpoint of the selected channel: a small cube, tied to the lens by a line once shifted away. */
+    private static void eyeMarker(Matrix4f m, BufferBuilder quads, OffsetBlockEntity module, Part selected,
+                                  UnaryOperator<Vec3> place) {
+        Part eye = new Part(selected.entity, selected.pos, OffsetPacket.EYE);
+        Vec3 at = centre(module, eye);
+        if (selected.piece != OffsetPacket.EYE) outline(m, quads, module, eye, place, EYE_COLOR);
+        int[] shift = position(module, eye);
+        if (shift[0] == 0 && shift[1] == 0 && shift[2] == 0) return;
+        Lines.segment(m, quads, place.apply(eyePoint(module, new int[3])), place.apply(at), THICK / 2, EYE_COLOR);
+    }
+
+    private static void gizmo(Matrix4f m, BufferBuilder quads, Vec3 o, Vec3[] axes, int hot, boolean ring, boolean rings) {
         for (int a = 0; a < 3; a++) {
             Vec3 dir = axes[a];
             int color = a == hot && !ring ? HOT : AXIS_COLOR[a];
             Vec3 tip = o.add(dir.scale(ARROW));
             Lines.segment(m, quads, o, tip, THICK, color);
             Lines.segment(m, quads, tip.subtract(dir.scale(0.12)), tip.add(dir.scale(0.06)), THICK * 3, color);
+            if (!rings) continue;
             int rim = a == hot && ring ? HOT : AXIS_COLOR[a];
             Vec3 u = across(dir).scale(RING);
             Vec3 v = dir.cross(u);
@@ -483,9 +529,11 @@ public final class AdjusterClient {
         if (selected == null || !(resolve(mc.level, selected) instanceof OffsetBlockEntity module)) {
             hud(graphics, null);
         } else {
-            int[] o = drag != null && preview != null && drag.module.equals(selected)
-                    ? preview : selected.piece < 0 ? new int[]{module.offsetX(), module.offsetY(), module.offsetZ()}
-                    : ((Assembly) module).at(selected.piece);
+            int[] o = position(module, selected);
+            if (selected.piece == OffsetPacket.EYE) {
+                lines(graphics, Component.translatable("optics.modernarsenal.adjuster.eye", o[0], o[1], o[2]));
+                return;
+            }
             Component line = readout(o, selected.piece < 0 ? restTurn(module) : pieceTurn(module, selected.piece));
             lines(graphics, selected.piece < 0 ? line
                     : Component.translatable("optics.modernarsenal.adjuster.piece", selected.piece + 1).append(line));
