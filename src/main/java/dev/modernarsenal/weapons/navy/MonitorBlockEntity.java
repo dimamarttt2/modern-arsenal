@@ -80,7 +80,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
 
     /** Blocks to the edge of the scope. */
     private static final int[] RANGES = {125, 250, 500, 1000, 2000, 4000, 8000, 16000};
-    private static final int USUAL = 3, FITTED = -1;
+    private static final int USUAL = 3, SONAR = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200;
     public static final int MOST_LINKS = 16;
 
@@ -141,6 +141,11 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
 
     public int high() {
         return high;
+    }
+
+    /** Sides with more of the screen beyond them: 1 left, 2 right, 4 below, 8 above. */
+    public int joined() {
+        return (cellX > 0 ? 1 : 0) | (cellX < wide - 1 ? 2 : 0) | (cellY > 0 ? 4 : 0) | (cellY < high - 1 ? 8 : 0);
     }
 
     public BlockPos mainPos() {
@@ -350,7 +355,10 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         ids.keySet().retainAll(found.keySet());
         found.keySet().forEach(source -> ids.computeIfAbsent(source, s -> counter = counter % 99 + 1));
         double farthest = found.values().stream().filter(c -> c.at != null).mapToDouble(c -> c.at.distanceTo(centre())).max().orElse(-1);
-        if (farthest < 0) return;
+        if (farthest < 0) {
+            fitted = shown.stream().anyMatch(s -> s instanceof RadarBlockEntity) ? USUAL : SONAR;
+            return;
+        }
         while (fitted < RANGES.length - 1 && farthest > RANGES[fitted]) fitted++;
         while (fitted > 0 && farthest < 0.4 * RANGES[fitted]) fitted--;
     }

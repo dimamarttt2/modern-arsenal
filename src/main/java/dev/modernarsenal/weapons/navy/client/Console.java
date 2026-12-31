@@ -15,6 +15,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Stream;
 
 /** A monitor's picture and its keys, the same on the glass and in the window: drawn to any size, touched at a point of it. */
 final class Console {
@@ -138,23 +139,45 @@ final class Console {
         return column ? y : y + BAR;
     }
 
-    /** What is shown, and what is done with the chosen one. */
+    private boolean has(MonitorView.Station... any) {
+        return view.sources().stream().anyMatch(s -> List.of(any).contains(s.station()));
+    }
+
+    /** Only for what the stations here can see at all. */
+    private boolean useful(Filter filter) {
+        return switch (filter) {
+            case AIR, SURFACE -> has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK);
+            case UNDERWATER -> has(MonitorView.Station.SONAR);
+            case SIGNALS -> has(MonitorView.Station.WARNER);
+        };
+    }
+
+    /** What is shown, when there is something to choose from, and what is done with the chosen one. */
     private int keys(int x, int y, int wide) {
-        Filter[] filters = Filter.values();
-        boolean two = wide < 200;
-        int each = wide / (two ? 3 : 6), i = 0;
-        for (Filter f : filters) {
+        List<Button> keys = new ArrayList<>();
+        List<Filter> filters = Stream.of(Filter.values()).filter(this::useful).toList();
+        boolean choice = filters.size() > 1 || filters.stream().anyMatch(f -> !f.in(view.filters()));
+        for (Filter f : choice ? filters : List.<Filter>of()) {
             boolean on = f.in(view.filters());
             String name = "filter." + f.name().toLowerCase(Locale.ROOT);
-            add(x + i % (two ? 3 : 6) * each, y + (two ? i / 3 * BAR : 0), each - 1, Component.translatable(KEY + name), on ? TEXT : DIM, on, MonitorAsk.Act.FILTER, f.ordinal(), name);
-            i++;
+            keys.add(key(name, on ? TEXT : DIM, on, MonitorAsk.Act.FILTER, f.ordinal()));
         }
-        boolean friend = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
-        add(x + i % (two ? 3 : 6) * each, y + (two ? BAR : 0), each - 1, Component.translatable(KEY + "auto"), view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0, "auto");
-        i++;
-        add(x + i % (two ? 3 : 6) * each, y + (two ? BAR : 0), each - 1, Component.translatable(KEY + "friend"),
-                view.chosen() == 0 ? GRID : FRIEND, friend, MonitorAsk.Act.FRIEND, 0, "friend");
-        return y + (two ? 2 : 1) * BAR;
+        if (has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK, MonitorView.Station.SONAR)) {
+            boolean friend = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
+            keys.add(key("auto", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
+            if (view.chosen() != 0) keys.add(key("friend", FRIEND, friend, MonitorAsk.Act.FRIEND, 0));
+        }
+        if (keys.isEmpty()) return y;
+        int row = Math.min(keys.size(), wide < 200 ? 3 : 6), each = wide / row;
+        for (int i = 0; i < keys.size(); i++) {
+            Button k = keys.get(i);
+            buttons.add(new Button(x + i % row * each, y + i / row * BAR, each - 1, BAR - 1, k.text, k.colour, k.lit, k.touch));
+        }
+        return y + (keys.size() + row - 1) / row * BAR;
+    }
+
+    private static Button key(String name, int colour, boolean lit, MonitorAsk.Act act, int arg) {
+        return new Button(0, 0, 0, 0, Component.translatable(KEY + name), colour, lit, new Touch(act, arg, name));
     }
 
     /** Two lines for each mark; a touch chooses it. */

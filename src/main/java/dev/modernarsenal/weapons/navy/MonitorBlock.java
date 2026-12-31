@@ -20,14 +20,18 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
+import java.util.List;
 import java.util.Map;
+import java.util.stream.IntStream;
 
 /** A screen for the bridge, larger with more of them side by side. A touch of the glass works it, sneaking opens its settings. */
 public class MonitorBlock extends OffsetBlock {
 
     public static final MapCodec<MonitorBlock> CODEC = simpleCodec(MonitorBlock::new);
 
-    private static final Map<Direction, VoxelShape> SHAPES = byFacing(Block.box(0.5, 0.5, 0, 15.5, 15.5, 3.5));
+    /** By the sides joined to more of the screen: there it reaches the edge of the block. */
+    private static final List<Map<Direction, VoxelShape>> SHAPES = IntStream.range(0, 16).mapToObj(joined -> byFacing(Block.box(
+            (joined & 1) != 0 ? 0 : 0.5, (joined & 4) != 0 ? 0 : 0.5, 0, (joined & 2) != 0 ? 16 : 15.5, (joined & 8) != 0 ? 16 : 15.5, 3.5))).toList();
 
     public MonitorBlock(Properties properties) {
         super(properties);
@@ -40,7 +44,12 @@ public class MonitorBlock extends OffsetBlock {
 
     @Override
     public VoxelShape partShape(BlockState state) {
-        return SHAPES.get(state.getValue(FACING));
+        return SHAPES.getFirst().get(state.getValue(FACING));
+    }
+
+    @Override
+    public VoxelShape partShape(BlockState state, BlockEntity part) {
+        return SHAPES.get(part instanceof MonitorBlockEntity monitor ? monitor.joined() : 0).get(state.getValue(FACING));
     }
 
     @Override

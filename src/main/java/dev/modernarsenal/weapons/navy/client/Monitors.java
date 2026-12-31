@@ -164,7 +164,7 @@ public final class Monitors {
         }
         Quaternionf back = new Quaternionf(monitor.turn(pt)).rotateY((float) Math.toRadians(180 - monitor.facing().toYRot())).conjugate();
         Vector3f from = back.transform(monitor.centerLocal(pt).vectorTo(eye).toVector3f()), to = back.transform(monitor.centerLocal(pt).vectorTo(end).toVector3f());
-        float glass = MonitorRenderer.glass(monitor) - 0.5f, step = to.z - from.z;
+        float glass = MonitorRenderer.GLASS - 0.5f, step = to.z - from.z;
         if (step >= -1e-4f || from.z <= glass) return null;
         float t = (glass - from.z) / step;
         double across = monitor.cellX() + 0.5 + from.x + (to.x - from.x) * t, up = monitor.cellY() + 0.5 + from.y + (to.y - from.y) * t;
