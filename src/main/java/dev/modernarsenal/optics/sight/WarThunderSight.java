@@ -40,6 +40,8 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
     private static final double FONT = 19, STROKE = 1.5;
     /** A dial drawn in screen heights turns as in the 2.5x sights such dials are made for, which show 23.5 degrees. */
     private static final double DIAL_ZOOM = 2.24;
+    /** How far from the centre texts may be under a round eyepiece: parts of the screen, thousandths. */
+    private static final double EYEPIECE = 0.47, DISPLAY = 100;
     private static final double RADIAN = 180 / Math.PI;
     /** How far the scale has gone up: with the aim in the middle of the screen, by the drop at the range set. */
     private static final String SET = "or(drop(range),0)", MOVED = "(sight_view=='impact'?" + SET + ":0)";
@@ -74,6 +76,7 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
         /** Pixels of a thousandth at a magnification of 1. */
         private final double mil;
         private final double stroke, font;
+        private final WarThunderDial dial;
         private double opacity = 1;
         private int lines, figures, marks, dropped;
 
@@ -89,6 +92,7 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
             mil = angle * SCREEN / 2 / Math.tan(Math.toRadians(Sight.APPARENT_FIELD) / 2);
             stroke = STROKE * root.number("lineSizeMult", 1);
             font = FONT * root.number("fontSizeMult", 1);
+            dial = WarThunderDial.of(root);
         }
 
         WarThunderSight run() {
@@ -97,6 +101,13 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
             sight.add("zoom", array(zoom));
             sight.addProperty("smooth_zoom", zoom.length == 2);
             sight.addProperty("color", color());
+            if (!screen()) sight.addProperty("picture", "round");
+            if (dial != null) {
+                JsonObject vars = new JsonObject();
+                dial.vars().forEach(vars::addProperty);
+                sight.add("vars", vars);
+                notes.add("dial_range");
+            }
 
             if (root.flag("drawCentralLineVert", true)) line(false, false, null, 0, -1, 0, 1);
             if (root.flag("drawCentralLineHorz", true)) line(false, false, null, -2, 0, 2, 0);
@@ -108,11 +119,19 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
             figures();
             if (elements.isEmpty()) throw new IllegalArgumentException("the sight draws nothing");
 
-            notes.add(scales ? "scales" : "no_scales");
+            if (scales || dial == null) notes.add(scales ? "scales" : "no_scales");
             for (Blk b : root.blocks) if (!DRAWN.contains(b.name) && !SILENT.contains(b.name)) skipped.add(b.name);
             if (root.params.stream().anyMatch(p -> p.name().startsWith("rangefinder"))) skipped.add("rangefinder");
             sight.add("elements", elements);
             return new WarThunderSight(sight.toString(), List.copyOf(notes), List.copyOf(skipped), dropped);
+        }
+
+        /** Whether the author wrote out to the corners, as on a display: a round eyepiece would cover it. */
+        private boolean screen() {
+            return root.all("drawTexts", "text").stream().anyMatch(b -> {
+                double[] pos = b.numbers("pos", 0, 0);
+                return Math.hypot(pos[0], pos[1]) > (b.flag("thousandth", false) ? DISPLAY : EYEPIECE);
+            });
         }
 
         private String color() {
@@ -390,6 +409,8 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
             double[] c = b.numbers("radialCenter", 0, 0);
             double k = mils ? 1 : SCREEN, radius = Math.hypot(x - c[0], y - c[1]) * k;
             if (radius == 0) speed = 0;
+            if (dial != null && radius > 0 && !mils && b.flag("moveRadial", false))
+                return num(-angle) + "+(" + dial.turn(b, x, y) + ")|" + num(c[0] * k) + "|" + num(c[1] * k);
             if (speed != 0) notes.add("dial");
             // rounded, so that the marks of one dial are drawn together
             return num(-angle) + (speed == 0 ? "" : "+(" + num(Math.rint(speed * RADIAN / radius * (mils ? 1 : DIAL_ZOOM) * 1000) / 1000) + ")*" + SET + (mils ? "" : "/zoom"))

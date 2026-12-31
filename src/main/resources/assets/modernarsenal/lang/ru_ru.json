@@ -289,6 +289,7 @@
   "optics.modernarsenal.reticle.custom": "Кастомный",
   "optics.modernarsenal.wt.scales": "Прицел War Thunder: шкалы дальности построены по вашим снарядам",
   "optics.modernarsenal.wt.no_scales": "Прицел War Thunder: в файле нет шкалы дальности, нарисованные вручную метки верны только для его снарядов",
+  "optics.modernarsenal.wt.dial_range": "Лимб поворачивается на введённую дальность, какой бы снаряд ни был заряжен",
   "optics.modernarsenal.wt.dial": "Метки лимба нарисованы под снаряды War Thunder: смотрите на дальность в метрах",
   "optics.modernarsenal.wt.skipped": "Не показано: %s",
   "optics.modernarsenal.wt.skipped.rangefinder": "полоса дальномера",
