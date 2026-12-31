@@ -67,7 +67,7 @@ public final class OffsetPick {
         double reach = mc.player.blockInteractionRange();
         HitResult current = mc.hitResult;
         double best = current == null || current.getType() == HitResult.Type.MISS
-                ? reach : current.getLocation().distanceTo(eye);
+                ? reach : Math.min(reach, inWorld(level, current.getLocation(), pt).distanceTo(eye));
 
         BlockHitResult picked = null;
         for (OffsetBlockEntity part : List.copyOf(OffsetBlockEntity.clientLoaded())) {
@@ -93,6 +93,11 @@ public final class OffsetPick {
             mc.hitResult = picked;
             mc.crosshairPickEntity = null;
         }
+    }
+
+    /** A hit on a Sable body comes in the body's own block space, far from the eye. */
+    private static Vec3 inWorld(Level level, Vec3 at, float pt) {
+        return Sable.HELPER.getContaining(level, at) instanceof ClientSubLevel body ? body.renderPose(pt).transformPosition(at) : at;
     }
 
     private static double clamp(double v, int cell) {
