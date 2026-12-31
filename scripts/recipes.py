@@ -109,6 +109,7 @@ def atgm():
 
 
 def navy():
+    shaped("sonar", ["ACA", "NTN", "RNR"], {"A": ARMOR, "C": CASING, "N": "minecraft:note_block", "T": TUBE, "R": REDSTONE})
     shaped("torpedo_tube", ["AAA", "P T", "AAA"], {"A": ARMOR, "P": "create:fluid_pipe", "T": TUBE})
     k = {"W": WARHEAD, "I": IRON, "A": ARMOR, "S": "create:shaft", "P": "create:propeller"}
     crafters("torpedo_straight", [" A ", "WWW", "WWW", "IBI", "ISI", " P "], k | {"B": "minecraft:blaze_powder"}, 2)

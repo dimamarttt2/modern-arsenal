@@ -372,6 +372,23 @@ def torpedo_tube():
     return els
 
 
+def sonar():
+    """A sonar dome hung under the hull: the flange with its bolts, a steel collar, the black rubber dome, a yellow bow mark."""
+    def disc(y0, y1, h, c):
+        a = h * math.tan(math.radians(22.5))
+        out = []
+        for w, d, angle in ((a, h, 0), (a, h, 45), (h, a, 0), (a, h, -45)):
+            f, t = [8 - w, y0, 8 - d], [8 + w, y1, 8 + d]
+            out.append(box(f, t, c, rot(angle, "y", f, t) if angle else None) | {"round": f"{c} {y0} {h}"})
+        return out
+
+    els = disc(15.7, 16, 5.9, "black") + disc(14.5, 15.7, 6, "steel_dk") + disc(12, 14.5, 5, "steel_md") + disc(11.3, 12, 5.2, "steel_dk")
+    els += disc(6, 11.3, 4.9, "rubber") + disc(4.6, 6, 4.2, "rubber") + disc(3.6, 4.6, 2.9, "rubber") + disc(3, 3.6, 1.4, "rubber")
+    els += [box([8 + x - 0.5, 14, 8 + z - 0.5], [8 + x + 0.5, 14.5, 8 + z + 0.5], "steel") for x, z in ((3.9, 3.9), (-3.9, 3.9), (3.9, -3.9), (-3.9, -3.9))]
+    els += [box([7.3, 12.4, 2.7], [8.7, 14.1, 3], "yellow")]
+    return els
+
+
 def torpedo_cover():
     return cyl(8, 8, -16.5, -16.3, 4.6, "red")
 
@@ -790,6 +807,7 @@ MODELS = {
     "item/torpedo_acoustic": (torpedo_acoustic, DISPLAY_LONG),
     "block/torpedo_tube": (torpedo_tube, DISPLAY_TUBE),
     "block/torpedo_tube_loaded": (lambda: torpedo_tube() + torpedo_cover(), DISPLAY_TUBE),
+    "block/sonar": (sonar, DISPLAY_SIGHT),
     "block/sight": (sight, DISPLAY_SIGHT),
     "block/full_mount": (full_mount, DISPLAY),
     "block/vertical_mount": (vertical_mount, DISPLAY),
@@ -807,6 +825,7 @@ for _kind in SINGLES:
     MODELS[f"block/atgm_tube_{_kind}_loaded"] = (lambda k=_kind: single_tube(k) + single_cover(k), DISPLAY_BLOCK)
 EXTRA = {
     "item/torpedo_tube": {"parent": "modernarsenal:block/torpedo_tube_loaded"},
+    "item/sonar": {"parent": "modernarsenal:block/sonar"},
     "item/sight": {"parent": "modernarsenal:block/sight"},
     "item/full_mount": {"parent": "modernarsenal:block/full_mount"},
     "item/vertical_mount": {"parent": "modernarsenal:block/vertical_mount"},
@@ -826,8 +845,8 @@ def facing_parts(entries):
 BLOCKSTATES = {
     "full_mount": {"variants": {"": {"model": "modernarsenal:block/full_mount"}}},
     "vertical_mount": {"variants": {"": {"model": "modernarsenal:block/vertical_mount"}}},
-    "sight": {"variants": {f"facing={d}": {"model": "modernarsenal:block/sight"} | ({"y": y} if y else {})
-                           for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}},
+} | {k: {"variants": {f"facing={d}": {"model": f"modernarsenal:block/{k}"} | ({"y": y} if y else {})
+                      for d, y in (("north", 0), ("east", 90), ("south", 180), ("west", 270))}} for k in ("sight", "sonar")
 } | {f"atgm_tube_{k}": facing_parts([(f"atgm_tube_{k}", {"ammo": "0"}), (f"atgm_tube_{k}_loaded", {"ammo": "1"})])
      for k in SINGLES}
 

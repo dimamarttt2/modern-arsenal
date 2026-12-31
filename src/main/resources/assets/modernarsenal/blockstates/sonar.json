@@ -1,0 +1,19 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "modernarsenal:block/sonar"
+    },
+    "facing=east": {
+      "model": "modernarsenal:block/sonar",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "modernarsenal:block/sonar",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "modernarsenal:block/sonar",
+      "y": 270
+    }
+  }
+}

@@ -2,6 +2,7 @@ package dev.modernarsenal.weapons.navy;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 
@@ -20,6 +21,12 @@ public final class Water {
         for (int i = 0; i < MOST && level.getFluidState(pos.move(0, 1, 0)).is(FluidTags.WATER); i++) {}
         pos.move(0, -1, 0);
         return pos.getY() + level.getFluidState(pos).getHeight(level, pos);
+    }
+
+    /** No land between two points; bodies do not count, and what is not loaded is taken for water. */
+    public static boolean open(Level level, Vec3 from, Vec3 to) {
+        return BlockGetter.traverseBlocks(from, to, level,
+                (l, pos) -> l.isLoaded(pos) && l.getBlockState(pos).blocksMotion() ? Boolean.FALSE : null, l -> Boolean.TRUE);
     }
 
     private Water() {}

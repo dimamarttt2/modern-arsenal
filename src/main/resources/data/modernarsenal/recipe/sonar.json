@@ -1,0 +1,30 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "A": {
+      "tag": "modernarsenal:era/armor_plate"
+    },
+    "C": {
+      "item": "create:brass_casing"
+    },
+    "N": {
+      "item": "minecraft:note_block"
+    },
+    "T": {
+      "item": "create:electron_tube"
+    },
+    "R": {
+      "tag": "c:dusts/redstone"
+    }
+  },
+  "pattern": [
+    "ACA",
+    "NTN",
+    "RNR"
+  ],
+  "result": {
+    "id": "modernarsenal:sonar",
+    "count": 1
+  }
+}

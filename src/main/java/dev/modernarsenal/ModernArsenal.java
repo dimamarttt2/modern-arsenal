@@ -5,6 +5,7 @@ import dev.modernarsenal.fx.Blast;
 import dev.modernarsenal.compat.Integrations;
 import dev.modernarsenal.optics.ballistics.FarShells;
 import dev.modernarsenal.weapons.atgm.Atgm;
+import dev.modernarsenal.weapons.navy.Navy;
 import dev.modernarsenal.core.module.Modules;
 import dev.modernarsenal.client.ItemTooltips;
 import dev.modernarsenal.client.StationClicks;
@@ -40,6 +41,7 @@ public final class ModernArsenal {
         Modules.init(modBus);
         FarShells.init(modBus);
         Atgm.init(modBus);
+        Navy.init(modBus);
         Blast.init(modBus);
         Integrations.load(modBus);
     }

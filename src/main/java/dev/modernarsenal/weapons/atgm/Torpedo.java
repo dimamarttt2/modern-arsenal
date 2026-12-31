@@ -1,10 +1,10 @@
 package dev.modernarsenal.weapons.atgm;
 
 import dev.modernarsenal.ModernArsenal;
+import dev.modernarsenal.weapons.navy.Hulls;
 import dev.modernarsenal.weapons.navy.UnderwaterBlast;
 import dev.modernarsenal.weapons.navy.Water;
 import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.api.SubLevelHelper;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
@@ -24,7 +24,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Comparator;
-import java.util.List;
 import java.util.UUID;
 
 /**
@@ -39,10 +38,8 @@ public final class Torpedo extends AtgmMissile {
     private static final double DIVE = 0.35, UNDER_SURFACE = 1, OVER_BOTTOM = 2;
     /** Ticks in the water a straight one waits for its course, and between two looks of a seeker. */
     private static final int AIMING = 40, LISTEN = 5;
-    /** A hull that is not moving is heard at half the range, blocks a tick. */
-    private static final double SILENT = 0.03;
-    /** Smaller bodies are debris. */
-    private static final double LEAST_HULL = 3;
+    /** A hull that is not moving is heard at half the range, blocks a second. */
+    private static final double SILENT = 0.6;
 
     /** The body it was launched from, never homed on. */
     private UUID own;
@@ -157,32 +154,17 @@ public final class Torpedo extends AtgmMissile {
     /** The nearest hull in the water ahead, not its own ship and not behind land. */
     private SubLevel listen(ServerLevel level, AtgmType.Torpedo kind) {
         Vec3 at = position(), nose = heading();
-        List<SubLevel> near = SubLevelContainer.getContainer(level).getAllSubLevels().stream().map(b -> (SubLevel) b).filter(b -> {
-            if (b.isRemoved()) return false;
-            AABB box = b.boundingBox().toMojang();
-            if (box.getSize() < LEAST_HULL) return false;
-            Vec3 way = box.getCenter().subtract(at);
-            boolean moving = b.getUniqueId().equals(contact) || speedOf(b) > SILENT;
-            return way.length() < kind.seekerRange() * (moving ? 1 : 0.5) && way.normalize().dot(nose) > kind.seekerCos()
-                    && Water.at(level, new Vec3(box.getCenter().x, box.minY + 0.2, box.getCenter().z));
-        }).sorted(Comparator.comparingDouble(b -> b.boundingBox().toMojang().getCenter().distanceToSqr(at))).toList();
-        for (SubLevel body : near) {
-            if (isOwn(body)) continue;
-            BlockHitResult hit = level.clip(new ClipContext(at, body.boundingBox().toMojang().getCenter(), ClipContext.Block.COLLIDER,
-                    ClipContext.Fluid.NONE, this));
-            if (hit.getType() == HitResult.Type.MISS || Sable.HELPER.getContaining(level, hit.getBlockPos()) != null) return body;
-        }
-        return null;
+        return Hulls.near(level, at, kind.seekerRange(), own).stream().filter(h -> {
+            Vec3 way = h.mark().subtract(at);
+            boolean heard = h.body().getUniqueId().equals(contact) || h.speed() > SILENT;
+            return way.length() < kind.seekerRange() * (heard ? 1 : 0.5) && way.normalize().dot(nose) > kind.seekerCos();
+        }).sorted(Comparator.comparingDouble(h -> h.mark().distanceToSqr(at))).filter(h -> Water.open(level, at, h.mark()))
+                .findFirst().map(Hulls.Hull::body).orElse(null);
     }
 
-    private boolean isOwn(SubLevel body) {
-        return own != null && SubLevelHelper.getConnectedChain(body).stream().anyMatch(b -> b.getUniqueId().equals(own));
-    }
-
-    private static double speedOf(SubLevel body) {
-        Vec3 centre = body.boundingBox().toMojang().getCenter();
-        Vec3 local = body.logicalPose().transformPositionInverse(centre);
-        return body.lastPose().transformPosition(local).distanceTo(centre);
+    /** Launched from this body or one joined to it. */
+    public boolean from(UUID body) {
+        return own != null && own.equals(body);
     }
 
     @Override
@@ -202,7 +184,7 @@ public final class Torpedo extends AtgmMissile {
         if (!armed || !Water.at(level, to)) return false;
         BlockHitResult keel = level.clip(new ClipContext(to, to.add(0, kind.fuse(), 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
         SubLevel hull = keel.getType() == HitResult.Type.MISS ? null : Sable.HELPER.getContaining(level, keel.getBlockPos());
-        if (hull == null || isOwn(hull)) return false;
+        if (hull == null || Hulls.joined(hull, own)) return false;
         detonate(level, type, to, "under a keel");
         return true;
     }
