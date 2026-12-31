@@ -9,6 +9,8 @@ import dev.modernarsenal.offset.ContraptionPartPacket;
 import dev.modernarsenal.offset.ContraptionParts;
 import dev.modernarsenal.offset.OffsetBlock;
 import dev.modernarsenal.offset.OffsetBlockEntity;
+import dev.modernarsenal.weapons.CoaxMount;
+import dev.modernarsenal.weapons.block.MachineGunBlock;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -19,7 +21,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -38,8 +39,8 @@ import org.joml.Matrix4f;
 import java.util.Optional;
 
 /**
- * Right-click a contraption with an offset part (a machine gun) to put it on the face you aim at; an outline shows
- * where it will stand. Right-click such a part with a Create wrench to take it off; the outline shows which one.
+ * Right-click a cannon with a coaxial machine gun to put it on the side you aim at; an outline shows where it will
+ * stand. Right-click a carried part with a Create wrench to take it off; the outline shows which one.
  */
 public final class ContraptionPartsClient {
 
@@ -57,7 +58,7 @@ public final class ContraptionPartsClient {
     /** A block of a contraption under the crosshair. */
     public record Hit(AbstractContraptionEntity entity, BlockPos pos, Direction face) {}
 
-    /** Where the held part would go: its cell, its shape there, and whether the cell is free. */
+    /** Where the held gun would go: its cell, its shape there, and whether it can stand there. */
     private record Placement(AbstractContraptionEntity entity, BlockPos pos, VoxelShape shape, boolean free) {}
 
     private static void onInteraction(InputEvent.InteractionKeyMappingTriggered event) {
@@ -69,7 +70,7 @@ public final class ContraptionPartsClient {
             Hit part = aimedPart(player);
             if (part == null) return;
             send(part, event.getHand(), true);
-        } else if (stack.getItem() instanceof BlockItem item && item.getBlock() instanceof OffsetBlock) {
+        } else if (CoaxMount.gun(stack) != null) {
             Hit hit = aimed(player);
             if (hit == null) return;
             send(hit, event.getHand(), false);
@@ -118,30 +119,29 @@ public final class ContraptionPartsClient {
         Lines.draw(quads);
     }
 
-    /** The held part's cell next to the aimed contraption block, facing as the server will set it. */
+    /** The held gun's cell next to the aimed cannon block, facing as the server will set it. */
     private static Optional<Placement> placement(LocalPlayer player) {
         for (InteractionHand hand : InteractionHand.values()) {
-            if (!(player.getItemInHand(hand).getItem() instanceof BlockItem item)
-                    || !(item.getBlock() instanceof OffsetBlock block)) continue;
+            MachineGunBlock block = CoaxMount.gun(player.getItemInHand(hand));
+            if (block == null) continue;
             Hit hit = aimed(player);
             if (hit == null) return Optional.empty();
             BlockPos pos = hit.pos.relative(hit.face);
-            BlockState state = block.defaultBlockState()
-                    .setValue(OffsetBlock.FACING, ContraptionParts.facing(hit.entity, player.getLookAngle()));
-            boolean free = !hit.entity.getContraption().getBlocks().containsKey(pos);
+            BlockState state = block.defaultBlockState().setValue(OffsetBlock.FACING, CoaxMount.barrel(hit.entity));
+            boolean free = CoaxMount.free(hit.entity, hit.pos, hit.face);
             return Optional.of(new Placement(hit.entity, pos, block.partShape(state).move(pos.getX(), pos.getY(), pos.getZ()), free));
         }
         return Optional.empty();
     }
 
-    /** The contraption block under the crosshair, nearest first, within reach. */
+    /** The cannon block under the crosshair, nearest first, within reach. */
     private static Hit aimed(LocalPlayer player) {
         Couple<Vec3> ray = ContraptionHandlerClient.getRayInputs(player);
         Vec3 eye = player.getEyePosition();
         Hit best = null;
         double nearest = ContraptionParts.REACH;
         for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {
-            if (!(entity instanceof AbstractContraptionEntity carrier) || carrier.getContraption() == null) continue;
+            if (!(entity instanceof AbstractContraptionEntity carrier) || CoaxMount.barrel(carrier) == null) continue;
             BlockHitResult hit = ContraptionHandlerClient.rayTraceContraption(ray.getFirst(), ray.getSecond(), carrier);
             if (hit == null || hit.getType() == HitResult.Type.MISS) continue;
             double distance = ContraptionParts.toWorld(carrier, hit.getLocation(), 1F).distanceTo(eye);
@@ -153,11 +153,10 @@ public final class ContraptionPartsClient {
         return best;
     }
 
-    /** The carried part whose hitbox (at its offset) the crosshair meets first. */
-    /** The carried part the player's view ray hits, by its real shape, or null. */
+    /** The carried part under the crosshair, by its real shape, not through what stands before it; null when none. */
     public static Hit aimedPart(LocalPlayer player) {
         Vec3 eye = player.getEyePosition();
-        Vec3 end = eye.add(player.getLookAngle().scale(ContraptionParts.REACH));
+        Vec3 end = ContraptionHandlerClient.getRayInputs(player).getSecond();
         Hit best = null;
         double nearest = Double.MAX_VALUE;
         for (Entity entity : Minecraft.getInstance().level.entitiesForRendering()) {

@@ -257,3 +257,4 @@ Jade нужен как API: подсказка с бронёй блока (FEATU
 - `CannonMountBlockEntity.getContraptionDirection` без собранной пушки всегда возвращает север.
 - Блоки с `NONE` в `collision_mode` в выживании, а в творческом любые, ломаются только ключом qModeling.
 - Порты Synaxis: `ComponentSchema.requireUnique` запрещает одинаковое имя у входа и выхода.
+- Create 6.0.10, `Contraption.removeBlocksFromWorld(Level, BlockPos)`: блок стоит в `pos + anchor + offset`; блок-сущность убирается до `setBlock`, поэтому `onRemove` её содержимое не роняет. Его зовут лафеты CBC 5.11.7, cbc_compact_mount 1.2.2 и cbcmodernwarfare 0.0.6v (сверено 2026-12-31). `ContraptionHandlerClient.getRayInputs` укорачивает луч до блока под прицелом, Sable 2.0.5 считает это расстояние и на телах.

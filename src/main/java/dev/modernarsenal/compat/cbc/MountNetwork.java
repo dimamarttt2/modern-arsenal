@@ -2,6 +2,8 @@ package dev.modernarsenal.compat.cbc;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.verr1.synaxis.foundation.ui.OptionSet;
+import dev.modernarsenal.offset.ContraptionParts;
+import dev.modernarsenal.settings.SettingsPacket;
 import dev.modernarsenal.weapons.CoaxFire;
 import dev.modernarsenal.weapons.MachineGunProfile;
 import dev.modernarsenal.weapons.block.Gun;
@@ -58,6 +60,8 @@ public final class MountNetwork implements NetworkBlockEntitySupport.Hooks {
             .mapToObj(i -> CommandKey.fromState(ModernArsenal.id("cannon_mount/set_coax_variant_" + i), COAX_VARIANT.get(i))).toList();
     private static final List<CommandKey<Unit>> TAKE_COAX_BELT = IntStream.range(0, MAX_COAX)
             .mapToObj(i -> CommandKey.of(ModernArsenal.id("cannon_mount/take_coax_belt_" + i), StreamCodec.unit(Unit.INSTANCE))).toList();
+    private static final List<CommandKey<Unit>> TAKE_COAX = IntStream.range(0, MAX_COAX)
+            .mapToObj(i -> CommandKey.of(ModernArsenal.id("cannon_mount/take_coax_" + i), StreamCodec.unit(Unit.INSTANCE))).toList();
     /** CBC's own limit for the fixed mount's angle knobs. */
     public static final int MAX_ADJUST = 45;
 
@@ -107,6 +111,12 @@ public final class MountNetwork implements NetworkBlockEntitySupport.Hooks {
                 ItemStack box = gun.takeMagazine();
                 if (!box.isEmpty() && !context.player().getInventory().add(box)) context.player().drop(box, false);
             }));
+            commands.register(TAKE_COAX.get(i), (context, unit) -> {
+                AbstractContraptionEntity cannon = CoaxFire.contraptionOf(mount);
+                List<BlockPos> guns = CoaxFire.carried(cannon);
+                if (at < guns.size()) ContraptionParts.take(mount.getLevel(), cannon, guns.get(at)).forEach(s -> ContraptionParts.give(context.player(), s));
+                SettingsPacket.open(context.player(), mount.getBlockPos());
+            });
         }
         commands.register(TOGGLE_ASSEMBLY, (context, unit) -> {
             try {
@@ -150,6 +160,8 @@ public final class MountNetwork implements NetworkBlockEntitySupport.Hooks {
             ui.group("coax_" + i, Component.translatable("cbc.modernarsenal.ui.coax", i + 1));
             ui.action("take_coax_belt_" + i).label(Component.translatable("weapons.modernarsenal.ui.take_belt"))
                     .valueTooltip(Component.translatable("weapons.modernarsenal.ui.take_belt.tooltip")).command(TAKE_COAX_BELT.get(i));
+            ui.action("take_coax_" + i).label(Component.translatable("cbc.modernarsenal.ui.take_coax"))
+                    .valueTooltip(Component.translatable("cbc.modernarsenal.ui.take_coax.tooltip")).command(TAKE_COAX.get(i));
             List<ResourceLocation> all = variants(cannon, guns.get(i));
             if (all.size() < 2) continue;
             ui.option(COAX_VARIANT.get(i), OptionSet.of(Integer.class, IntStream.range(0, all.size()).boxed().toList(),

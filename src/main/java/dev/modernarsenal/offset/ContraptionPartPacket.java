@@ -2,6 +2,7 @@ package dev.modernarsenal.offset;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import dev.modernarsenal.ModernArsenal;
+import dev.modernarsenal.weapons.CoaxMount;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
@@ -11,7 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** Right-click on a contraption block: put the held part on that face, or take the part off with a wrench. */
+/** Right-click on a contraption block: put the held coaxial gun on that face, or take a part off with a wrench. */
 public record ContraptionPartPacket(int entity, BlockPos local, Direction face, InteractionHand hand, boolean remove)
         implements CustomPacketPayload {
 
@@ -41,6 +42,6 @@ public record ContraptionPartPacket(int entity, BlockPos local, Direction face, 
         if (!(context.player() instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()) return;
         if (!(player.level().getEntity(packet.entity) instanceof AbstractContraptionEntity entity)) return;
         if (packet.remove) ContraptionParts.remove(player, entity, packet.local);
-        else ContraptionParts.place(player, entity, packet.local, packet.face, packet.hand);
+        else CoaxMount.place(player, entity, packet.local, packet.face, packet.hand);
     }
 }

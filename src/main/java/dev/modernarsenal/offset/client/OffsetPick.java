@@ -45,7 +45,7 @@ public final class OffsetPick {
         if (!(mc.hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK) return;
         if (!(mc.level.getBlockState(hit.getBlockPos()).getBlock() instanceof OffsetBlock)) return;
         ItemStack stack = mc.player.getItemInHand(event.getHand());
-        // the wrench and held parts are handled by ContraptionPartsClient
+        // the wrench and held parts do as with any other block
         boolean bundle = mc.level.getBlockEntity(hit.getBlockPos()) instanceof Assembly assembly && assembly.count() > 0;
         if (!bundle && (AllItems.WRENCH.isIn(stack) || stack.getItem() instanceof BlockItem item && item.getBlock() instanceof OffsetBlock)) {
             return;

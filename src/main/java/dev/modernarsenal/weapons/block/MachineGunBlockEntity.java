@@ -24,6 +24,8 @@ public class MachineGunBlockEntity extends OffsetBlockEntity implements GunHost 
 
     private final Gun gun = new Gun(this, this::markStateDirty, this::sendData);
     private final PortRegistration port = new PortRegistration();
+    /** Put on a cannon, which takes it along when assembled. */
+    private boolean settled;
 
     public MachineGunBlockEntity(BlockPos pos, BlockState state) {
         super(WeaponsRegistries.MACHINE_GUN_BE.get(), pos, state);
@@ -45,6 +47,15 @@ public class MachineGunBlockEntity extends OffsetBlockEntity implements GunHost 
     @Override
     public Gun gun() {
         return gun;
+    }
+
+    public boolean settled() {
+        return settled;
+    }
+
+    public void settle() {
+        settled = true;
+        setChanged();
     }
 
     /** Built anew for each screen: the variant list needs the level's profiles. */
@@ -108,11 +119,13 @@ public class MachineGunBlockEntity extends OffsetBlockEntity implements GunHost 
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
         gun.write(tag, registries);
+        if (settled) tag.putBoolean("settled", true);
     }
 
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
         gun.read(tag, registries, clientPacket);
+        settled = tag.getBoolean("settled");
     }
 }

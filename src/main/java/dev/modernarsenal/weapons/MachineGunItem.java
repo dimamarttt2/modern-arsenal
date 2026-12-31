@@ -4,12 +4,16 @@ import dev.modernarsenal.weapons.block.MachineGunBlock;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
@@ -29,6 +33,16 @@ public class MachineGunItem extends BlockItem {
         ResourceLocation chosen = stack.get(WeaponsRegistries.VARIANT.get());
         if (chosen != null || !(stack.getItem() instanceof MachineGunItem item)) return chosen;
         return ((MachineGunBlock) item.getBlock()).defaultVariant();
+    }
+
+    @Override
+    public InteractionResult place(BlockPlaceContext context) {
+        BlockPos pos = context.getClickedPos();
+        InteractionResult result = super.place(context);
+        if (result.consumesAction() && context.getLevel() instanceof ServerLevel level) {
+            CoaxMount.settle(level, pos, pos.relative(context.getClickedFace().getOpposite()));
+        }
+        return result;
     }
 
     @Override

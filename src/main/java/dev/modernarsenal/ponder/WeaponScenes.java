@@ -114,10 +114,10 @@ final class WeaponScenes {
         scene.idle(12);
         scene.world().showSectionAndMerge(util.select().position(gun), Direction.EAST, cannon);
         scene.overlay().showText(90).attachKeyFrame().pointAt(side).placeNearTarget()
-                .text("Right-click an assembled cannon with a coaxial machine gun: it goes on that face and looks along the barrel");
+                .text("Right-click the side of a cannon with a coaxial machine gun, assembled or not: it looks along the barrel and stays with the cannon");
         scene.idle(100);
         scene.overlay().showText(90).attachKeyFrame().pointAt(side).placeNearTarget()
-                .text("It has no aim of its own, it goes where the cannon does. The adjusting wrench moves it along the barrel");
+                .text("It has no aim of its own, it goes where the cannon does. The adjusting wrench moves it, Create's wrench takes it off");
         scene.world().rotateSection(cannon, 15, 0, 0, 30);
         scene.idle(45);
         scene.world().rotateSection(cannon, -15, 0, 0, 30);

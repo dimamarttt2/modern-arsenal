@@ -1,6 +1,8 @@
 package dev.modernarsenal.compat.cbc;
 
+import dev.modernarsenal.offset.ContraptionParts;
 import dev.modernarsenal.settings.SettingsPacket;
+import dev.modernarsenal.weapons.CoaxMount;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import rbasamoyai.createbigcannons.cannon_control.contraption.MountedBigCannonContraption;
@@ -82,8 +84,8 @@ public final class CbcCompat implements CompatModule {
         GunMissiles.init(modBus);
         Atgm.toughness((level, state, pos) -> BlockArmorPropertiesHandler.getProperties(state).toughness(level, state, pos, true));
         if (FMLEnvironment.dist.isClient()) CbcShellsClient.init();
-        CoaxFire.registerPresent((entity, local) -> entity.getContraption() instanceof AbstractMountedCannonContraption c
-                ? c.presentBlockEntities.get(local) : null);
+        ContraptionParts.registerLive(c -> c instanceof AbstractMountedCannonContraption cannon ? cannon.presentBlockEntities : null);
+        CoaxMount.registerCannons(AbstractMountedCannonContraption.class::isInstance);
         MountPart.KINDS.add(new MountedCannon());
         Mount.registerCannons(CbcHeldCannon.KIND);
         PlantPorts.register(CBCBlockEntities.CANNON_MOUNT, CannonMountBlockEntity.class, CannonMountPort::new);

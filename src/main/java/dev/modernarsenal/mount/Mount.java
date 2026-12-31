@@ -748,6 +748,16 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
         }
     }
 
+    /** Where the cannon this block belongs to points; null when it makes none. */
+    @Nullable
+    public static Direction cannonFront(Level level, BlockPos at) {
+        try {
+            return cannons != null && cannons.is(level.getBlockState(at)) ? cannons.survey(level, at).front() : null;
+        } catch (AssemblyException e) {
+            return null;
+        }
+    }
+
     /** The cannon turns about the block it was picked by. */
     private void pivot(BlockPos at, Direction way) throws AssemblyException {
         Vector3f point = at.getCenter().subtract(pos().getCenter()).toVector3f().add(frame().transform(shift(Slot.WEAPON)));

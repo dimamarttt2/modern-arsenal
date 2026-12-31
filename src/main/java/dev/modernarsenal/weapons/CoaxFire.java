@@ -9,12 +9,9 @@ import dev.modernarsenal.weapons.block.MachineGunBlock;
 import dev.modernarsenal.weapons.block.Gun;
 import dev.modernarsenal.weapons.block.MachineGunBlockEntity;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
@@ -28,7 +25,6 @@ import java.util.HashSet;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -46,9 +42,6 @@ public final class CoaxFire {
     /** Finds the contraption a block (a cannon mount) carries; set by the mods that have such mounts. */
     private static final Set<Function<BlockEntity, AbstractContraptionEntity>> MOUNTS = new HashSet<>();
 
-    /** The live block entity a contraption keeps for one of its blocks, if its mod keeps them (CBC does). */
-    private static final Set<BiFunction<AbstractContraptionEntity, BlockPos, BlockEntity>> PRESENT = new HashSet<>();
-
     private static final Map<AbstractContraptionEntity, Long> HELD = new WeakHashMap<>();
     private static final Map<AbstractContraptionEntity, Map<BlockPos, MachineGunBlockEntity>> GUNS = new WeakHashMap<>();
 
@@ -58,14 +51,6 @@ public final class CoaxFire {
 
     public static void registerMount(Function<BlockEntity, AbstractContraptionEntity> mount) {
         MOUNTS.add(mount);
-    }
-
-    /**
-     * A contraption that keeps live block entities writes them over its block data when saved, so a carried gun
-     * must be that entity, not a copy.
-     */
-    public static void registerPresent(BiFunction<AbstractContraptionEntity, BlockPos, BlockEntity> present) {
-        PRESENT.add(present);
     }
 
     /** The contraption the block carries, or null. */
@@ -122,7 +107,7 @@ public final class CoaxFire {
         if (info == null || !(info.state().getBlock() instanceof MachineGunBlock)) return fallback;
         Map<BlockPos, MachineGunBlockEntity> guns = GUNS.get(entity);
         MachineGunBlockEntity gun = guns == null ? null : guns.get(local);
-        if (gun == null) gun = load(level, entity, local, info);
+        if (gun == null) gun = load(level, entity, local);
         return gun == null ? fallback : get.apply(gun.gun());
     }
 
@@ -150,7 +135,7 @@ public final class CoaxFire {
         if (info == null || !(info.state().getBlock() instanceof MachineGunBlock)) return;
         Map<BlockPos, MachineGunBlockEntity> guns = GUNS.get(entity);
         MachineGunBlockEntity gun = guns == null ? null : guns.get(local);
-        if (gun == null) gun = load(level, entity, local, info);
+        if (gun == null) gun = load(level, entity, local);
         if (gun == null) return;
         change.accept(gun.gun());
         if (gun.gun().takeDirty()) save(level, entity, info, gun);
@@ -191,42 +176,20 @@ public final class CoaxFire {
     private static void load(ServerLevel level, AbstractContraptionEntity entity, Map<BlockPos, MachineGunBlockEntity> guns) {
         entity.getContraption().getBlocks().forEach((local, info) -> {
             if (!(info.state().getBlock() instanceof MachineGunBlock) || guns.containsKey(local)) return;
-            MachineGunBlockEntity gun = load(level, entity, local, info);
+            MachineGunBlockEntity gun = load(level, entity, local);
             if (gun != null) guns.put(local, gun);
         });
     }
 
-    private static MachineGunBlockEntity load(ServerLevel level, AbstractContraptionEntity entity, BlockPos local,
-                                              StructureBlockInfo info) {
-        MachineGunBlockEntity gun = present(entity, local);
-        if (gun == null) gun = create(level, local, info.state(), info.nbt());
-        if (gun == null) return null;
+    private static MachineGunBlockEntity load(ServerLevel level, AbstractContraptionEntity entity, BlockPos local) {
+        if (!(ContraptionParts.part(level, entity, local) instanceof MachineGunBlockEntity gun)) return null;
         gun.setLevel(level);
         gun.gun().carry(frame(entity));
         return gun;
     }
 
-    private static MachineGunBlockEntity present(AbstractContraptionEntity entity, BlockPos local) {
-        for (BiFunction<AbstractContraptionEntity, BlockPos, BlockEntity> f : PRESENT) {
-            if (f.apply(entity, local) instanceof MachineGunBlockEntity gun) return gun;
-        }
-        return null;
-    }
-
-    private static MachineGunBlockEntity create(ServerLevel level, BlockPos local, BlockState state, CompoundTag nbt) {
-        if (nbt == null) {
-            BlockEntityType<?> type = WeaponsRegistries.MACHINE_GUN_BE.get();
-            return type.create(local, state) instanceof MachineGunBlockEntity gun ? gun : null;
-        }
-        return BlockEntity.loadStatic(local, state, nbt, level.registryAccess()) instanceof MachineGunBlockEntity gun ? gun : null;
-    }
-
     private static void save(ServerLevel level, AbstractContraptionEntity entity, StructureBlockInfo info, MachineGunBlockEntity gun) {
-        CompoundTag nbt = gun.saveWithFullMetadata(level.registryAccess());
-        nbt.remove("x");
-        nbt.remove("y");
-        nbt.remove("z");
-        ContraptionParts.put(entity, info.pos(), info.state(), nbt);
+        ContraptionParts.put(entity, info.pos(), info.state(), ContraptionParts.data(gun, level.registryAccess()));
     }
 
     /** The contraption's block space in the world, through the Sable body it rides on. */

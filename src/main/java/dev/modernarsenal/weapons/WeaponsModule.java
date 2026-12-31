@@ -23,6 +23,7 @@ public final class WeaponsModule implements MAModule {
     public void init(IEventBus modBus) {
         WeaponsRegistries.init();
         CoaxFire.init();
+        CoaxMount.init();
         MachineGunShots.init();
         WeaponsRegistries.ARM_POINTS.register(modBus);
         WeaponsRegistries.SOUNDS.register(modBus);
