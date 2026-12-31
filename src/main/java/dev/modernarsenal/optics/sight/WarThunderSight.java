@@ -23,7 +23,7 @@ import java.util.Set;
  *
  * @param json    our sight file
  * @param notes   what the player is to know, keys of {@code optics.modernarsenal.wt.*}
- * @param skipped what is not drawn: names of blocks and shells, and "rangefinder"
+ * @param skipped what is not drawn: names of blocks and shells
  * @param dropped figures left out: broken ones and those over the limit
  */
 public record WarThunderSight(String json, List<String> notes, List<String> skipped, int dropped) {
@@ -123,7 +123,6 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
 
             if (scales || dial == null) notes.add(scales ? "scales" : "no_scales");
             for (Blk b : root.blocks) if (!DRAWN.contains(b.name) && !SILENT.contains(b.name)) skipped.add(b.name);
-            if (root.params.stream().anyMatch(p -> p.name().startsWith("rangefinder"))) skipped.add("rangefinder");
             sight.add("elements", elements);
             return new WarThunderSight(sight.toString(), List.copyOf(notes), List.copyOf(skipped), dropped);
         }

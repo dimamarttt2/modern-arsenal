@@ -292,7 +292,6 @@
   "optics.modernarsenal.wt.dial_range": "Лимб поворачивается на введённую дальность, какой бы снаряд ни был заряжен",
   "optics.modernarsenal.wt.dial": "Метки лимба нарисованы под снаряды War Thunder: смотрите на дальность в метрах",
   "optics.modernarsenal.wt.skipped": "Не показано: %s",
-  "optics.modernarsenal.wt.skipped.rangefinder": "полоса дальномера",
   "optics.modernarsenal.wt.skipped.radial": "круглая шкала без радиуса",
   "optics.modernarsenal.wt.dropped": "Пропущено фигур, сломанных или сверх предела: %s",
   "optics.modernarsenal.ui.custom_sight": "Ссылка на свой прицел",

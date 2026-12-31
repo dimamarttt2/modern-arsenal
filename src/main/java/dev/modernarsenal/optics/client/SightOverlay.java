@@ -54,6 +54,9 @@ public final class SightOverlay {
     private static final int DAY_TEXT = 0xFFF0F0F0;
     /** 1st/2nd generation thermal sights draw the reticle on the same green screen. */
     private static final int GREEN_LINE = 0xFF5CFF70;
+    private static final int WHITE_HOT_LINE = 0xFFF4F4F4;
+    /** A colour the palette itself does not have. */
+    private static final int IRONBOW_LINE = 0xFF60F0FF;
     private static final int GREEN_TEXT = 0xFF7CFF8A;
     private static int LINE;
     private static int TEXT;
@@ -79,6 +82,16 @@ public final class SightOverlay {
     private static final int GRAY = 0xB4;
     private static final float ALPHA = 0.85F;
 
+    /** A War Thunder sight in a thermal channel stands out on each palette: the cold most of the picture is dark. */
+    private static int warLine() {
+        if (!ThermalView.active()) return LINE;
+        return switch (ThermalView.palette()) {
+            case WHITE_HOT -> WHITE_HOT_LINE;
+            case IRONBOW -> IRONBOW_LINE;
+            case GREEN -> GREEN_LINE;
+        };
+    }
+
     public static void render(GuiGraphics graphics, DeltaTracker delta) {
         boolean green = ThermalView.active() && ThermalView.palette() == ThermalPalette.GREEN;
         LINE = green ? GREEN_LINE : DAY_LINE;
@@ -99,7 +112,7 @@ public final class SightOverlay {
         OpticsModuleBlockEntity m = module.orElse(null);
         CustomSights.Loaded custom = SightSession.custom();
         if (custom != null) {
-            CustomSightDraw.draw(graphics, custom, m, h, w / 2F, h / 2F, shift[1], LINE);
+            CustomSightDraw.draw(graphics, custom, m, h, w / 2F, h / 2F, shift[1], custom.war() ? warLine() : LINE);
             float y = h * 0.7F;
             for (Component note : custom.shownNotes()) text(graphics, note.getString(), w / 2F, y += 9, 7, TEXT);
         }

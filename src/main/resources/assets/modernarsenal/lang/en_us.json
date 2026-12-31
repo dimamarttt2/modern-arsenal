@@ -292,7 +292,6 @@
   "optics.modernarsenal.wt.dial_range": "The dial turns to the range you set, whatever is loaded",
   "optics.modernarsenal.wt.dial": "Dial marks drawn by hand fit War Thunder's shells only: go by the range in metres",
   "optics.modernarsenal.wt.skipped": "Not shown: %s",
-  "optics.modernarsenal.wt.skipped.rangefinder": "rangefinder bar",
   "optics.modernarsenal.wt.skipped.radial": "round scale without a radius",
   "optics.modernarsenal.wt.dropped": "Figures left out, broken or over the limit: %s",
   "optics.modernarsenal.ui.custom_sight": "Custom sight link",

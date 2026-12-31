@@ -60,8 +60,8 @@ final class CustomSights {
     private static final long RETRY_MILLIS = 30_000;
     private static final Pattern ENTRY = Pattern.compile("pack\\.json|sights/[a-z0-9_]{1,40}\\.json|(preview|textures)/[a-z0-9_]{1,40}\\.png");
 
-    /** @param notes what to tell of a War Thunder sight, shown until {@code until} */
-    record Loaded(Sight sight, SightStyle style, Map<String, ResourceLocation> textures, List<Component> notes, long until) {
+    /** @param war a War Thunder sight; @param notes what to tell of it, shown until {@code until} */
+    record Loaded(Sight sight, SightStyle style, Map<String, ResourceLocation> textures, boolean war, List<Component> notes, long until) {
 
         List<Component> shownNotes() {
             return System.currentTimeMillis() < until ? notes : List.of();
@@ -254,7 +254,7 @@ final class CustomSights {
         WarThunderSight war = WarThunderSight.convert(text(files.get(blk)), zoom, thermal);
         Sight sight = Sight.parse(war.json());
         LOG.info("War Thunder sight {}: {}, not drawn: {}, figures left out: {}", blk.substring(BLK.length()), war.notes(), war.skipped(), war.dropped());
-        return new Loaded(sight, style(sight), Map.of(), notes(war), System.currentTimeMillis() + NOTES_MILLIS);
+        return new Loaded(sight, style(sight), Map.of(), true, notes(war), System.currentTimeMillis() + NOTES_MILLIS);
     }
 
     /** On the game thread: a pack's thermal or day sight by its name, else the first of its list. */
@@ -277,14 +277,14 @@ final class CustomSights {
             Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
             textures.put(file.getKey(), id);
         }
-        return new Loaded(sight, style(sight), textures, List.of(), 0);
+        return new Loaded(sight, style(sight), textures, false, List.of(), 0);
     }
 
     private static List<Component> notes(WarThunderSight war) {
         List<Component> notes = new ArrayList<>();
         for (String note : war.notes()) notes.add(Component.translatable("optics.modernarsenal.wt." + note));
         if (!war.skipped().isEmpty()) {
-            String names = war.skipped().stream().limit(4).map(n -> n.equals("rangefinder") || n.equals("radial")
+            String names = war.skipped().stream().limit(4).map(n -> n.equals("radial")
                     ? Component.translatable("optics.modernarsenal.wt.skipped." + n).getString() : n).collect(Collectors.joining(", "));
             notes.add(Component.translatable("optics.modernarsenal.wt.skipped", war.skipped().size() > 4 ? names + "..." : names));
         }
