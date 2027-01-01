@@ -1,5 +1,6 @@
 package dev.modernarsenal.weapons.navy.client;
 
+import com.mojang.math.Axis;
 import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import net.minecraft.util.Mth;
@@ -30,6 +31,8 @@ final class Console {
     private static final int BACK = 0xFF07110F, PANE = 0xFF0B1A17, EDGE = 0xFF35685A, GRID = 0xFF1D433A, DIM = 0xFF7DA79A, TEXT = 0xFFCDF5E6,
             WARN = 0xFFFF7A5A, FRIEND = 0xFF6BE07A;
     private static final int LINE = 10, ROW = 21, CELL = 38;
+    /** A vehicle narrower than this on the picture is a point, units. */
+    private static final int LEAST_SHAPE = 5;
     /** A pane beside the scope from this width, more than one line of words from this height. */
     private static final int PANE_LEAST = 90, WORDS_LEAST = 200;
 
@@ -540,10 +543,25 @@ final class Console {
             double far = Math.hypot(hot.east(), hot.south()) / range * r;
             int x = Scope.x(ox, azimuth, far), y = Scope.y(oy, azimuth, far);
             if (!within(x, y, cx, cy, r)) continue;
-            // as large as it is on the map, but never lost in it
-            int half = hot.vehicle() ? Math.max(3, Math.round(2 * r / range)) : Math.max(2, Math.round(0.5f * r / range));
+            float scale = r / range;
+            int colour = Ground.heat(thermal, 0.95f);
+            if (hot.shape().length > 0 && hot.size() * scale >= LEAST_SHAPE) {
+                g.pose().pushPose();
+                g.pose().translate(x, y, 0);
+                g.pose().mulPose(Axis.ZP.rotationDegrees(-heading));
+                // in halves of a block: squares a little over a block wide leave no holes in a turned body
+                g.pose().scale(scale / 2, scale / 2, 1);
+                for (int i = 0; i + 1 < hot.shape().length; i += 2) {
+                    int east = 2 * hot.shape()[i], south = 2 * hot.shape()[i + 1];
+                    g.fill(east, south, east + 3, south + 3, colour);
+                }
+                g.pose().popPose();
+                continue;
+            }
+            // too small to have a shape: a point, still as large as it is on the map
+            int half = Math.max(1, Math.round(hot.size() * scale / 2));
             g.fill(x - half - 1, y - half - 1, x + half + 1, y + half + 1, BACK);
-            g.fill(x - half, y - half, x + half, y + half, Ground.heat(thermal, 0.95f));
+            g.fill(x - half, y - half, x + half, y + half, colour);
         }
         if (!view.ground().aimed()) return;
         double east = view.ground().aimX() - scopeEast, south = view.ground().aimZ() - scopeSouth, blocks = Math.hypot(east, south);

@@ -110,7 +110,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** Blocks to the edge of the scope. */
     private static final int[] RANGES = {32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     /** The widest scale of the map alone, and how many warm things are shown. */
-    private static final int MAP_WIDEST = 6, MOST_HOT = 64, PANNED = 500;
+    private static final int MAP_WIDEST = 6, MOST_HOT = 64, MOST_CELLS = 4096, PANNED = 500;
     private static final int USUAL = 5, SONAR = 4, CLOSEST_FIT = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
     /** Chunks of land painted a tick, while someone looks at the picture and while nobody does; pieces of the map sent at once. */
@@ -437,21 +437,28 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         double range = Math.min(Math.max(2 * RANGES[range()], PANNED), MAConfig.MAP_RANGE.get());
         SubLevel body = Sable.HELPER.getContaining(level, worldPosition);
         UUID own = body == null ? null : body.getUniqueId();
+        int cells = MOST_CELLS;
         for (RadarTargets.Target target : RadarTargets.all(level)) {
-            if (!Hulls.joined(target.body(), own)) warm(warm, thermal, centre, target.at(), range, true);
+            if (Hulls.joined(target.body(), own) || !seen(warm, thermal, centre, target.at(), range)) continue;
+            short[] shape = Silhouette.of(target.body(), target.at(), level.getGameTime(), Math.min(cells, MOST_CELLS / 4));
+            cells -= shape.length / 2;
+            warm.add(hot(centre, target.at(), (float) Math.max(target.box().getXsize(), target.box().getZsize()), shape));
         }
         level.getEntitiesOfClass(LivingEntity.class, new AABB(centre, centre).inflate(range, level.getHeight(), range), LivingEntity::isAlive)
                 // the nearest first, should there be more than are told
                 .stream().sorted(Comparator.comparingDouble(e -> e.distanceToSqr(centre)))
-                .forEach(e -> warm(warm, thermal, centre, e.position(), range, false));
+                .forEach(e -> {
+                    if (seen(warm, thermal, centre, e.position(), range)) warm.add(hot(centre, e.position(), e.getBbWidth(), new short[0]));
+                });
         return warm;
     }
 
-    private static void warm(List<MonitorView.Ground.Hot> out, List<Terrain.Camera> thermal, Vec3 centre, Vec3 at, double range, boolean vehicle) {
-        double east = at.x - centre.x, south = at.z - centre.z;
-        if (out.size() < MOST_HOT && Math.hypot(east, south) <= range && thermal.stream().anyMatch(c -> c.sees(at.x, at.z))) {
-            out.add(new MonitorView.Ground.Hot((float) east, (float) south, vehicle));
-        }
+    private static boolean seen(List<MonitorView.Ground.Hot> out, List<Terrain.Camera> thermal, Vec3 centre, Vec3 at, double range) {
+        return out.size() < MOST_HOT && Math.hypot(at.x - centre.x, at.z - centre.z) <= range && thermal.stream().anyMatch(c -> c.sees(at.x, at.z));
+    }
+
+    private static MonitorView.Ground.Hot hot(Vec3 centre, Vec3 at, float size, short[] shape) {
+        return new MonitorView.Ground.Hot((float) (at.x - centre.x), (float) (at.z - centre.z), size, shape);
     }
 
     double azimuth(Contact c) {

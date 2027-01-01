@@ -22,18 +22,27 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
      * {@code palette} of the thermal channels; {@code aimed} with the point of the land the guns are laid on; warm things the thermal ones see. */
     public record Ground(double x, double z, boolean mapped, boolean shown, int palette, boolean aimed, int aimX, int aimZ, List<Hot> hot) {
 
-        /** From the middle, blocks; {@code vehicle}: a Sable body. */
-        public record Hot(float east, float south, boolean vehicle) {}
+        /** From the middle, blocks. {@code shape}: what it covers from above, east and south of itself in turn; {@code size} across. */
+        public record Hot(float east, float south, float size, short[] shape) {}
 
         private void write(FriendlyByteBuf buf) {
             buf.writeDouble(x).writeDouble(z).writeBoolean(mapped).writeBoolean(shown);
             buf.writeByte(palette).writeBoolean(aimed).writeInt(aimX).writeInt(aimZ);
-            buf.writeCollection(hot, (b, h) -> b.writeFloat(h.east).writeFloat(h.south).writeBoolean(h.vehicle));
+            buf.writeCollection(hot, (b, h) -> {
+                b.writeFloat(h.east).writeFloat(h.south).writeFloat(h.size);
+                b.writeVarInt(h.shape.length);
+                for (short s : h.shape) b.writeShort(s);
+            });
         }
 
         private static Ground read(FriendlyByteBuf buf) {
             return new Ground(buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBoolean(), buf.readByte(), buf.readBoolean(),
-                    buf.readInt(), buf.readInt(), buf.readList(b -> new Hot(b.readFloat(), b.readFloat(), b.readBoolean())));
+                    buf.readInt(), buf.readInt(), buf.readList(b -> {
+                        float east = b.readFloat(), south = b.readFloat(), size = b.readFloat();
+                        short[] shape = new short[b.readVarInt()];
+                        for (int i = 0; i < shape.length; i++) shape[i] = b.readShort();
+                        return new Hot(east, south, size, shape);
+                    }));
         }
     }
 
