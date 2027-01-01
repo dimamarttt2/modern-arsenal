@@ -12,6 +12,7 @@
   ],
   "client": [
     "CreativeBannersMixin",
+    "CreativeHotbarMixin",
     "CreativeItemsMixin",
     "CreativeTabAccessor",
     "EraCameraMixin",
