@@ -169,7 +169,6 @@ public final class Monitors {
 
     public static void show(MonitorView view) {
         if (Minecraft.getInstance().level != groundsOf) {
-            GROUNDS.values().forEach(Ground::close);
             GROUNDS.clear();
             groundsOf = Minecraft.getInstance().level;
         }
@@ -201,6 +200,7 @@ public final class Monitors {
         if (hand == null) return;
         if (hand.drawn != 0) Minecraft.getInstance().getTextureManager().release(hand.id);
         hand.glass.close();
+        hand.console.picture.close();
         hand = null;
     }
 
@@ -442,9 +442,9 @@ public final class Monitors {
             if (mc.level != null && now - shown.said <= SILENT) return false;
             // its picture of the land goes, the land is kept
             if (hand != null && hand.console.ground == shown.console.ground) drop();
+            shown.console.picture.close();
             if (shown.drawn != 0) mc.getTextureManager().release(shown.id);
             shown.glass.close();
-            shown.console.ground.close();
             return true;
         });
         Look look = look();

@@ -1,5 +1,6 @@
 package dev.modernarsenal.weapons.navy;
 
+import net.minecraft.Util;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -51,6 +52,8 @@ final class Terrain extends SavedData {
     /** Places for a chunk looked at in a tick, loaded or not; chunks being read from the save at once. */
     private static final int PLACES = 4096, READS = 64;
     private static final double NEAR = 32;
+    /** A lens moved this far or turned past this cosine looks at new land. */
+    private static final double MOVED = 32, TURNED = Math.cos(Math.toRadians(10));
 
     /**
      * A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both. {@code day} and {@code heat}
@@ -120,6 +123,8 @@ final class Terrain extends SavedData {
     private final List<String> looks = new ArrayList<>(List.of(""));
     /** The square of chunks around the first camera gone round now, and the place on it. */
     private int ring, place = -1;
+    /** The lenses as they were when the walk last began from the middle. */
+    private List<Camera> walked = List.of();
     /** Chunks asked of the save, and how many of them have not answered. */
     private final Set<Long> asked = new HashSet<>();
     private int reading;
@@ -175,9 +180,17 @@ final class Terrain extends SavedData {
 
     /** Paints up to so many loaded chunks that lie before any of the cameras; {@code saved} reads the others too. */
     void look(ServerLevel level, List<Camera> cameras, int chunks, double range, boolean saved) {
+        // or what was just turned to would wait for the walk to come round from the far rings
+        if (turned(cameras)) {
+            walked = List.copyOf(cameras);
+            ring = 0;
+            place = -1;
+        }
         Vec3 middle = cameras.getFirst().eye();
         int most = (int) Math.ceil(range / 16), again = chunks / 4;
-        for (int i = 0; i < PLACES && chunks > 0; i++) {
+        // unwatched, only what is loaded is painted, and that can be found at leisure
+        int places = saved ? PLACES : PLACES / 4;
+        for (int i = 0; i < places && chunks > 0; i++) {
             if (++place >= Math.max(1, 8 * ring)) {
                 place = 0;
                 ring = ring >= most ? 0 : ring + 1;
@@ -215,12 +228,24 @@ final class Terrain extends SavedData {
         }
     }
 
+    private boolean turned(List<Camera> cameras) {
+        if (cameras.size() != walked.size()) return true;
+        for (int i = 0; i < cameras.size(); i++) {
+            Camera now = cameras.get(i), then = walked.get(i);
+            if (now.eye.distanceToSqr(then.eye) > MOVED * MOVED || now.way.normalize().dot(then.way.normalize()) < TURNED) return true;
+        }
+        return false;
+    }
+
     private void read(ServerLevel level, int x, int z, List<Camera> cameras) {
         reading++;
-        level.getChunkSource().chunkMap.read(new ChunkPos(x, z)).whenCompleteAsync((tag, error) -> {
-            reading--;
-            if (error == null) tag.map(t -> columns(level, t)).ifPresent(columns -> paint(level, x, z, columns, cameras));
-        }, level.getServer());
+        level.getChunkSource().chunkMap.read(new ChunkPos(x, z))
+                // unpacked off the server's thread: the palettes of many chunks a tick stall it
+                .thenApplyAsync(tag -> tag.map(t -> columns(level, t)), Util.backgroundExecutor())
+                .whenCompleteAsync((found, error) -> {
+                    reading--;
+                    if (error == null) found.ifPresent(columns -> paint(level, x, z, columns, cameras));
+                }, level.getServer());
     }
 
     private static Columns columns(LevelChunk chunk) {

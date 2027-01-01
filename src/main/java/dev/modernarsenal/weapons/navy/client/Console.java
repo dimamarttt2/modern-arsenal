@@ -55,6 +55,7 @@ final class Console {
 
     private final Scope.Glide glide = new Scope.Glide();
     final Ground ground;
+    final Ground.Picture picture = new Ground.Picture();
     /** What the raised corners of a held tablet hide of the picture's top corners, units. */
     int corner;
     /** The map under the scope as last drawn, for a touch of it. */
@@ -521,7 +522,7 @@ final class Console {
             scopeSouth = middle[1] + panSouth;
             scopeX = cx;
             scopeY = cy;
-            ground.draw(g, cx, cy, r, scopeEast, scopeSouth, heading, range);
+            ground.draw(picture, g, cx, cy, r, scopeEast, scopeSouth, heading, range);
             land(g, font, cx, cy, ox, oy, r, heading, range);
         }
         Scope.ring(g, cx, cy, r, EDGE);

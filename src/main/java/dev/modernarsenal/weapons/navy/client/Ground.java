@@ -32,21 +32,39 @@ final class Ground {
 
     private static final int MOST = 16384, PIXELS = 512, EDGES = 72, MASK = (1 << MonitorTerrain.SIDE) - 1;
     private static final long REDRAW = 250, WAIT = 2000;
+    /** Pixels of the picture to a cell of the map, and the least side of it. */
+    private static final int SHARPNESS = 3, LEAST_PIXELS = 64;
+    /** The grain of a thermal picture, in levels of a channel. */
+    private static final float HEAT_GRAIN = 10;
     /** The map reaches this much past the scope, to last while the vehicle moves; a scale this much smaller calls for a finer one. */
     private static final double MARGIN = 1.2, LOOSE = 1.7;
     /** A little dimmed, for the marks to stand out; no cast of its own, the colours are the channel's. */
     private static final int TINT = 0xFFD8D8D8;
 
     private final LinkedHashMap<Long, MonitorTerrain.Tile> tiles = new LinkedHashMap<>();
-    private DynamicTexture texture;
-    private boolean fresh;
-    private long drawn;
-    /** What the map covers: its middle and half its side, blocks. */
-    private double midX, midZ, half;
+    /** Goes up with every news of the land, for the pictures to tell they are behind. */
+    private int news;
     private List<String> looks = List.of();
     /** Of the looks as this painting finds them; one is still being read, so paint again. */
     private Shade[] day = new Shade[0], heat = new Shade[0];
-    private boolean waiting;
+    /** The grain of the cell coloured last, in levels of a channel. */
+    private float rough;
+
+    /** One viewer's painting of the land: each keeps its own, or two that look at different places repaint each other's all the time. */
+    static final class Picture {
+
+        private DynamicTexture texture;
+        private int seen;
+        private long drawn;
+        /** What it covers: its middle and half its side, blocks. */
+        private double midX, midZ, half;
+        private boolean waiting;
+
+        void close() {
+            if (texture != null) texture.close();
+            texture = null;
+        }
+    }
 
     /** One look ready for use: a day tone, null for true colours; a sight's own thermal colours, or the palette. */
     private record Shade(Look.Day tone, Look own, ThermalPalette palette) {
@@ -70,19 +88,14 @@ final class Ground {
         return Shade.of(look, true, new boolean[1]).warmth(warmth);
     }
 
-    void take(MonitorTerrain news) {
-        looks = news.looks();
-        for (MonitorTerrain.Tile tile : news.tiles()) {
+    void take(MonitorTerrain sent) {
+        looks = sent.looks();
+        for (MonitorTerrain.Tile tile : sent.tiles()) {
             tiles.remove(tile.at());
             tiles.put(tile.at(), tile);
             if (tiles.size() > MOST) tiles.pollFirstEntry();
-            fresh = true;
+            news++;
         }
-    }
-
-    void close() {
-        if (texture != null) texture.close();
-        texture = null;
     }
 
     /** Whether the land at a point of the world is on the map. */
@@ -119,60 +132,71 @@ final class Ground {
     }
 
     /** {@code heading} is what the top of the scope looks at, {@code range} the blocks to its edge. */
-    void draw(GuiGraphics g, int cx, int cy, int r, double x, double z, float heading, float range) {
+    void draw(Picture p, GuiGraphics g, int cx, int cy, int r, double x, double z, float heading, float range) {
         if (tiles.isEmpty()) return;
-        long now = System.currentTimeMillis();
-        boolean off = Math.max(Math.abs(x - midX), Math.abs(z - midZ)) + range > half;
-        if (texture == null || off || (fresh || half > range * MARGIN * LOOSE) && now - drawn > REDRAW || waiting && now - drawn > WAIT) {
-            midX = x;
-            midZ = z;
-            half = range * MARGIN;
-            drawn = now;
-            fresh = false;
-            paint();
+        long now = System.currentTimeMillis(), age = now - p.drawn;
+        boolean off = Math.max(Math.abs(x - p.midX), Math.abs(z - p.midZ)) + range > p.half;
+        if (p.texture == null || off || p.seen != news && age > REDRAW || p.half > range * MARGIN * LOOSE && age > REDRAW || p.waiting && age > WAIT) {
+            p.midX = x;
+            p.midZ = z;
+            p.half = range * MARGIN;
+            p.drawn = now;
+            p.seen = news;
+            paint(p);
         }
         g.flush();
         RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
-        RenderSystem.setShaderTexture(0, texture.getId());
+        RenderSystem.setShaderTexture(0, p.texture.getId());
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         Matrix4f pose = g.pose().last().pose();
         BufferBuilder fan = Tesselator.getInstance().begin(VertexFormat.Mode.TRIANGLE_FAN, DefaultVertexFormat.POSITION_TEX_COLOR);
-        vertex(fan, pose, cx, cy, x, z);
+        vertex(p, fan, pose, cx, cy, x, z);
         for (int i = EDGES; i >= 0; i--) {
             double a = Math.TAU * i / EDGES, bearing = a + Math.toRadians(heading);
-            vertex(fan, pose, (float) (cx + Math.sin(a) * r), (float) (cy - Math.cos(a) * r), x + Math.sin(bearing) * range, z - Math.cos(bearing) * range);
+            vertex(p, fan, pose, (float) (cx + Math.sin(a) * r), (float) (cy - Math.cos(a) * r), x + Math.sin(bearing) * range, z - Math.cos(bearing) * range);
         }
         BufferUploader.drawWithShader(fan.buildOrThrow());
     }
 
-    private void vertex(BufferBuilder fan, Matrix4f pose, float px, float py, double x, double z) {
-        fan.addVertex(pose, px, py, 0).setUv((float) ((x - midX) / half / 2 + 0.5), (float) ((z - midZ) / half / 2 + 0.5)).setColor(TINT);
+    private static void vertex(Picture p, BufferBuilder fan, Matrix4f pose, float px, float py, double x, double z) {
+        fan.addVertex(pose, px, py, 0).setUv((float) ((x - p.midX) / p.half / 2 + 0.5), (float) ((z - p.midZ) / p.half / 2 + 0.5)).setColor(TINT);
     }
 
-    private void paint() {
-        if (texture == null) texture = new DynamicTexture(PIXELS, PIXELS, false);
-        NativeImage image = texture.getPixels();
+    private void paint(Picture p) {
+        // no finer than the map itself: close up a few hundred cells are all there is to paint
+        int cells = Mth.ceil(2 * p.half / (1 << MonitorTerrain.CELL));
+        int size = Mth.clamp(Mth.smallestEncompassingPowerOfTwo(cells * SHARPNESS), LEAST_PIXELS, PIXELS);
+        if (p.texture != null && p.texture.getPixels().getWidth() != size) p.close();
+        if (p.texture == null) p.texture = new DynamicTexture(size, size, false);
+        NativeImage image = p.texture.getPixels();
         boolean[] unread = new boolean[1];
         day = looks.stream().map(key -> Shade.of(key, false, unread)).toArray(Shade[]::new);
         heat = looks.stream().map(key -> Shade.of(key, true, unread)).toArray(Shade[]::new);
-        waiting = unread[0];
-        double step = 2 * half / PIXELS;
-        for (int j = 0; j < PIXELS; j++) {
-            int z = Mth.floor(midZ - half + (j + 0.5) * step) >> MonitorTerrain.CELL;
+        p.waiting = unread[0];
+        double step = 2 * p.half / size;
+        for (int j = 0; j < size; j++) {
+            int z = Mth.floor(p.midZ - p.half + (j + 0.5) * step) >> MonitorTerrain.CELL;
             long at = ChunkPos.INVALID_CHUNK_POS;
             MonitorTerrain.Tile tile = null;
-            for (int i = 0; i < PIXELS; i++) {
-                int x = Mth.floor(midX - half + (i + 0.5) * step) >> MonitorTerrain.CELL;
-                long key = ChunkPos.asLong(x >> MonitorTerrain.SIDE, z >> MonitorTerrain.SIDE);
-                if (key != at) {
-                    at = key;
-                    tile = tiles.get(key);
+            // pixels of one cell lie side by side: its colour is worked out once, only the grain for each
+            int last = Integer.MIN_VALUE, colour = 0;
+            for (int i = 0; i < size; i++) {
+                int x = Mth.floor(p.midX - p.half + (i + 0.5) * step) >> MonitorTerrain.CELL;
+                if (x != last) {
+                    last = x;
+                    long key = ChunkPos.asLong(x >> MonitorTerrain.SIDE, z >> MonitorTerrain.SIDE);
+                    if (key != at) {
+                        at = key;
+                        tile = tiles.get(key);
+                    }
+                    rough = 0;
+                    colour = tile == null ? 0 : pixel(tile, (z & MASK) << MonitorTerrain.SIDE | x & MASK);
                 }
-                image.setPixelRGBA(i, j, tile == null ? 0 : pixel(tile, (z & MASK) << MonitorTerrain.SIDE | x & MASK, grain(i, j)));
+                image.setPixelRGBA(i, j, rough == 0 ? colour : grained(colour, grain(i, j) * rough));
             }
         }
-        texture.upload();
+        p.texture.upload();
     }
 
     /** The sensor's grain, -0.5 to 0.5, still from one painting to the next. */
@@ -183,17 +207,19 @@ final class Ground {
     }
 
     /** As the image wants it: ABGR. */
-    private int pixel(MonitorTerrain.Tile tile, int cell, float grain) {
+    private int pixel(MonitorTerrain.Tile tile, int cell) {
         if (tile.colours()[cell] == 0) return 0;
         int colour = MapColor.getColorFromPackedId(tile.colours()[cell]), flags = tile.flags()[cell];
         boolean hot = (flags & MonitorTerrain.HOT) != 0, thermal = (flags & MonitorTerrain.THERMAL) != 0;
         if (!thermal || (flags & MonitorTerrain.DAY) != 0 && !hot) {
             Shade shade = shade(day, tile.day()[cell]);
             if (shade == null || shade.tone() == null) return colour;
-            return swap(grained(shade.tone().apply(swap(colour)), grain * shade.tone().grain() * 255));
+            rough = shade.tone().grain() * 255;
+            return swap(shade.tone().apply(swap(colour)));
         }
         // without heat of its own the land shows how it took up the sun's: by how light it is
-        float warmth = hot ? 0.95f : 0.1f + 0.5f * ((colour & 0xFF) * 3 + (colour >> 8 & 0xFF) * 6 + (colour >> 16 & 0xFF)) / 2550 + grain * 0.05f;
+        float warmth = hot ? 0.95f : 0.1f + 0.5f * ((colour & 0xFF) * 3 + (colour >> 8 & 0xFF) * 6 + (colour >> 16 & 0xFF)) / 2550;
+        if (!hot) rough = HEAT_GRAIN;
         Shade shade = shade(heat, tile.heat()[cell]);
         return swap(shade == null ? heat(ThermalPalette.WHITE_HOT, warmth) : shade.warmth(warmth));
     }

@@ -42,7 +42,8 @@ final class MonitorScreen extends Screen {
         g.fill(left - 1, top - 1, left + wide + 1, top + high + 1, EDGE);
         g.pose().pushPose();
         g.pose().translate(left, top, 0);
-        console.draw(g, wide, high, mouseX - left, mouseY - top, true);
+        // in one batch: unmanaged, every square of a warm silhouette is a draw call of its own
+        g.drawManaged(() -> console.draw(g, wide, high, mouseX - left, mouseY - top, true));
         g.pose().popPose();
     }
 
@@ -53,6 +54,12 @@ final class MonitorScreen extends Screen {
         if (touch != null) {
             g.renderTooltip(font, font.split(touch.act() == MonitorAsk.Act.ROUND || touch.act() == MonitorAsk.Act.MARK ? console.tell(touch) : Component.translatable("screen.modernarsenal.monitor.hint." + touch.hint()), HINT), mouseX, mouseY);
         }
+    }
+
+    @Override
+    public void removed() {
+        console.picture.close();
+        super.removed();
     }
 
     @Override
