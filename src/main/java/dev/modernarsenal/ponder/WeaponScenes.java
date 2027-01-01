@@ -254,7 +254,7 @@ final class WeaponScenes {
         run(scene, wires::clear);
         scene.world().showSection(util.select().fromTo(lever.below(), lever), Direction.DOWN);
         scene.overlay().showText(80).attachKeyFrame().pointAt(util.vector().centerOf(lever)).placeNearTarget()
-                .text("Any other redstone pulse next to the tube launches it too");
+                .text("Any other redstone pulse next to the tube launches it too, or a pulse into the mount it stands on");
         scene.idle(90);
 
         scene.overlay().showControls(screen, Pointing.UP, 50).rightClick();

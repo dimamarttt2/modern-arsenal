@@ -13,6 +13,7 @@ import com.verr1.synaxis.foundation.ui.SynaxisUiText;
 import com.verr1.synaxis.foundation.ui.UiSchema;
 import com.verr1.synaxis.foundation.ui.Unit;
 import dev.modernarsenal.optics.GunLimits;
+import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.mount.MountPart.Slot;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
@@ -789,19 +790,26 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
         host.setChanged();
     }
 
-    /** Fires the cannon the mount holds; to be called every tick while the trigger is held. */
+    /** Fires the weapon on the mount; to be called every tick while the trigger is held. */
     public void fire() {
         fireTick = level().getGameTime();
     }
 
-    /** Redstone at the mount, or the bus. */
+    /** Redstone at the mount, or the bus. A cannon is fired while it lasts, a launcher sends one missile a pulse. */
     private void signal(ServerLevel level) {
         int power = level.getGameTime() - fireTick <= 1 ? 15 : level.getBestNeighborSignal(pos());
         boolean held = cannon != null && cannon.entity() != null;
         if (held && (power != firePower || !cannonHeld)) cannon.signal(power, power > 0 != firePower > 0);
         cannonHeld = held;
+        if (power > 0 && firePower == 0 && launcher() != null) launcher().fire();
         if (power != firePower) host.setChanged();
         firePower = power;
+    }
+
+    @Nullable
+    public AtgmLauncherBlockEntity launcher() {
+        BlockPos at = part(Slot.WEAPON);
+        return at != null && level().getBlockEntity(at) instanceof AtgmLauncherBlockEntity launcher ? launcher : null;
     }
 
     private void toggleAssembly() throws AssemblyException {

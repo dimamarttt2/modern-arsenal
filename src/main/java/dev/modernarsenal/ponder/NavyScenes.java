@@ -320,14 +320,9 @@ final class NavyScenes {
                 .text("...then the radars, sonars and warning receivers. One more click on a linked one unlinks it");
         scene.idle(100);
 
-        BlockPos channel = util.grid().at(7, 2, 2);
-        Vec3 lens = util.vector().centerOf(channel);
-        scene.world().showSection(util.select().fromTo(7, 1, 2, 7, 2, 2), Direction.DOWN);
-        scene.idle(15);
-        connect(scene, lens, Pointing.DOWN, () -> marks.station(channel));
-        scene.overlay().showText(110).attachKeyFrame().pointAt(lens).placeNearTarget()
-                .text("Link the optics channel of a gun too, and it follows the target chosen on the monitor until somebody looks through the channel");
-        scene.idle(120);
+        scene.overlay().showText(90).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("The optics channels of guns are linked in the optics and sight mode of the connector: there the monitor takes the place of a sight");
+        scene.idle(100);
         connect(scene, middle, Pointing.DOWN, marks::clear);
         scene.overlay().showText(60).pointAt(middle).placeNearTarget()
                 .text("Right-click the monitor again to finish");

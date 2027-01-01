@@ -98,7 +98,8 @@ final class Battery {
             byte state = mount == leading || cannon.equals(chosen) ? READY
                     : laid.computeIfAbsent(mount, m -> lay(level, cannon, m, point, motion));
             next[i] = state;
-            if (state == READY) ready.add(mount);
+            // missiles go one by one, each on its own pulse
+            if (state == READY && mount.launcher() == null) ready.add(mount);
         }
         publish(next);
         if (!fire || ready.isEmpty()) return;

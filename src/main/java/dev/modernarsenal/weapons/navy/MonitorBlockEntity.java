@@ -97,8 +97,6 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     // kept by the main block
     private final Set<BlockPos> sensors = new LinkedHashSet<>();
-    /** Channels of other sights. */
-    private final Set<BlockPos> guns = new LinkedHashSet<>();
     private final Set<UUID> friends = new LinkedHashSet<>();
     private int zoom = FITTED, filters = Filter.ALL;
     private boolean auto;
@@ -207,11 +205,10 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** True when the other one had something to give. */
     boolean take(MonitorBlockEntity other) {
         boolean set = other.zoom != FITTED || other.filters != Filter.ALL || other.auto;
-        if (!set && other.sensors.isEmpty() && other.guns.isEmpty() && other.stations().isEmpty() && other.friends.isEmpty()) return false;
+        if (!set && other.sensors.isEmpty() && other.stations().isEmpty() && other.friends.isEmpty()) return false;
         other.follow();
         follow();
         sensors.addAll(other.sensors);
-        guns.addAll(other.guns);
         if (!other.stations().isEmpty()) adopt(other);
         friends.addAll(other.friends);
         if (set && zoom == FITTED && filters == Filter.ALL && !auto) {
@@ -220,7 +217,6 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             auto = other.auto;
         }
         other.sensors.clear();
-        other.guns.clear();
         other.friends.clear();
         other.zoom = FITTED;
         other.filters = Filter.ALL;
@@ -245,21 +241,9 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         return sensors;
     }
 
-    public Collection<BlockPos> guns() {
-        return guns;
-    }
-
     /** True when it is linked now, false when it was and is not. */
     public boolean toggleSensor(BlockPos pos) {
-        return toggle(sensors, pos);
-    }
-
-    public boolean toggleGun(BlockPos pos) {
-        return toggle(guns, pos);
-    }
-
-    private boolean toggle(Set<BlockPos> links, BlockPos pos) {
-        boolean linked = !links.remove(pos) && links.size() < MOST_LINKS && links.add(pos.immutable());
+        boolean linked = !sensors.remove(pos) && sensors.size() < MOST_LINKS && sensors.add(pos.immutable());
         changed();
         return linked;
     }
@@ -267,7 +251,6 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     @Override
     public void clear() {
         sensors.clear();
-        guns.clear();
         super.clear();
     }
 
@@ -277,24 +260,18 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         linkedAt = worldPosition;
         if (from == null || from.equals(worldPosition)) return;
         BlockPos way = worldPosition.subtract(from);
-        carry(sensors, way, Sensor.class);
-        carry(guns, way, OpticsModuleBlockEntity.class);
+        List<BlockPos> moved = sensors.stream().map(pos -> level.getBlockEntity(pos.offset(way)) instanceof Sensor ? pos.offset(way) : pos).toList();
+        sensors.clear();
+        sensors.addAll(moved);
         carryLinks(pos -> level.getBlockEntity(pos.offset(way)) != null
                 || level.getBlockState(pos).isAir() && !level.getBlockState(pos.offset(way)).isAir() ? pos.offset(way) : pos);
         changed();
     }
 
-    private void carry(Set<BlockPos> links, BlockPos way, Class<?> kind) {
-        List<BlockPos> moved = links.stream().map(pos -> kind.isInstance(level.getBlockEntity(pos.offset(way))) ? pos.offset(way) : pos).toList();
-        links.clear();
-        links.addAll(moved);
-    }
-
     /** The linked ones that are there. */
     private List<Sensor> find(ServerLevel level) {
         handOver();
-        if (sensors.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof Sensor))
-                | guns.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity))) changed();
+        if (sensors.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof Sensor))) changed();
         return sensors.stream().filter(level::isLoaded).map(pos -> level.getBlockEntity(pos) instanceof Sensor s ? s : null)
                 .filter(Objects::nonNull).toList();
     }
@@ -426,7 +403,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                         c.at == null ? -1 : (float) c.at.distanceTo(centre), c.velocity == null ? 0 : (float) (c.at.y - centre.y),
                         c.velocity == null ? -1 : (float) c.velocity.length(), (float) c.depth, (float) c.strength, c.age)).toList();
         List<MonitorView.Source> sources = shown.stream().map(s -> s.source(heading)).toList();
-        return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, guns.size() + stations().size(), (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
+        return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, stations().size(), (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
                 chosen == null ? 0 : ids.getOrDefault(chosen, 0), sources, marks);
     }
 
@@ -467,24 +444,14 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         if (source != null) channels().filter(channel -> !channel.manned()).forEach(OpticsModuleBlockEntity::clearDesignation);
     }
 
-    /** The channels that follow its target: its own and those of other sights. */
+    /** The channels that follow its target; those that have a sight as well get it through the sight. */
     private Stream<OpticsModuleBlockEntity> channels() {
-        return Stream.concat(stations().stream().map(Station::module), guns.stream()).distinct().filter(level::isLoaded)
-                .map(pos -> level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity channel ? channel : null).filter(Objects::nonNull);
+        return stations().stream().flatMap(s -> s.settings(level).stream());
     }
 
     @Override
     protected boolean standsIn() {
         return true;
-    }
-
-    /** A channel linked to a sight as well is the sight's, and only follows the target. */
-    private void handOver() {
-        for (Station s : stations()) {
-            if (s.settings(level).filter(m -> m.hasSight() && !m.onMonitor()).isEmpty()) continue;
-            drop(s);
-            guns.add(s.module());
-        }
     }
 
     /** The target as a tracking radar has it, else where it was last found: then the guns only turn there. */
@@ -573,13 +540,12 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
         tag.putLongArray("sensors", packed(sensors));
-        tag.putLongArray("guns", packed(guns));
         tag.putIntArray("screen", new int[]{cellX, cellY, wide, high});
         if (clientPacket) return;
         ListTag list = new ListTag();
         friends.forEach(f -> list.add(NbtUtils.createUUID(f)));
         tag.put("friends", list);
-        if (!sensors.isEmpty() || !guns.isEmpty() || !stations().isEmpty()) tag.putLong("linkedAt", (linkedAt == null ? worldPosition : linkedAt).asLong());
+        if (!sensors.isEmpty() || !stations().isEmpty()) tag.putLong("linkedAt", (linkedAt == null ? worldPosition : linkedAt).asLong());
         tag.putInt("zoom", zoom);
         tag.putInt("filters", filters);
         tag.putBoolean("auto", auto);
@@ -590,7 +556,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         super.read(tag, registries, clientPacket);
         // before channels were linked to it as to a sight these were the stations
         unpack(sensors, tag, tag.contains("sensors") ? "sensors" : "stations");
-        unpack(guns, tag, "guns");
+        // 0.55.0 to 0.60.1: channels of other sights, linked apart
+        for (long pos : tag.getLongArray("guns")) restore(BlockPos.of(pos));
         int[] screen = tag.getIntArray("screen");
         if (screen.length == 4) cell(screen[0], screen[1], Math.max(1, screen[2]), Math.max(1, screen[3]));
         if (clientPacket) return;

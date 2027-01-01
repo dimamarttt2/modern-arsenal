@@ -17,7 +17,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
@@ -101,35 +100,13 @@ public class OpticsConnectorItem extends Item {
             edit(stack, tag -> tag.remove(MONITOR));
             message(player, "block.modernarsenal.monitor.first");
         } else if (station) station(player, picked, clicked);
-        else {
-            BlockPos on = Mount.at(level, context.getClickedPos()).map(Mount::channel).orElse(context.getClickedPos());
-            if (level.getBlockEntity(on) instanceof OpticsModuleBlockEntity channel) channel(stack, player, picked, channel);
-            else message(player, "block.modernarsenal.monitor.what");
-        }
+        else message(player, "block.modernarsenal.monitor.what");
         return InteractionResult.CONSUME;
     }
 
     private static void station(Player player, MonitorBlockEntity monitor, BlockEntity station) {
         boolean linked = monitor.toggleSensor(station.getBlockPos());
         message(player, "block.modernarsenal.monitor." + (linked ? "linked" : "unlinked"), station.getBlockState().getBlock().getName());
-    }
-
-    /** A channel without a sight gets the monitor for one; that of another sight only follows the target. */
-    private static void channel(ItemStack stack, Player player, MonitorBlockEntity monitor, OpticsModuleBlockEntity channel) {
-        BlockPos pos = channel.getBlockPos();
-        Component name = channel.getBlockState().getBlock().getName();
-        if (monitor.station(pos).isEmpty() && (channel.hasSight() || monitor.guns().contains(pos))) {
-            message(player, "block.modernarsenal.monitor." + (monitor.toggleGun(pos) ? "gun" : "gun_off"), name);
-            return;
-        }
-        switch (monitor.toggleModule(pos)) {
-            case LINKED -> {
-                pickModule(stack, pos);
-                message(player, "block.modernarsenal.monitor.channel", name);
-            }
-            case UNLINKED -> message(player, "block.modernarsenal.monitor.unlinked", name);
-            case FULL -> message(player, "optics.modernarsenal.connector.full", SightBlockEntity.MAX_STATIONS);
-        }
     }
 
     /** The sight there; of a monitor the block that keeps the links of the whole screen. */
@@ -155,7 +132,7 @@ public class OpticsConnectorItem extends Item {
         message(player, "block.modernarsenal.monitor." + (picked == clicked ? "done" : "picked"));
     }
 
-    /** The monitor stations and channels are being linked to, null when none. */
+    /** The monitor stations are being linked to, null when none. */
     public static BlockPos pickedMonitor(ItemStack stack) {
         CompoundTag tag = data(stack);
         return tag.contains(MONITOR) ? BlockPos.of(tag.getLong(MONITOR)) : null;
@@ -241,10 +218,6 @@ public class OpticsConnectorItem extends Item {
             return InteractionResult.FAIL;
         }
         if (type == LinkType.MODULE) {
-            if (sight instanceof MonitorBlockEntity monitor) {
-                channel(stack, player, monitor, (OpticsModuleBlockEntity) level.getBlockEntity(target));
-                return InteractionResult.CONSUME;
-            }
             switch (sight.toggleModule(target)) {
                 case LINKED -> {
                     pickModule(stack, target);

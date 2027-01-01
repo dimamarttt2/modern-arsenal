@@ -206,17 +206,16 @@ public final class ConnectorOverlay {
         }
     }
 
-    /** The whole screen with its stations and the channels that follow its target. */
+    /** The whole screen with its stations and channels. */
     private static void monitor(Level level, MonitorBlockEntity monitor) {
         BlockPos far = monitor.mainPos().relative(monitor.right(), monitor.wide() - 1).above(monitor.high() - 1);
         Outliner.getInstance().showAABB("monitor", box(level, monitor.getBlockPos()).minmax(box(level, far))).colored(WHITE).lineWidth(OUTLINE);
         for (BlockPos pos : monitor.sensors()) if (level.isLoaded(pos)) outline(level, "station" + pos.asLong(), pos, ConnectorTool.RADAR.color);
-        for (BlockPos pos : monitor.guns()) if (level.isLoaded(pos)) outline(level, "laid" + pos.asLong(), pos, color(LinkType.TURRET_BEARING));
         for (SightBlockEntity.Link link : monitor.links()) {
             if (SightBlockEntity.stateOf(level, link) == SightBlockEntity.LinkState.VALID) outline(level, link, link.pos(), color(link.type()));
         }
         BlockPos hovered = hovered();
-        if (hovered != null && (level.getBlockEntity(hovered) instanceof Sensor || level.getBlockEntity(hovered) instanceof OpticsModuleBlockEntity)) outline(level, "hover", hovered, WHITE);
+        if (hovered != null && level.getBlockEntity(hovered) instanceof Sensor) outline(level, "hover", hovered, WHITE);
     }
 
     /** The launchers joined so far, or those joined to the one looked at. */
@@ -303,7 +302,7 @@ public final class ConnectorOverlay {
         } else if (OpticsConnectorItem.ownMount(level, active.get(), hovered)) {
             text = Component.translatable("mount.modernarsenal.connector.own");
         } else {
-            boolean linked = active.get().parts(mode).contains(hovered);
+            boolean linked = sight.linked(active.get(), mode).contains(hovered);
             text = Component.translatable(linked ? "optics.modernarsenal.hint.unlink" : "optics.modernarsenal.hint.link_to",
                     type, OpticsConnectorItem.number(sight, active.get()));
         }
@@ -329,7 +328,7 @@ public final class ConnectorOverlay {
         Vector3f up = up(level, station, pt);
         for (LinkType type : LinkType.values()) {
             if (type == LinkType.MODULE) continue;
-            for (BlockPos pos : station.parts(type)) {
+            for (BlockPos pos : sight.linked(station, type)) {
                 if (stateOk(level, type, pos)) drawPart(level, ps, m, quads, buffers, camera, type, pos, number, barrel, up, pt);
             }
         }

@@ -196,7 +196,7 @@ final class MountScenes {
         scene.world().showSection(util.select().fromTo(lever, lever.south()), Direction.DOWN);
         scene.idle(15);
         scene.overlay().showText(90).attachKeyFrame().pointAt(side).placeNearTarget()
-                .text("Redstone into the mount fires the cannon, and so does the input fire of its bus port");
+                .text("Redstone into the mount fires the cannon, and so does the input fire of its bus port. A launcher on a mount sends one missile a pulse");
         scene.idle(30);
         scene.world().modifyBlock(lever, state -> state.setValue(LeverBlock.POWERED, true), false);
         scene.effects().createRedstoneParticles(lever, 0xFF0000, 10);

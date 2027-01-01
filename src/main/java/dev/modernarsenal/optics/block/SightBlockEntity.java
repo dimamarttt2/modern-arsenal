@@ -276,7 +276,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
     public List<Link> links() {
         List<Link> all = new ArrayList<>();
         for (Station s : stations) all.add(new Link(LinkType.MODULE, s.module));
-        for (Station s : stations) for (LinkType type : LinkType.values()) for (BlockPos pos : s.parts(type)) all.add(new Link(type, pos));
+        for (Station s : stations) for (LinkType type : LinkType.values()) for (BlockPos pos : linked(s, type)) all.add(new Link(type, pos));
         return all;
     }
 
@@ -286,13 +286,47 @@ public class SightBlockEntity extends OffsetBlockEntity {
                 .filter(pos -> stateOf(level, new Link(LinkType.MODULE, pos)) == LinkState.VALID).toList();
     }
 
+    /** The sight that keeps the links of the station's channel: another one when a monitor shares the channel with it. */
+    private SightBlockEntity keeper(Station station) {
+        return standsIn() ? station.settings(level).flatMap(OpticsModuleBlockEntity::sightEntity).orElse(this) : this;
+    }
+
+    /** What is linked to the station's channel, whichever sight keeps it. */
+    public List<BlockPos> linked(Station station, LinkType type) {
+        return keeper(station).station(station.module).map(s -> s.parts(type)).orElse(List.of());
+    }
+
+    /** The channel aims by this sight from now on; a monitor leaves it to the sight it has. */
+    private void claim(Station station) {
+        station.settings(level).filter(m -> keeper(station) == this).ifPresent(m -> m.setSight(worldPosition));
+    }
+
+    private void forget(Station station) {
+        station.settings(level).filter(m -> keeper(station) == this).ifPresent(m -> m.setSight(null));
+    }
+
+    /** What was linked to a channel here goes to the sight that has taken it. */
+    protected void handOver() {
+        for (Station s : stations) {
+            SightBlockEntity keeper = keeper(s);
+            if (keeper == this || s.parts.values().stream().allMatch(List::isEmpty)) continue;
+            release(s);
+            Station kept = keeper.station(s.module).orElseThrow();
+            s.parts.forEach((type, own) -> {
+                for (BlockPos pos : own) if (!kept.parts(type).contains(pos) && !(type.single() && !kept.parts(type).isEmpty())) keeper.togglePart(kept, type, pos);
+            });
+            s.parts.clear();
+            changed();
+        }
+    }
+
     /** Adds a station for the module, or removes it when it already has one. */
     public Toggle toggleModule(BlockPos module) {
         Optional<Station> existing = station(module);
         if (existing.isPresent()) {
             release(existing.get());
             stations.remove(existing.get());
-            existing.get().settings(level).ifPresent(m -> m.setSight(null));
+            forget(existing.get());
             changed();
             return Toggle.UNLINKED;
         }
@@ -300,7 +334,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
         if (stations.size() >= MAX_STATIONS) return Toggle.FULL;
         Station added = new Station(module);
         stations.add(added);
-        added.settings(level).ifPresent(m -> m.setSight(worldPosition));
+        claim(added);
         changed();
         return Toggle.LINKED;
     }
@@ -310,6 +344,8 @@ public class SightBlockEntity extends OffsetBlockEntity {
      * part it had, the others add to theirs. True if now linked.
      */
     public boolean togglePart(Station station, LinkType type, BlockPos target) {
+        SightBlockEntity keeper = keeper(station);
+        if (keeper != this) return keeper.togglePart(keeper.station(station.module).orElseThrow(), type, target);
         List<BlockPos> list = station.parts.computeIfAbsent(type, t -> new ArrayList<>());
         boolean linked = !list.contains(target);
         if (linked) {
@@ -327,7 +363,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
 
     /** A mount is the bearings and the weapon on it at once: links or unlinks them together. True when now linked. */
     public boolean toggleMount(Station station, Mount mount, LinkType weaponType) {
-        boolean linked = !station.parts(LinkType.GUN_BEARING).contains(mount.pos());
+        boolean linked = !linked(station, LinkType.GUN_BEARING).contains(mount.pos());
         if (mount.full) link(station, LinkType.TURRET_BEARING, mount.pos(), linked);
         link(station, LinkType.GUN_BEARING, mount.pos(), linked);
         BlockPos weapon = mount.weapon();
@@ -336,13 +372,13 @@ public class SightBlockEntity extends OffsetBlockEntity {
     }
 
     private void link(Station station, LinkType type, BlockPos pos, boolean linked) {
-        if (station.parts(type).contains(pos) != linked) togglePart(station, type, pos);
+        if (linked(station, type).contains(pos) != linked) togglePart(station, type, pos);
     }
 
     public void clear() {
         stations.forEach(s -> {
             release(s);
-            s.settings(level).ifPresent(m -> m.setSight(null));
+            forget(s);
         });
         stations.clear();
         changed();
@@ -372,6 +408,11 @@ public class SightBlockEntity extends OffsetBlockEntity {
     private static boolean gone(Level level, Link link) {
         LinkState state = stateOf(level, link);
         return state == LinkState.MISSING && (!MAConfig.OPTICS_KEEP_LINKS.get() || level.getBlockState(link.pos()).isAir());
+    }
+
+    /** A channel linked to a monitor before it was linked as to a sight. */
+    protected void restore(BlockPos module) {
+        if (station(module).isEmpty() && stations.size() < MAX_STATIONS) stations.add(new Station(module));
     }
 
     /** Drops stations whose module is gone and parts that are gone. */
@@ -538,7 +579,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
         if (level.getGameTime() % CHECK_INTERVAL == 0) {
             if (!MAConfig.OPTICS_KEEP_LINKS.get()) prune(level);
             // a replaced channel block, or a station linked before modules knew their sight
-            for (Station s : stations) s.settings(level).filter(m -> !m.hasSight() || !standsIn() && m.onMonitor()).ifPresent(m -> m.setSight(worldPosition));
+            for (Station s : stations) if (s.settings(level).filter(m -> !m.hasSight() || !standsIn() && m.onMonitor()).isPresent()) claim(s);
         }
         watchLasers(server);
         TurretDrive.tick(server, this);
@@ -549,25 +590,20 @@ public class SightBlockEntity extends OffsetBlockEntity {
         port.tick(server, new Port(this, port.endpoint()));
     }
 
-    /** Lets go of a channel that is another sight's now, and leaves the channel as it is. */
-    protected void drop(Station station) {
-        release(station);
-        stations.remove(station);
-        changed();
-    }
-
     /** Takes over the channels of another one with all that is linked to them. */
     protected void adopt(SightBlockEntity other) {
-        for (Station s : other.stations) {
+        List<Station> taken = List.copyOf(other.stations);
+        // its channels are free for this one only once it does not count them
+        other.stations.clear();
+        for (Station s : taken) {
             other.release(s);
             if (station(s.module).isPresent() || stations.size() >= MAX_STATIONS) continue;
             Station own = new Station(s.module);
             s.parts.forEach((type, linked) -> own.parts.put(type, new ArrayList<>(linked)));
             own.order = s.order;
             stations.add(own);
-            own.settings(level).ifPresent(m -> m.setSight(worldPosition));
+            claim(own);
         }
-        other.stations.clear();
         other.changed();
         changed();
     }
@@ -581,10 +617,10 @@ public class SightBlockEntity extends OffsetBlockEntity {
             now.order = s.order.stream().map(moved).toList();
             s.drives.forEach((pos, st) -> now.drives.put(moved.apply(pos).immutable(), st));
             carried.add(now);
-            now.settings(level).ifPresent(m -> m.setSight(worldPosition));
         }
         stations.clear();
         stations.addAll(carried);
+        carried.forEach(this::claim);
     }
 
     /** The block's centre in the world, on its Sable body as the body stands now. */

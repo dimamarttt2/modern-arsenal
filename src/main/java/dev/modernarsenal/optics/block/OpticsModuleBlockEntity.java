@@ -967,7 +967,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         return super.canPlayerUse(player) || sightEntity().filter(s -> LoaderPacket.near(player, s.getBlockPos())).isPresent();
     }
 
-    private Optional<SightBlockEntity> sightEntity() {
+    Optional<SightBlockEntity> sightEntity() {
         return sight != null && level != null && level.hasChunkAt(sight)
                 && level.getBlockEntity(sight) instanceof SightBlockEntity be && be.station(worldPosition).isPresent()
                 ? Optional.of(be) : Optional.empty();
