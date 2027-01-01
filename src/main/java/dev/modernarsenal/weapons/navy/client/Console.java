@@ -72,6 +72,8 @@ final class Console {
     private int bar, near;
     /** The list of weapons is open instead of the marks, or of the scope where there is no room beside it. */
     private boolean armory;
+    /** The keys seldom wanted are out. */
+    private boolean more;
 
     Console() {
         this(new Ground());
@@ -135,8 +137,14 @@ final class Console {
 
     /** Whether the touch is done with here, without the server. */
     boolean turn(Touch touch) {
-        if (!touch.hint.equals("arms")) return false;
-        armory = !armory;
+        switch (touch.hint) {
+            case "arms" -> armory = !armory;
+            case "more" -> more = !more;
+            case "hold" -> ground.holds = !ground.holds;
+            default -> {
+                return false;
+            }
+        }
         return true;
     }
 
@@ -188,6 +196,15 @@ final class Console {
             Component map = Component.translatable(KEY + "map");
             boolean on = view.ground().shown();
             add(1, bar + 1, font.width(map) + 6, map, on ? TEXT : DIM, on, MonitorAsk.Act.MAP, 0, "map");
+            if (on) {
+                Component extra = Component.translatable(KEY + "more");
+                add(1, 2 * bar + 1, font.width(extra) + 6, extra, more ? TEXT : DIM, more, null, 0, "more");
+                if (more) {
+                    Component wipe = Component.translatable(KEY + "wipe"), hold = Component.translatable(KEY + "hold");
+                    add(1, 3 * bar + 1, font.width(wipe) + 6, wipe, TEXT, false, MonitorAsk.Act.WIPE, 0, "wipe");
+                    add(1, 4 * bar + 1, font.width(hold) + 6, hold, ground.holds ? TEXT : DIM, ground.holds, null, 0, "hold");
+                }
+            }
         }
         Touch under = at(px, py);
         for (Button b : buttons) button(g, font, b, b.at(px, py));
@@ -374,13 +391,20 @@ final class Console {
         List<Button> keys = new ArrayList<>();
         List<MonitorView.Station> stations = view.sources().stream().map(MonitorView.Source::station).toList();
         List<Filter> filters = Stream.of(Filter.values()).filter(f -> f.useful(stations)).toList();
-        boolean choice = all && filters.size() > 1 || filters.stream().anyMatch(f -> !f.in(view.filters()));
+        boolean drawn = view.ground().mapped() && view.ground().shown();
+        // a filter left off stays in sight, or what it hides is not missed
+        boolean choice = all && more && filters.size() > 1 || filters.stream().anyMatch(f -> !f.in(view.filters()));
         for (Filter f : choice ? filters : List.<Filter>of()) {
             boolean on = f.in(view.filters());
             String name = "filter." + f.name().toLowerCase(Locale.ROOT);
             keys.add(key(name, on ? TEXT : DIM, on, MonitorAsk.Act.FILTER, f.ordinal()));
         }
         if (all && view.ground().mapped()) keys.add(key("map", view.ground().shown() ? TEXT : DIM, view.ground().shown(), MonitorAsk.Act.MAP, 0));
+        if (all && (drawn || filters.size() > 1)) keys.add(key("more", more ? TEXT : DIM, more, null, 0));
+        if (all && more && drawn) {
+            keys.add(key("wipe", TEXT, false, MonitorAsk.Act.WIPE, 0));
+            keys.add(key("hold", ground.holds ? TEXT : DIM, ground.holds, null, 0));
+        }
         if (has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK, MonitorView.Station.SONAR)) {
             boolean friend = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
             keys.add(key("nearest", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
@@ -568,7 +592,7 @@ final class Console {
 
     /** Warm things and the point the guns are laid on, over the map. */
     private void land(GuiGraphics g, Font font, int cx, int cy, int ox, int oy, int r, float heading, float range) {
-        for (MonitorView.Ground.Hot hot : view.ground().hot()) {
+        for (MonitorView.Ground.Hot hot : ground.warm(view.ground())) {
             float azimuth = (float) Math.toDegrees(Math.atan2(hot.east(), -hot.south())) - heading;
             double far = Math.hypot(hot.east(), hot.south()) / range * r;
             int x = Scope.x(ox, azimuth, far), y = Scope.y(oy, azimuth, far);
@@ -592,19 +616,6 @@ final class Console {
             // too small to have a shape: as many pixels as it covers of the map, at least one
             int side = Math.max(1, Math.round(hot.size() * scale));
             g.fill(x - side / 2, y - side / 2, x - side / 2 + side, y - side / 2 + side, colour);
-        }
-        if (view.ground().spotted()) {
-            // what the binoculars ranged: a diamond, kept at the rim when it is past the scale
-            double east = view.ground().spotX() - scopeEast, south = view.ground().spotZ() - scopeSouth;
-            float azimuth = (float) Math.toDegrees(Math.atan2(east, -south)) - heading;
-            double far = Math.min(r, Math.hypot(east, south) / range * r);
-            int x = Scope.x(cx, azimuth, far), y = Scope.y(cy, azimuth, far);
-            for (int i = -4; i <= 4; i++) {
-                int half = 4 - Math.abs(i);
-                g.fill(x - half, y + i, x - half + 1, y + i + 1, FRIEND);
-                g.fill(x + half, y + i, x + half + 1, y + i + 1, FRIEND);
-            }
-            g.drawString(font, distance((float) Math.hypot(view.ground().spotX() - view.ground().x(), view.ground().spotZ() - view.ground().z())), x + 6, y - 12, FRIEND, false);
         }
         if (!view.ground().aimed()) return;
         double east = view.ground().aimX() - scopeEast, south = view.ground().aimZ() - scopeSouth, blocks = Math.hypot(east, south);

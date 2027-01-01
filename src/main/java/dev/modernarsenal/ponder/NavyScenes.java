@@ -378,7 +378,7 @@ final class NavyScenes {
         scene.idle(90);
         scene.overlay().showControls(middle, Pointing.DOWN, 40).rightClick();
         scene.overlay().showText(60).pointAt(middle).placeNearTarget()
-                .text("The Map key shows the land and hides it");
+                .text("The Map key shows the land and hides it. Under More: Clear forgets what was drawn, Keep heat holds warm marks until a lens sweeps the place again");
         scene.idle(70);
         scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
                 .text("A day channel draws the land as a map does, a thermal one in its own colours with living things and vehicles lit. Both over the same land give a fused picture");
@@ -403,7 +403,7 @@ final class NavyScenes {
                 .text("In the monitor's window, hold the middle button to drag the map; a middle click brings your vehicle back to the middle");
         scene.idle(120);
         scene.overlay().showText(110).attachKeyFrame().independent(20)
-                .text("A point ranged with linked binoculars shows on the map as a diamond with its distance");
+                .text("A point ranged with linked binoculars becomes the mark: the guns are laid on it");
         scene.idle(120);
         scene.overlay().showText(110).independent(20)
                 .text("In the window the digit keys load the round of that number, and the Aim key of a channel stops its guns from turning");

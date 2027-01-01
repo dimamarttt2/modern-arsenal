@@ -20,7 +20,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
 
     /** Where the middle of the picture is in the world; {@code mapped}: there are channels to draw the land, {@code shown}: it is asked for.
      * {@code aimed} with the point of the land the guns are laid on; warm things the thermal ones see. */
-    public record Ground(double x, double z, boolean mapped, boolean shown, boolean aimed, int aimX, int aimZ, boolean spotted, int spotX, int spotZ, List<Hot> hot) {
+    public record Ground(double x, double z, boolean mapped, boolean shown, boolean aimed, int aimX, int aimZ, List<Lens> lenses, List<Hot> hot) {
 
         /** From the middle, blocks. {@code shape}: what it covers from above, squares {@code dot} half blocks across, their places
          * east and south of itself in turn, half blocks; {@code size} across; {@code look} the key of the sight that sees it. */
@@ -29,7 +29,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
         private void write(FriendlyByteBuf buf) {
             buf.writeDouble(x).writeDouble(z).writeBoolean(mapped).writeBoolean(shown);
             buf.writeBoolean(aimed).writeInt(aimX).writeInt(aimZ);
-            buf.writeBoolean(spotted).writeInt(spotX).writeInt(spotZ);
+            buf.writeCollection(lenses, (b, lens) -> lens.write(b));
             buf.writeCollection(hot, (b, h) -> {
                 b.writeFloat(h.east).writeFloat(h.south).writeFloat(h.size);
                 b.writeUtf(h.look).writeByte(h.dot).writeVarInt(h.shape.length);
@@ -39,7 +39,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
 
         private static Ground read(FriendlyByteBuf buf) {
             return new Ground(buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
-                    buf.readInt(), buf.readInt(), buf.readBoolean(), buf.readInt(), buf.readInt(), buf.readList(b -> {
+                    buf.readInt(), buf.readInt(), buf.readList(b -> Lens.read(b)), buf.readList(b -> {
                         float east = b.readFloat(), south = b.readFloat(), size = b.readFloat();
                         String look = b.readUtf();
                         int dot = b.readByte();

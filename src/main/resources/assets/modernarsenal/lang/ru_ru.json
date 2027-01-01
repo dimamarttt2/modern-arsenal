@@ -393,6 +393,7 @@
   "optics.modernarsenal.thermal.day": "Дневной канал",
   "optics.modernarsenal.thermal.no_pair": "В группе взгляда этого канала нет тепловизора: переключите канал клавишей V",
   "optics.modernarsenal.thermal.green": "Зелёный экран (1–2 поколение)",
+  "optics.modernarsenal.thermal.red": "Красный монохром",
   "optics.modernarsenal.ui.thermal_palette": "Палитра тепловизора",
   "optics.modernarsenal.ui.thermal": "Тепловизор",
   "optics.modernarsenal.ui.thermal_palette.tooltip": "Расцветка тепловой картинки. Клавиша палитры в прицеле меняет её до выхода из прицела",
@@ -1414,7 +1415,7 @@
   "modernarsenal.ponder.monitor_map.text_2": "Привяжите его коннектором в режиме оптики и прицела: сначала монитор, потом канал. Ни пушка, ни подшипники для этого не нужны",
   "modernarsenal.ponder.monitor_map.text_3": "Он рисует весь сектор в 70 градусов, в который смотрит, до 2000 блоков; незагруженное берётся из сохранения мира",
   "modernarsenal.ponder.monitor_map.text_4": "Увиденное остаётся на карте. Поверните канал или проедьте дальше, и карта дополнится",
-  "modernarsenal.ponder.monitor_map.text_5": "Кнопка «Карта» показывает и прячет местность",
+  "modernarsenal.ponder.monitor_map.text_5": "Клавиша «Карта» показывает и прячет местность. В «Ещё»: «Стереть» забывает нарисованное, «Тепло» держит тёплые метки, пока объектив не пройдёт это место снова",
   "modernarsenal.ponder.monitor_map.text_6": "Дневной канал рисует местность как на карте, тепловизионный — своими цветами и подсвечивает живое и технику. Оба по одной местности дают совмещённую картину",
   "modernarsenal.ponder.monitor_map.text_7": "Нажмите по разведанной местности под кругом: орудия наведутся в эту точку, и «Огонь» работает как по цели. Нажатие по крестику снимает точку",
   "modernarsenal.ponder.monitor_map.text_8": "Планшет — это переносной монитор. Нажмите им ПКМ по монитору, чтобы связать...",
@@ -1429,6 +1430,12 @@
   "screen.modernarsenal.monitor.state.aim": "вне углов",
   "screen.modernarsenal.monitor.drive": "Навод",
   "screen.modernarsenal.monitor.hint.drive": "Поворачивает ли канал свои орудия сам",
-  "modernarsenal.ponder.monitor_map.text_12": "Точка, измеренная привязанным биноклем, видна на карте ромбом с расстоянием",
-  "modernarsenal.ponder.monitor_map.text_13": "В окне цифры заряжают снаряд с этим номером, а клавиша «Навод» у канала не даёт орудиям поворачиваться"
+  "modernarsenal.ponder.monitor_map.text_12": "Точка, измеренная привязанным биноклем, становится меткой: орудия наводятся на неё",
+  "modernarsenal.ponder.monitor_map.text_13": "В окне цифры заряжают снаряд с этим номером, а клавиша «Навод» у канала не даёт орудиям поворачиваться",
+  "screen.modernarsenal.monitor.wipe": "Стереть",
+  "screen.modernarsenal.monitor.hint.wipe": "Забыть нарисованную местность: она нарисуется заново",
+  "screen.modernarsenal.monitor.more": "Ещё",
+  "screen.modernarsenal.monitor.hint.more": "Редко нужные клавиши",
+  "screen.modernarsenal.monitor.hold": "Тепло",
+  "screen.modernarsenal.monitor.hint.hold": "Тёплые метки держатся, пока объектив не пройдёт это место снова"
 }

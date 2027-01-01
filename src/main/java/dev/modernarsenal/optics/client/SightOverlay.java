@@ -63,6 +63,8 @@ public final class SightOverlay {
     private static final int WHITE_HOT_LINE = 0xFFF4F4F4;
     /** A colour the palette itself does not have. */
     private static final int IRONBOW_LINE = 0xFF60F0FF;
+    private static final int RED_LINE = 0xFFFF6050;
+    private static final int RED_TEXT = 0xFFFF8878;
     private static final int GREEN_TEXT = 0xFF7CFF8A;
     private static int LINE;
     private static int TEXT;
@@ -112,13 +114,18 @@ public final class SightOverlay {
             case WHITE_HOT -> WHITE_HOT_LINE;
             case IRONBOW -> IRONBOW_LINE;
             case GREEN -> GREEN_LINE;
+            case RED -> RED_LINE;
         };
     }
 
+    /** A monochrome screen gives the lines and the figures its own colour. */
+    private static void screen(@Nullable ThermalPalette palette) {
+        LINE = palette == ThermalPalette.GREEN ? GREEN_LINE : palette == ThermalPalette.RED ? RED_LINE : DAY_LINE;
+        TEXT = palette == ThermalPalette.GREEN ? GREEN_TEXT : palette == ThermalPalette.RED ? RED_TEXT : DAY_TEXT;
+    }
+
     public static void render(GuiGraphics graphics, DeltaTracker delta) {
-        boolean green = ThermalView.active() && ThermalView.palette() == ThermalPalette.GREEN;
-        LINE = green ? GREEN_LINE : DAY_LINE;
-        TEXT = green ? GREEN_TEXT : DAY_TEXT;
+        screen(ThermalView.active() ? ThermalView.palette() : null);
         if (!SightSession.active()) return;
         int w = graphics.guiWidth();
         int h = graphics.guiHeight();
@@ -462,14 +469,14 @@ public final class SightOverlay {
                               int x, int y, int w, int h) {
         boolean thermal = palette != null;
         CustomSights.Loaded custom = reticle.linked() ? CustomSights.get(link, thermal) : null;
-        LINE = palette == ThermalPalette.GREEN ? GREEN_LINE : DAY_LINE;
-        TEXT = palette == ThermalPalette.GREEN ? GREEN_TEXT : DAY_TEXT;
+        screen(palette);
         g.enableScissor(x, y, x + w, y + h);
         // a cold sky over warmer ground, in the colours the imager gives them
         int[] back = palette == null ? new int[]{0xFF8FB4DC, 0xFFD5E4EE, 0xFF7D9A55, 0xFF46592F} : switch (palette) {
             case WHITE_HOT -> new int[]{0xFF5A5A5A, 0xFF7A7A7A, 0xFF8A8A8A, 0xFF505050};
             case IRONBOW -> new int[]{0xFF1C0536, 0xFF4A0872, 0xFFB4194A, 0xFF5C0A78};
             case GREEN -> new int[]{0xFF0C3410, 0xFF145218, 0xFF227A28, 0xFF0E3C12};
+            case RED -> new int[]{0xFF220403, 0xFF3A0504, 0xFF8C1406, 0xFF2C0403};
         };
         SightStyle style = custom != null ? custom.style() : reticle.linked() ? null : SightStyles.get(reticle);
         if (palette == null && style != null && style.look().day() != null) {

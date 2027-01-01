@@ -8,7 +8,9 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.modernarsenal.optics.ThermalPalette;
+import dev.modernarsenal.weapons.navy.Lens;
 import dev.modernarsenal.weapons.navy.MonitorTerrain;
+import dev.modernarsenal.weapons.navy.MonitorView;
 import dev.modernarsenal.optics.SightKeys;
 import dev.modernarsenal.optics.client.SightLooks;
 import dev.modernarsenal.optics.sight.Look;
@@ -20,6 +22,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.material.MapColor;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.LinkedHashMap;
 
@@ -36,15 +39,27 @@ final class Ground {
     private static final int SHARPNESS = 3, LEAST_PIXELS = 64;
     /** The grain of a thermal picture, in levels of a channel. */
     private static final float HEAT_GRAIN = 10;
+    /** Warm marks held at most, the oldest go first; the server tells them this far at the least. */
+    private static final int MOST_HELD = 512, NEAREST_TOLD = 500;
     /** The map reaches this much past the scope, to last while the vehicle moves; a scale this much smaller calls for a finer one. */
     private static final double MARGIN = 1.2, LOOSE = 1.7;
     /** A little dimmed, for the marks to stand out; no cast of its own, the colours are the channel's. */
     private static final int TINT = 0xFFD8D8D8;
 
     private final LinkedHashMap<Long, MonitorTerrain.Tile> tiles = new LinkedHashMap<>();
+    /** Warm marks stay where they were seen until a lens sweeps the place again, as a radar's do. */
+    boolean holds;
+    /** Those, their places in the world instead of from the own vehicle. */
+    private final List<Held> held = new ArrayList<>();
+
+    private record Held(double x, double z, MonitorView.Ground.Hot hot) {}
+
     /** Goes up with every news of the land, for the pictures to tell they are behind. */
     private int news;
-    private List<String> looks = List.of();
+    /** The looks the tiles here point at: a table of its own, for the lenses may name one the server has not sent yet. */
+    private final List<String> looks = new ArrayList<>(List.of(""));
+    /** The lenses the land is dressed by. */
+    private List<Lens> lenses = List.of();
     /** Of the looks as this painting finds them; one is still being read, so paint again. */
     private Shade[] day = new Shade[0], heat = new Shade[0];
     /** The grain of the cell coloured last, in levels of a channel. */
@@ -89,13 +104,62 @@ final class Ground {
     }
 
     void take(MonitorTerrain sent) {
-        looks = sent.looks();
+        if (sent.wiped()) {
+            tiles.clear();
+            held.clear();
+            news++;
+        }
         for (MonitorTerrain.Tile tile : sent.tiles()) {
+            for (int i = 0; i < tile.day().length; i++) {
+                tile.day()[i] = (byte) look(sent.looks().get(tile.day()[i] & 0xFF));
+                tile.heat()[i] = (byte) look(sent.looks().get(tile.heat()[i] & 0xFF));
+            }
+            Lens.dress(tile.at(), tile.flags(), tile.day(), tile.heat(), lenses, this::look);
             tiles.remove(tile.at());
             tiles.put(tile.at(), tile);
             if (tiles.size() > MOST) tiles.pollFirstEntry();
             news++;
         }
+    }
+
+    /** Dresses the land by where the lenses look now, ahead of the server's word. */
+    void dress(List<Lens> now) {
+        if (now.equals(lenses)) return;
+        // a switched palette is not tinted over: the server wipes the map and renders it anew
+        boolean switched = now.size() == lenses.size() && !Lens.looks(now).equals(Lens.looks(lenses));
+        lenses = now;
+        if (switched) return;
+        boolean changed = false;
+        for (MonitorTerrain.Tile tile : tiles.values()) changed |= Lens.dress(tile.at(), tile.flags(), tile.day(), tile.heat(), now, this::look);
+        if (changed) news++;
+    }
+
+    /** Takes note of the warm things of a picture, {@code range} blocks to the edge of its scale. */
+    void remember(MonitorView.Ground now, float range) {
+        if (!holds) {
+            held.clear();
+            return;
+        }
+        // farther than the server tells of, a swept place proves nothing
+        double reach = Math.max(2 * range, NEAREST_TOLD);
+        held.removeIf(h -> Math.hypot(h.x - now.x(), h.z - now.z()) <= reach && now.lenses().stream().anyMatch(l -> l.warms(h.x, h.z)));
+        for (MonitorView.Ground.Hot hot : now.hot()) held.add(new Held(now.x() + hot.east(), now.z() + hot.south(), hot));
+        if (held.size() > MOST_HELD) held.subList(0, held.size() - MOST_HELD).clear();
+    }
+
+    /** The warm things to draw on a picture, from where the own vehicle is now. */
+    List<MonitorView.Ground.Hot> warm(MonitorView.Ground now) {
+        if (!holds || held.isEmpty()) return now.hot();
+        return held.stream().map(h -> new MonitorView.Ground.Hot((float) (h.x - now.x()), (float) (h.z - now.z()), h.hot.size(), h.hot.look(),
+                h.hot.dot(), h.hot.shape())).toList();
+    }
+
+    private int look(String key) {
+        int at = looks.indexOf(key);
+        if (at >= 0) return at;
+        if (looks.size() > 0xFF) return 0;
+        looks.add(key);
+        return looks.size() - 1;
     }
 
     /** Whether the land at a point of the world is on the map. */
@@ -114,6 +178,11 @@ final class Ground {
         if (palette == ThermalPalette.GREEN) {
             float v = 0.06f + 0.94f * (float) Math.pow(t, 0.9);
             return rgb(0.12f * v, v, 0.3f * v);
+        }
+        if (palette == ThermalPalette.RED) {
+            float low = smooth(0, 0.45f, t), mid = smooth(0.45f, 0.8f, t), top = smooth(0.8f, 1, t);
+            return rgb(Mth.lerp(top, Mth.lerp(mid, Mth.lerp(low, 0.03f, 0.3f), 0.8f), 1),
+                    Mth.lerp(top, Mth.lerp(mid, 0.01f * low, 0.07f), 0.86f), Mth.lerp(top, 0.02f * mid, 0.35f));
         }
         float a = smooth(0, 0.3f, t), b = smooth(0.25f, 0.55f, t), c = smooth(0.5f, 0.8f, t), d = smooth(0.8f, 1, t);
         float r = Mth.lerp(d, Mth.lerp(c, Mth.lerp(b, 0.35f * a, 0.85f), 1), 1);

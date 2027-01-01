@@ -464,7 +464,8 @@ public final class FireControl {
         Vec3 look = vec(gaze.direction()).normalize();
         if (!ranged(level)) return vecf(look);
         Vec3 target = crosshair(level, gaze);
-        return manual() ? boresighted(level, look, lead(level, target, targetMotion())) : aim(level, target, targetMotion());
+        // on a monitor's order nobody is there to hold the elevation, so the gun is laid by ballistics
+        return manual() && !ordered() ? boresighted(level, look, lead(level, target, targetMotion())) : aim(level, target, targetMotion());
     }
 
     /**

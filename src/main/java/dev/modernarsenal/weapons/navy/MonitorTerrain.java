@@ -8,8 +8,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.List;
 
-/** Pieces of the land under a monitor's picture, up to this {@code change} of it; {@code looks} are the keys its tiles point at. */
-public record MonitorTerrain(BlockPos pos, int change, List<String> looks, List<Tile> tiles) implements CustomPacketPayload {
+/** With {@code wiped}, all that came before is forgotten. Pieces of the land under a monitor's picture, up to this {@code change} of it; {@code looks} are the keys its tiles point at. */
+public record MonitorTerrain(BlockPos pos, int change, boolean wiped, List<String> looks, List<Tile> tiles) implements CustomPacketPayload {
 
     /** Blocks to a cell and cells to the side of a tile, as powers of two. */
     public static final int CELL = Terrain.CELL, SIDE = Terrain.SIDE;
@@ -26,12 +26,12 @@ public record MonitorTerrain(BlockPos pos, int change, List<String> looks, List<
     public static final Type<MonitorTerrain> TYPE = new Type<>(ModernArsenal.id("monitor_terrain"));
     public static final StreamCodec<FriendlyByteBuf, MonitorTerrain> CODEC = StreamCodec.ofMember(
             (terrain, buf) -> {
-                buf.writeBlockPos(terrain.pos).writeVarInt(terrain.change);
+                buf.writeBlockPos(terrain.pos).writeVarInt(terrain.change).writeBoolean(terrain.wiped);
                 buf.writeCollection(terrain.looks, (b, look) -> b.writeUtf(look));
                 buf.writeCollection(terrain.tiles, (b, tile) -> b.writeLong(tile.at).writeBytes(tile.colours).writeBytes(tile.flags)
                         .writeBytes(tile.day).writeBytes(tile.heat));
             },
-            buf -> new MonitorTerrain(buf.readBlockPos(), buf.readVarInt(), buf.readList(b -> b.readUtf()),
+            buf -> new MonitorTerrain(buf.readBlockPos(), buf.readVarInt(), buf.readBoolean(), buf.readList(b -> b.readUtf()),
                     buf.readList(b -> new Tile(b.readLong(), cells(b), cells(b), cells(b), cells(b)))));
 
     private static byte[] cells(FriendlyByteBuf buf) {

@@ -21,7 +21,7 @@ public record MonitorAsk(BlockPos pos, Act act, int arg, int far) implements Cus
      * {@code MAP} shows the land or not; {@code MARK} lays the guns on
      * the land at x {@code arg}, z {@code far}, {@code UNMARK} lets it go.
      */
-    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM, INTERVAL, ROUND, MAP, MARK, UNMARK, DRIVE }
+    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM, INTERVAL, ROUND, MAP, MARK, UNMARK, DRIVE, WIPE }
 
     /** The argument of {@link Act#WEAPON} and {@link Act#ROUND}: the channel's place times this, and the weapon's or the round's. */
     public static final int WEAPONS = 64;

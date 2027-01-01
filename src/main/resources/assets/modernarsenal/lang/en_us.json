@@ -393,6 +393,7 @@
   "optics.modernarsenal.thermal.day": "Day channel",
   "optics.modernarsenal.thermal.no_pair": "No thermal imager in the gaze group of this channel: switch the channel with V",
   "optics.modernarsenal.thermal.green": "Green screen (gen 1–2)",
+  "optics.modernarsenal.thermal.red": "Red monochrome",
   "optics.modernarsenal.ui.thermal_palette": "Thermal palette",
   "optics.modernarsenal.ui.thermal": "Thermal imager",
   "optics.modernarsenal.ui.thermal_palette.tooltip": "How the thermal picture is coloured. The palette key in the sight changes it until you leave the sight",
@@ -1414,7 +1415,7 @@
   "modernarsenal.ponder.monitor_map.text_2": "Link it in the optics and sight mode of the connector: first the monitor, then the channel. It needs no gun and no bearings",
   "modernarsenal.ponder.monitor_map.text_3": "It draws the whole sector of 70 degrees it faces up to 2000 blocks away, what is not loaded as it was last saved",
   "modernarsenal.ponder.monitor_map.text_4": "What was seen stays on the map. Turn the channel or drive on, and the map grows",
-  "modernarsenal.ponder.monitor_map.text_5": "The Map key shows the land and hides it",
+  "modernarsenal.ponder.monitor_map.text_5": "The Map key shows the land and hides it. Under More: Clear forgets what was drawn, Keep heat holds warm marks until a lens sweeps the place again",
   "modernarsenal.ponder.monitor_map.text_6": "A day channel draws the land as a map does, a thermal one in its own colours with living things and vehicles lit. Both over the same land give a fused picture",
   "modernarsenal.ponder.monitor_map.text_7": "Click the explored land under the scope: the guns are laid on that point, and Fire works as on a target. Click the cross to let it go",
   "modernarsenal.ponder.monitor_map.text_8": "A tablet is a monitor to carry. Right-click the monitor with it to link it...",
@@ -1429,6 +1430,12 @@
   "screen.modernarsenal.monitor.state.aim": "out of arc",
   "screen.modernarsenal.monitor.drive": "Aim",
   "screen.modernarsenal.monitor.hint.drive": "Whether the channel turns its guns itself",
-  "modernarsenal.ponder.monitor_map.text_12": "A point ranged with linked binoculars shows on the map as a diamond with its distance",
-  "modernarsenal.ponder.monitor_map.text_13": "In the window the digit keys load the round of that number, and the Aim key of a channel stops its guns from turning"
+  "modernarsenal.ponder.monitor_map.text_12": "A point ranged with linked binoculars becomes the mark: the guns are laid on it",
+  "modernarsenal.ponder.monitor_map.text_13": "In the window the digit keys load the round of that number, and the Aim key of a channel stops its guns from turning",
+  "screen.modernarsenal.monitor.wipe": "Clear",
+  "screen.modernarsenal.monitor.hint.wipe": "Forget the land drawn so far: it is drawn anew",
+  "screen.modernarsenal.monitor.more": "More",
+  "screen.modernarsenal.monitor.hint.more": "Keys that are seldom wanted",
+  "screen.modernarsenal.monitor.hold": "Keep heat",
+  "screen.modernarsenal.monitor.hint.hold": "Warm marks stay until a lens sweeps the place again"
 }

@@ -160,8 +160,8 @@ public final class Binoculars {
                 }
             }
         }
-        // whichever link ranged it, the monitors show the point
-        if (far == null) for (MonitorBlockEntity monitor : monitors) monitor.spot(clear ? null : shown);
+        // whichever link ranged it, the monitors lay their guns on the point
+        if (far == null) for (MonitorBlockEntity monitor : monitors) if (clear || shown != null) monitor.mark(clear ? null : shown);
         if (far != null) {
             far.thenRunAsync(() -> {
                 if (!player.hasDisconnected()) lase(player, eye, look, false);

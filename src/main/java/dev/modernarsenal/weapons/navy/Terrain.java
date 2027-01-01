@@ -47,56 +47,14 @@ final class Terrain extends SavedData {
     /** Sights a map tells apart by their looks; 0 is the usual one. */
     private static final int MOST_LOOKS = 256;
     private static final int MOST = 16384, STEP = 1 << CELL;
-    /** Half the sector a channel maps, as a cosine: wider than its sight, as a survey camera's. */
-    private static final double CONE = Math.cos(Math.toRadians(35));
     /** Places for a chunk looked at in a tick, loaded or not; chunks being read from the save at once. */
-    private static final int PLACES = 4096, READS = 64;
-    private static final double NEAR = 32;
+    private static final int PLACES = 8192, READS = 192;
     /** A lens moved this far or turned past this cosine looks at new land. */
     private static final double MOVED = 32, TURNED = Math.cos(Math.toRadians(10));
-
-    /**
-     * A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both. {@code day} and {@code heat}
-     * are the keys of its sights' looks, empty for the usual ones; {@code toned}: its day picture is not in true colours.
-     */
-    record Camera(Vec3 eye, Vec3 way, int sight, String day, String heat, boolean toned) {
-
-        boolean sees(double x, double z) {
-            double dx = x - eye.x, dz = z - eye.z;
-            // the ground under the vehicle is known whichever way the lens looks
-            if (dx * dx + dz * dz < NEAR * NEAR) return true;
-            return dx * way.x + dz * way.z >= CONE * Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z));
-        }
-
-        private boolean faces(double x, double z) {
-            return ahead(x, z) >= CONE;
-        }
-
-        /** The cosine of the angle from where it looks to a point. */
-        private double ahead(double x, double z) {
-            double dx = x - eye.x, dz = z - eye.z;
-            return (dx * way.x + dz * way.z) / Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z) + 1e-9);
-        }
-
-        /**
-         * Whose picture of a point is drawn, for {@link #DAY} or {@link #THERMAL}; null for none. One that looks there
-         * goes before one that only has it under its feet; then true colours before toned ones, a thermal imager before
-         * the thermal half of a dual channel; then the first in the list.
-         */
-        static Camera best(List<Camera> cameras, int sight, double x, double z) {
-            Camera best = null;
-            for (Camera c : cameras) {
-                if ((c.sight & sight) == 0 || !c.sees(x, z)) continue;
-                if (best == null || c.faces(x, z) && !best.faces(x, z)
-                        || c.faces(x, z) == best.faces(x, z) && (best.faces(x, z) ? c.rank(sight) > best.rank(sight) : c.ahead(x, z) > best.ahead(x, z))) best = c;
-            }
-            return best;
-        }
-
-        private int rank(int of) {
-            return (of == DAY ? !toned : sight == THERMAL) ? 1 : 0;
-        }
-    }
+    /** The same for the looks, which follow more closely, and not more often than every so many ticks. */
+    private static final double SWEPT_BY = 8, SWUNG = Math.cos(Math.toRadians(3));
+    private static final int DRESS_EVERY = 5, RESTART_EVERY = 200;
+    private static final int BEARINGS = 180;
 
     /** A chunk's columns, loaded or saved; coordinates within the chunk, heights of the highest block. */
     private interface Columns {
@@ -124,7 +82,20 @@ final class Terrain extends SavedData {
     /** The square of chunks around the first camera gone round now, and the place on it. */
     private int ring, place = -1;
     /** The lenses as they were when the walk last began from the middle. */
-    private List<Camera> walked = List.of();
+    private List<Lens> walked = List.of();
+    /** The lenses the map is dressed by, and the tick when it last was. */
+    private List<Lens> faced = List.of();
+    private long dressedAt, restartedAt = -RESTART_EVERY;
+    /**
+     * By bearing from {@link #sweptFrom}, two degrees each: the channel that last looked that way, its place plus one,
+     * 0 for none. The walk comes to a chunk when it comes, and a turning lens is rarely there at that very tick.
+     */
+    private final byte[] sweptDay = new byte[BEARINGS], sweptHeat = new byte[BEARINGS];
+    private Vec3 sweptFrom = Vec3.ZERO;
+    /** The channels of the last {@link #sweep}, that the bearings point at. */
+    private List<Lens> sweeping = List.of();
+    /** The change at which all was wiped. */
+    private int wiped;
     /** Chunks asked of the save, and how many of them have not answered. */
     private final Set<Long> asked = new HashSet<>();
     private int reading;
@@ -179,9 +150,13 @@ final class Terrain extends SavedData {
     }
 
     /** Paints up to so many loaded chunks that lie before any of the cameras; {@code saved} reads the others too. */
-    void look(ServerLevel level, List<Camera> cameras, int chunks, double range, boolean saved) {
-        // or what was just turned to would wait for the walk to come round from the far rings
-        if (turned(cameras)) {
+    void look(ServerLevel level, List<Lens> cameras, int chunks, double range, boolean saved) {
+        dress(cameras, level.getGameTime());
+        sweep(cameras);
+        // or what was just turned to would wait for the walk to come round from the far rings; not over and over, or a
+        // lens that keeps turning never lets it get there
+        if (level.getGameTime() - restartedAt >= RESTART_EVERY && moved(cameras, walked, MOVED, TURNED)) {
+            restartedAt = level.getGameTime();
             walked = List.copyOf(cameras);
             ring = 0;
             place = -1;
@@ -209,7 +184,7 @@ final class Terrain extends SavedData {
                 default -> ring - along;
             };
             if (Math.hypot(x * 16 + 8 - middle.x, z * 16 + 8 - middle.z) > range) continue;
-            if (cameras.stream().noneMatch(c -> c.sees(x * 16 + 8, z * 16 + 8))) continue;
+            if (lensAt(cameras, DAY, x * 16 + 8, z * 16 + 8) == null && lensAt(cameras, THERMAL, x * 16 + 8, z * 16 + 8) == null) continue;
             LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
             if (chunk != null) {
                 // what is on the map already is only freshened, a few chunks at a time
@@ -228,16 +203,72 @@ final class Terrain extends SavedData {
         }
     }
 
-    private boolean turned(List<Camera> cameras) {
-        if (cameras.size() != walked.size()) return true;
+    private void sweep(List<Lens> cameras) {
+        List<Lens> channels = Lens.channels(cameras);
+        sweeping = channels;
+        if (channels.isEmpty()) return;
+        // driven away: the bearings of before point elsewhere from here
+        if (channels.getFirst().eye().distanceToSqr(sweptFrom) > MOVED * MOVED) {
+            sweptFrom = channels.getFirst().eye();
+            forget();
+        }
+        // backwards, so that the first in the list has the last word
+        for (int c = Math.min(channels.size(), Byte.MAX_VALUE) - 1; c >= 0; c--) {
+            Lens lens = channels.get(c);
+            int middle = bearing(lens.way().x, lens.way().z), half = Lens.HALF_SECTOR * BEARINGS / 360;
+            for (int i = middle - half; i <= middle + half; i++) {
+                if ((lens.sight() & DAY) != 0) sweptDay[Math.floorMod(i, BEARINGS)] = (byte) (c + 1);
+                if ((lens.sight() & THERMAL) != 0) sweptHeat[Math.floorMod(i, BEARINGS)] = (byte) (c + 1);
+            }
+        }
+    }
+
+    private static int bearing(double x, double z) {
+        return Math.floorMod((int) Math.round(Math.atan2(z, x) * BEARINGS / (2 * Math.PI)), BEARINGS);
+    }
+
+    private void forget() {
+        Arrays.fill(sweptDay, (byte) 0);
+        Arrays.fill(sweptHeat, (byte) 0);
+    }
+
+    /** What draws a point for a kind of sight: the lens that sees it now, or else the one that swept it last; null for none. */
+    private Lens lensAt(List<Lens> cameras, int kind, double x, double z) {
+        Lens now = Lens.best(cameras, kind, x, z);
+        if (now != null) return now;
+        int last = (kind == DAY ? sweptDay : sweptHeat)[bearing(x - sweptFrom.x, z - sweptFrom.z)];
+        if (last == 0) return null;
+        return last <= sweeping.size() && (sweeping.get(last - 1).sight() & kind) != 0 ? sweeping.get(last - 1) : null;
+    }
+
+    /**
+     * The looks follow the lenses, see {@link Lens#dress}: a viewer dresses its own copy the same way, so nothing is
+     * sent. A palette or a sight switched forgets the map, to be rendered anew, not tinted over.
+     */
+    private void dress(List<Lens> lenses, long tick) {
+        List<Lens> channels = Lens.channels(lenses);
+        if (channels.isEmpty()) return;
+        // channels coming and going are no switch, nor is the first look after a load
+        if (channels.size() == faced.size() && !Lens.looks(channels).equals(Lens.looks(faced))) wipe();
+        else if (tick - dressedAt < DRESS_EVERY || !moved(channels, faced, SWEPT_BY, SWUNG)) return;
+        faced = channels;
+        dressedAt = tick;
+        tiles.forEach((at, tile) -> {
+            if (Lens.dress(at, tile.flags, tile.day, tile.heat, channels, this::look)) setDirty();
+        });
+    }
+
+    /** Whether any lens has gone so many blocks from where it was, or turned past this cosine. */
+    private static boolean moved(List<Lens> cameras, List<Lens> before, double blocks, double cosine) {
+        if (cameras.size() != before.size()) return true;
         for (int i = 0; i < cameras.size(); i++) {
-            Camera now = cameras.get(i), then = walked.get(i);
-            if (now.eye.distanceToSqr(then.eye) > MOVED * MOVED || now.way.normalize().dot(then.way.normalize()) < TURNED) return true;
+            Lens now = cameras.get(i), then = before.get(i);
+            if (now.eye().distanceToSqr(then.eye()) > blocks * blocks || now.way().normalize().dot(then.way().normalize()) < cosine) return true;
         }
         return false;
     }
 
-    private void read(ServerLevel level, int x, int z, List<Camera> cameras) {
+    private void read(ServerLevel level, int x, int z, List<Lens> cameras) {
         reading++;
         level.getChunkSource().chunkMap.read(new ChunkPos(x, z))
                 // unpacked off the server's thread: the palettes of many chunks a tick stall it
@@ -265,13 +296,16 @@ final class Terrain extends SavedData {
         };
     }
 
-    /** The columns of a chunk as it was saved, null when it was not made whole. */
+    /**
+     * The columns of a chunk as it was saved, null when its land was not laid yet. Far out most are saved half made: with
+     * their land but no light or creatures, and the map wants no more than that.
+     */
     private static Columns columns(ServerLevel level, CompoundTag tag) {
         int low = level.getMinBuildHeight(), bits = Mth.ceillog2(level.getHeight() + 1);
         CompoundTag maps = tag.getCompound("Heightmaps");
         SimpleBitStorage surface = storage(bits, 256, maps.getLongArray("WORLD_SURFACE"));
         SimpleBitStorage floor = storage(bits, 256, maps.getLongArray("OCEAN_FLOOR"));
-        if (!tag.getString("Status").equals("minecraft:full") || surface == null || floor == null) return null;
+        if (surface == null || floor == null) return null;
         Map<Integer, BlockState[]> palettes = new java.util.HashMap<>();
         Map<Integer, SimpleBitStorage> blocks = new java.util.HashMap<>();
         for (Tag entry : tag.getList("sections", Tag.TAG_COMPOUND)) {
@@ -308,14 +342,14 @@ final class Terrain extends SavedData {
     }
 
     /** As on a map: lit by the slope to the north, water by its depth. */
-    private void paint(ServerLevel level, int chunkX, int chunkZ, Columns columns, List<Camera> cameras) {
+    private void paint(ServerLevel level, int chunkX, int chunkZ, Columns columns, List<Lens> cameras) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         // whole: a chunk read from the save is not read again for the columns past a sector's edge
-        Camera day = Camera.best(cameras, DAY, chunkX * 16 + 8, chunkZ * 16 + 8);
-        Camera thermal = Camera.best(cameras, THERMAL, chunkX * 16 + 8, chunkZ * 16 + 8);
+        Lens day = lensAt(cameras, DAY, chunkX * 16 + 8, chunkZ * 16 + 8);
+        Lens thermal = lensAt(cameras, THERMAL, chunkX * 16 + 8, chunkZ * 16 + 8);
         if (day == null && thermal == null) return;
         int seen = (day == null ? 0 : DAY) | (thermal == null ? 0 : THERMAL);
-        byte dayLook = look(day == null ? "" : day.day), heatLook = look(thermal == null ? "" : thermal.heat);
+        byte dayLook = look(day == null ? "" : day.day()), heatLook = look(thermal == null ? "" : thermal.heat());
         for (int dx = 0; dx < 16; dx += STEP) for (int dz = 0; dz < 16; dz += STEP) {
             int x = chunkX * 16 + dx, z = chunkZ * 16 + dz;
             int sight = seen;
@@ -373,6 +407,17 @@ final class Terrain extends SavedData {
         if (tiles.size() > MOST) tiles.pollFirstEntry();
     }
 
+    /** Forgets all that was seen, to be painted anew. */
+    void wipe() {
+        tiles.clear();
+        asked.clear();
+        forget();
+        ring = 0;
+        place = -1;
+        wiped = ++changes;
+        setDirty();
+    }
+
     boolean empty() {
         return tiles.isEmpty();
     }
@@ -394,7 +439,7 @@ final class Terrain extends SavedData {
         }
         Collections.reverse(fresh);
         List<Map.Entry<Long, Tile>> sent = fresh.subList(0, Math.min(most, fresh.size()));
-        return new MonitorTerrain(monitor, sent.isEmpty() ? changes : sent.getLast().getValue().change, List.copyOf(looks), sent.stream().map(e -> new MonitorTerrain.Tile(
+        return new MonitorTerrain(monitor, sent.isEmpty() ? changes : sent.getLast().getValue().change, seen < wiped, List.copyOf(looks), sent.stream().map(e -> new MonitorTerrain.Tile(
                 e.getKey(), Arrays.copyOf(e.getValue().colours, TILE * TILE), Arrays.copyOf(e.getValue().flags, TILE * TILE),
                 Arrays.copyOf(e.getValue().day, TILE * TILE), Arrays.copyOf(e.getValue().heat, TILE * TILE))).toList());
     }

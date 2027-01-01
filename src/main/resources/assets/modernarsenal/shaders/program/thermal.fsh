@@ -54,6 +54,13 @@ vec3 gradient(float t) {
     return mix(unpack(stops[low]), unpack(stops[low + 1]), at - float(low));
 }
 
+// red monochrome: the scene drowned in dark red, only the hottest stands out, turning yellow
+vec3 ember(float t) {
+    vec3 c = mix(vec3(0.03, 0.0, 0.0), vec3(0.3, 0.01, 0.0), smoothstep(0.0, 0.45, t));
+    c = mix(c, vec3(0.8, 0.07, 0.02), smoothstep(0.45, 0.8, t));
+    return mix(c, vec3(1.0, 0.86, 0.35), smoothstep(0.8, 1.0, t));
+}
+
 // 1st/2nd generation: a scanning sensor on a green phosphor screen, its lines visible
 vec3 phosphor(float t) {
     float line = 0.82 + 0.18 * step(1.0, mod(floor(texCoord.y / oneTexel.y), 3.0));
@@ -95,6 +102,6 @@ void main() {
     t = clamp(t + (noise(pixel) - 0.5) * 0.05 + sensorNoise(), 0.0, 1.0);
 
     vec3 color = Stops > 1.5 ? gradient(t) : Palette < 0.5 ? vec3(WHITE_FLOOR + (1.0 - WHITE_FLOOR) * pow(t, WHITE_GAMMA))
-            : Palette < 1.5 ? ironbow(t) : phosphor(t);
+            : Palette < 1.5 ? ironbow(t) : Palette < 2.5 ? phosphor(t) : ember(t);
     fragColor = vec4(color, 1.0);
 }

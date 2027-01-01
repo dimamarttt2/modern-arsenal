@@ -494,9 +494,9 @@ public class SightBlockEntity extends OffsetBlockEntity {
         return !orders.isEmpty() && stations.stream().anyMatch(s -> order(s.module) != null);
     }
 
-    /** Someone looks through it, has set a point with binoculars, or it turns onto a laser: a monitor waits. */
+    /** Someone looks through it or it turns onto a laser: a monitor waits. A point set with binoculars gives way to it. */
     public boolean busy() {
-        return looking(level.getGameTime()) || aligning != null && !standsIn() || designated != null && !BUS_DESIGNATOR.equals(designator);
+        return looking(level.getGameTime()) || aligning != null && !standsIn();
     }
 
     /** A monitor: a channel that has a sight as well belongs to the sight. */

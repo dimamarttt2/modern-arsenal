@@ -174,6 +174,8 @@ public final class Monitors {
         }
         Shown shown = SHOWN.computeIfAbsent(view.pos(), Shown::new);
         shown.console.view(view);
+        shown.console.ground.dress(view.ground().lenses());
+        shown.console.ground.remember(view.ground(), view.range());
         shown.said = System.currentTimeMillis();
         if (Minecraft.getInstance().screen instanceof MonitorScreen screen) screen.update(view);
     }
@@ -238,7 +240,7 @@ public final class Monitors {
 
     /** For Ponder: an aircraft the guns are laid on, a ship, a submarine a ping has found and a strange radar. */
     private static MonitorView sample() {
-        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 0, 1, null, 1, new MonitorView.Ground(0, 0, true, true, false, 0, 0, false, 0, 0, List.of()), List.of(new MonitorView.Arms(0, SAMPLE, "1", true, false, false, false, true, 0,
+        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 0, 1, null, 1, new MonitorView.Ground(0, 0, true, true, false, 0, 0, List.of(), List.of()), List.of(new MonitorView.Arms(0, SAMPLE, "1", true, false, false, false, true, 0,
                 List.of(new MonitorView.Weapon("", "block.modernarsenal.atgm_tube_spike_er", 1, true, MonitorView.Role.OTHER, Readiness.READY)))), List.of(
                 new MonitorView.Source(MonitorView.Station.SEARCH, true, 0, 0, false, null), new MonitorView.Source(MonitorView.Station.TRACK, true, 0, 0, false, null),
                 new MonitorView.Source(MonitorView.Station.SONAR, true, 0, 0, false, null)), List.of(
@@ -265,7 +267,7 @@ public final class Monitors {
             Arrays.fill(flags, (byte) MonitorTerrain.DAY);
             tiles.add(new MonitorTerrain.Tile(ChunkPos.asLong(x, z), colours, flags, new byte[colours.length], new byte[colours.length]));
         }
-        return new MonitorTerrain(SAMPLE, 0, List.of(""), tiles);
+        return new MonitorTerrain(SAMPLE, 0, false, List.of(""), tiles);
     }
 
     private static double height(double x, double z) {
