@@ -96,7 +96,7 @@ public class MonitorBlock extends OffsetBlock {
                     if (main.stations().isEmpty()) SettingsPacket.open(server, main.getBlockPos());
                     else ManagerPacket.send(server, main, true);
                 }
-            } else if (level.isClientSide) Monitors.touch(monitor);
+            } else if (level.isClientSide) Monitors.touch();
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }

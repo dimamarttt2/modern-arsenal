@@ -6,6 +6,14 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.client.SightSession;
+import dev.modernarsenal.optics.item.OpticsConnectorItem;
+import dev.modernarsenal.weapons.navy.MonitorAsk;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.world.phys.EntityHitResult;
+import net.neoforged.neoforge.client.event.ClientTickEvent;
+import net.neoforged.neoforge.client.event.InputEvent;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Kind;
 import dev.modernarsenal.weapons.navy.MonitorView;
@@ -43,10 +51,15 @@ public final class Monitors {
     /** The shorter side of a screen of one block, in units of the picture; a larger one has more of them, but not in proportion. */
     private static final int SIZE = 168, SHARP = 4, MOST_PIXELS = 1536;
     private static final long REDRAW = 40, ZOOMING = 15, UNSEEN = 500, SILENT = 3000;
+    /** How far the glass is worked from, blocks; ticks between pulls of a held trigger; the width of a hint. */
+    private static final int REACH = 7, AGAIN = 4, HINT = 200;
     /** The monitor in Ponder, which hears no real station. */
     private static final BlockPos SAMPLE = new BlockPos(0, -4096, 0);
 
     private static final Map<BlockPos, Shown> SHOWN = new HashMap<>();
+    /** The button has not been let go since a touch. */
+    private static boolean held;
+    private static Shown firing;
 
     private static final class Shown {
 
@@ -102,6 +115,9 @@ public final class Monitors {
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(Monitors::onFrame);
+        NeoForge.EVENT_BUS.addListener(Monitors::onTick);
+        NeoForge.EVENT_BUS.addListener(Monitors::onUse);
+        NeoForge.EVENT_BUS.addListener(Monitors::onScroll);
     }
 
     public static void show(MonitorView view) {
@@ -126,7 +142,7 @@ public final class Monitors {
 
     /** For Ponder: an aircraft the guns are laid on, a ship, a submarine a ping has found and a strange radar. */
     private static MonitorView sample() {
-        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 1, 1, 1, 1, List.of(
+        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 1, 0, 1, 1, List.of(
                 new MonitorView.Source(MonitorView.Station.SEARCH, true, 0, 0, false), new MonitorView.Source(MonitorView.Station.TRACK, true, 0, 0, false),
                 new MonitorView.Source(MonitorView.Station.SONAR, true, 0, 0, false)), List.of(
                 new MonitorView.Mark(1, Kind.AIR, false, 28, 780, 120, 46, -1, 1, 0),
@@ -137,24 +153,78 @@ public final class Monitors {
 
     // --- touching ---
 
-    /** A right click on the glass: on a key or a mark it does what that says, elsewhere it opens the window. */
-    public static void touch(MonitorBlockEntity monitor) {
+    /** The glass the crosshair is on and the point of its picture. */
+    private record Look(Shown shown, double[] at) {
+
+        private Console.Touch touch() {
+            return shown.console.at(at[0], at[1]);
+        }
+    }
+
+    /** From as far as its keys can still be told apart, further than a hand reaches: the operator sits. Null off the glass. */
+    private static Look look() {
+        Minecraft mc = Minecraft.getInstance();
+        if (SHOWN.isEmpty() || mc.level == null || mc.player == null || mc.screen != null || SightSession.active() || mc.hitResult instanceof EntityHitResult
+                || !OpticsConnectorItem.held(mc.player).isEmpty()) return null;
+        if (!(mc.player.pick(REACH, mc.getTimer().getGameTimeDeltaPartialTick(true), false) instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+                || !(mc.level.getBlockEntity(hit.getBlockPos()) instanceof MonitorBlockEntity monitor)) return null;
         Shown shown = SHOWN.get(monitor.mainPos());
-        if (shown == null) return;
-        double[] at = pointed(monitor, shown);
-        Console.Touch touch = at == null ? null : shown.console.at(at[0], at[1]);
-        if (touch != null && touch.act() != null) shown.console.send(touch);
-        else if (touch != null && touch.hint().equals("look")) look(shown.console.view().pos());
-        else Minecraft.getInstance().setScreen(new MonitorScreen(shown.console.view()));
+        double[] at = shown == null || shown.console.view() == null ? null : pointed(monitor, shown);
+        return at == null ? null : new Look(shown, at);
+    }
+
+    /** A right click on the glass. It counts once however long it is held, but for the trigger, which stays pulled. */
+    public static void touch() {
+        if (held) return;
+        Look look = look();
+        Console.Touch touch = look == null ? null : look.touch();
+        if (touch == null) return;
+        held = true;
+        if (touch.act() == null) Minecraft.getInstance().setScreen(new MonitorScreen(look.shown.console.view()));
+        else look.shown.console.send(touch);
+        if (touch.act() == MonitorAsk.Act.FIRE) firing = look.shown;
         click();
     }
 
-    /** Through the monitor's channels, as through a sight's. */
-    static void look(BlockPos pos) {
+    /** The crosshair may leave the key of the trigger on a rocking deck: only the button lets go. */
+    private static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null || !(mc.level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor)) return;
-        mc.setScreen(null);
-        SightSession.enter(mc.level, pos, monitor);
+        if (!mc.options.keyUse.isDown() || mc.screen != null || mc.level == null) {
+            held = false;
+            firing = null;
+        } else if (firing != null && mc.level.getGameTime() % AGAIN == 0) firing.console.send(new Console.Touch(MonitorAsk.Act.FIRE, 0, "fire"));
+    }
+
+    /** Out of the hand's reach the game itself clicks nothing. */
+    private static void onUse(InputEvent.InteractionKeyMappingTriggered event) {
+        if (!event.isUseItem() || !(Minecraft.getInstance().hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.MISS
+                || Minecraft.getInstance().player.isShiftKeyDown() || look() == null) return;
+        touch();
+        event.setSwingHand(false);
+        event.setCanceled(true);
+    }
+
+    private static void onScroll(InputEvent.MouseScrollingEvent event) {
+        if (event.getScrollDeltaY() == 0 || Screen.hasShiftDown() || Screen.hasControlDown() || Screen.hasAltDown()) return;
+        Look look = look();
+        if (look == null) return;
+        look.shown.console.send(new Console.Touch(MonitorAsk.Act.ZOOM, event.getScrollDeltaY() > 0 ? -1 : 1, "fit"));
+        event.setCanceled(true);
+    }
+
+    /** Under the crosshair: what a click does. */
+    public static void renderHud(GuiGraphics g, DeltaTracker delta) {
+        Minecraft mc = Minecraft.getInstance();
+        Look look = mc.options.hideGui ? null : look();
+        Console.Touch touch = look == null ? null : look.touch();
+        if (touch == null) return;
+        List<FormattedCharSequence> lines = mc.font.split(look.shown.console.tell(touch), HINT);
+        int wide = lines.stream().mapToInt(mc.font::width).max().orElse(0), x = g.guiWidth() / 2, y = g.guiHeight() / 2 + 14;
+        g.fill(x - wide / 2 - 3, y - 2, x + wide / 2 + 3, y + lines.size() * 10, 0xA0000000);
+        for (FormattedCharSequence line : lines) {
+            g.drawCenteredString(mc.font, line, x, y, 0xFFCDF5E6);
+            y += 10;
+        }
     }
 
     static void click() {
@@ -194,14 +264,13 @@ public final class Monitors {
             shown.glass.close();
             return true;
         });
-        MonitorBlockEntity looked = mc.level != null && mc.screen == null && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK
-                && mc.level.getBlockEntity(hit.getBlockPos()) instanceof MonitorBlockEntity monitor ? monitor : null;
+        Look look = look();
         for (Map.Entry<BlockPos, Shown> entry : SHOWN.entrySet()) {
             Shown shown = entry.getValue();
             if (now - shown.seen > UNSEEN || now - shown.drawn < (shown.console.zooms() ? ZOOMING : REDRAW)) continue;
             if (shown.drawn == 0) mc.getTextureManager().register(shown.id, shown.glass);
             shown.drawn = now;
-            draw(mc, shown, looked != null && looked.mainPos().equals(entry.getKey()) ? pointed(looked, shown) : null);
+            draw(mc, shown, look != null && look.shown == shown ? look.at : null);
         }
     }
 

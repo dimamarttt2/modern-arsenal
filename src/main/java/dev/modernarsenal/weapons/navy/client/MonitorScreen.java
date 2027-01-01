@@ -54,11 +54,6 @@ final class MonitorScreen extends Screen {
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
         Console.Touch touch = console.at(mouseX - left, mouseY - top);
-        if (touch != null && touch.hint().equals("look")) {
-            Monitors.look(console.view().pos());
-            Monitors.click();
-            return true;
-        }
         if (touch == null || touch.act() == null) return super.mouseClicked(mouseX, mouseY, button);
         console.send(touch);
         firing = touch.act() == MonitorAsk.Act.FIRE ? 0 : -1;

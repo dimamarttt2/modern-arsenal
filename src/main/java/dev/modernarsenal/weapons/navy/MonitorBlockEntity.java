@@ -5,7 +5,6 @@ import dev.modernarsenal.optics.block.LinkRemap;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.SightBlockEntity;
 import dev.modernarsenal.optics.bus.PortRegistration;
-import dev.modernarsenal.optics.net.GazePacket;
 import dev.modernarsenal.optics.net.LoaderPacket;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.Sable;
@@ -33,9 +32,9 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * One picture of everything the stations of a vehicle see. Monitors side by side are one screen: its lower left block
@@ -61,7 +60,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             return this == HELD || this == TORPEDO || filter.in(filters) || this == FOUND && Filter.AIR.in(filters);
         }
 
-        private boolean target() {
+        public boolean target() {
             return this == AIR || this == SHIP || this == GROUND || this == FOUND || this == SUBMARINE;
         }
     }
@@ -117,10 +116,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private int counter, fitted = USUAL;
     private UUID chosen;
     private long chosenSeen;
-    private boolean laying;
     private boolean triggerHeld;
-    /** What its own channels do this tick, null without a target. */
-    private Order order;
     private long triggerUntil = Long.MIN_VALUE;
 
     public MonitorBlockEntity(BlockPos pos, BlockState state) {
@@ -229,8 +225,6 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         other.zoom = FITTED;
         other.filters = Filter.ALL;
         other.auto = false;
-        laying |= other.laying;
-        other.laying = false;
         changed();
         return true;
     }
@@ -261,7 +255,6 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     }
 
     public boolean toggleGun(BlockPos pos) {
-        if (guns.contains(pos)) release(pos);
         return toggle(guns, pos);
     }
 
@@ -271,14 +264,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         return linked;
     }
 
-    /** Who holds the machine guns of its channels. */
-    private UUID operator() {
-        return new UUID(0x6d6f6e69746f72L, worldPosition.asLong());
-    }
-
     @Override
     public void clear() {
-        release();
         sensors.clear();
         guns.clear();
         super.clear();
@@ -305,6 +292,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     /** The linked ones that are there. */
     private List<Sensor> find(ServerLevel level) {
+        handOver();
         if (sensors.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof Sensor))
                 | guns.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity))) changed();
         return sensors.stream().filter(level::isLoaded).map(pos -> level.getBlockEntity(pos) instanceof Sensor s ? s : null)
@@ -335,11 +323,13 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             shown = find(level);
             gather(level.getGameTime());
             choose(level.getGameTime());
-            lay();
             show(level);
         }
-        Sensor.Fix target = stations().isEmpty() || looking(level.getGameTime()) ? null : aimed();
-        order = target == null ? null : new Order(target.at(), target.velocity(), target.tracked(), triggerHeld || level.getGameTime() < triggerUntil);
+        Sensor.Fix target = aimed();
+        if (target != null) {
+            Order order = new Order(target.at(), target.velocity(), target.tracked(), triggerHeld || level.getGameTime() < triggerUntil);
+            channels().forEach(channel -> channel.order(worldPosition, order));
+        }
         super.serverTick();
         port.tick(level, new MonitorPort(this, port.endpoint()));
     }
@@ -436,7 +426,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                         c.at == null ? -1 : (float) c.at.distanceTo(centre), c.velocity == null ? 0 : (float) (c.at.y - centre.y),
                         c.velocity == null ? -1 : (float) c.velocity.length(), (float) c.depth, (float) c.strength, c.age)).toList();
         List<MonitorView.Source> sources = shown.stream().map(s -> s.source(heading)).toList();
-        return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, guns.size() + stations().size(), stations().size(), ready(),
+        return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, guns.size() + stations().size(), (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
                 chosen == null ? 0 : ids.getOrDefault(chosen, 0), sources, marks);
     }
 
@@ -473,57 +463,28 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         chosen = source;
         chosenSeen = level.getGameTime();
         for (Sensor s : shown) if (s instanceof RadarBlockEntity radar) radar.choose(source);
+        // the latest word counts: a point set with binoculars before it is let go
+        if (source != null) channels().filter(channel -> !channel.manned()).forEach(OpticsModuleBlockEntity::clearDesignation);
     }
 
-    /** Lays the linked channels on the target; one somebody looks through is theirs. */
-    private void lay() {
-        Contact target = target();
-        if (chosen == null) {
-            if (laying) release();
-            return;
+    /** The channels that follow its target: its own and those of other sights. */
+    private Stream<OpticsModuleBlockEntity> channels() {
+        return Stream.concat(stations().stream().map(Station::module), guns.stream()).distinct().filter(level::isLoaded)
+                .map(pos -> level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity channel ? channel : null).filter(Objects::nonNull);
+    }
+
+    @Override
+    protected boolean standsIn() {
+        return true;
+    }
+
+    /** A channel linked to a sight as well is the sight's, and only follows the target. */
+    private void handOver() {
+        for (Station s : stations()) {
+            if (s.settings(level).filter(m -> m.hasSight() && !m.onMonitor()).isEmpty()) continue;
+            drop(s);
+            guns.add(s.module());
         }
-        if (target == null || target.at == null || friends.contains(chosen)) return;
-        laying = true;
-        for (BlockPos pos : guns) {
-            if (!level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity channel) || channel.manned()) continue;
-            if (!channel.lockOn(target.at)) channel.aimAtWorld(target.at);
-        }
-    }
-
-    // --- as a sight ---
-
-    @Override
-    public Order order(BlockPos module) {
-        return order;
-    }
-
-    /** Every channel looks at the target from where it stands. */
-    @Override
-    public Optional<Gaze> gaze(BlockPos module, long gameTime) {
-        if (order == null || looking(gameTime)) return super.gaze(module, gameTime);
-        return station(module).flatMap(s -> s.settings(level)).flatMap(m -> m.orderedLook((ServerLevel) level))
-                .map(look -> new Gaze(module, look, new float[GazePacket.AXES], 0));
-    }
-
-    @Override
-    public Optional<Gaze> freshGaze(long gameTime) {
-        if (order == null || looking(gameTime)) return super.freshGaze(gameTime);
-        return stations().stream().flatMap(s -> gaze(s.module(), gameTime).stream()).findFirst();
-    }
-
-    @Override
-    public boolean together(OpticsModuleBlockEntity looked, OpticsModuleBlockEntity other) {
-        return order != null || super.together(looked, other);
-    }
-
-    @Override
-    protected boolean designatedByBus(long gameTime) {
-        return order == null && super.designatedByBus(gameTime);
-    }
-
-    @Override
-    public UUID gazePlayer() {
-        return order == null ? super.gazePlayer() : operator();
     }
 
     /** The target as a tracking radar has it, else where it was last found: then the guns only turn there. */
@@ -540,21 +501,12 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     }
 
     int ready() {
-        return (int) stations().stream().filter(s -> s.settings(level).filter(OpticsModuleBlockEntity::onOrder).isPresent()).count();
+        return (int) channels().filter(OpticsModuleBlockEntity::onOrder).count();
     }
 
     /** From the bus. */
     void trigger(boolean held) {
         triggerHeld = held;
-    }
-
-    private void release() {
-        guns.forEach(this::release);
-        laying = false;
-    }
-
-    private void release(BlockPos gun) {
-        if (laying && level.isLoaded(gun) && level.getBlockEntity(gun) instanceof OpticsModuleBlockEntity channel && !channel.manned()) channel.unlock();
     }
 
     /** A touch of the screen. */
@@ -596,7 +548,6 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     @Override
     public void remove() {
-        release();
         port.remove(level);
         super.remove();
     }

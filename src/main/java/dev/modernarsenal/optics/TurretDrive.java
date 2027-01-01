@@ -199,7 +199,8 @@ public final class TurretDrive {
      * The station looked through aims at its crosshair; the stations of its gaze group (1-4) aim with it at the same
      * point, each with its own barrel and ballistics. A station set not to drive turns nothing and only reports its aim.
      * A bearing or resistor linked to several stations is driven by one of them a tick, the one looked through first,
-     * and the idle stations let go before the others take hold.
+     * and the idle stations let go before the others take hold. Where two sights share a drive, the one someone aims with
+     * has it, and one that follows a monitor's order lets go first.
      */
     public static void tick(ServerLevel level, SightBlockEntity sight) {
         Optional<SightBlockEntity.Gaze> gaze = sight.freshGaze(level.getGameTime());
@@ -230,6 +231,7 @@ public final class TurretDrive {
             station.aim(SightBlockEntity.Aim.IDLE);
         }
 
+        boolean ordered = sight.ordered();
         Set<BlockPos> driven = new HashSet<>();
         // one block, both axes
         List<Set<BlockPos>> mounts = List.of(new HashSet<>(), new HashSet<>());
@@ -247,8 +249,9 @@ public final class TurretDrive {
                 LinkType type = BEARINGS[i];
                 for (BlockPos pos : station.parts(type)) {
                     Mount mount = level.hasChunkAt(pos) ? Mount.at(level, pos).orElse(null) : null;
+                    boolean yields = module.drives() && yields(level, pos, sight, ordered);
                     if (mount != null) {
-                        if (module.batteryTakes(mount) || !mounts.get(i).add(pos)) continue;
+                        if (yields || module.batteryTakes(mount) || !mounts.get(i).add(pos)) continue;
                         SightBlockEntity.Axis aim = axis(type, mount, module, target, type == LinkType.TURRET_BEARING || laying.contains(pos));
                         if (aims[i] == SightBlockEntity.Axis.NONE) aims[i] = aim;
                         continue;
@@ -257,6 +260,10 @@ public final class TurretDrive {
                     State st = station.drive(pos);
                     Optional<AbstractDynamicMotorBlockEntity> motor = motor(level, pos, st);
                     if (motor.isEmpty()) continue;
+                    if (yields) {
+                        if (ordered) release(motor.get(), st);
+                        continue;
+                    }
                     if (type == LinkType.GUN_BEARING && !laying.contains(pos)) {
                         if (module.drives()) stand(level, motor.get(), st);
                         else release(motor.get(), st);
@@ -269,6 +276,10 @@ public final class TurretDrive {
                     if (!driven.add(pos)) continue;
                     Optional<KineticResistorBlockEntity> resistor = ResistorDrive.at(level, pos);
                     if (resistor.isEmpty()) continue;
+                    if (module.drives() && yields(level, pos, sight, ordered)) {
+                        if (ordered) ResistorDrive.release(resistor.get(), station.resistor(pos));
+                        continue;
+                    }
                     SightBlockEntity.Axis aim = ResistorDrive.tick(level, RESISTORS[i], station.resistor(pos),
                             resistor.get(), module, barrel, target);
                     if (aims[i] == SightBlockEntity.Axis.NONE) aims[i] = aim;
@@ -276,6 +287,31 @@ public final class TurretDrive {
             }
             station.aim(new SightBlockEntity.Aim(leads, point, target, barrel, aims[0], aims[1]));
         }
+    }
+
+    /** The tick a drive was last asked for by a sight someone aims with, and by one on a monitor's order. */
+    private static final Map<Key, Long> GUNNER = new ConcurrentHashMap<>();
+    private record Held(BlockPos sight, long tick) {}
+
+    private static final Map<Key, Held> ORDERED = new ConcurrentHashMap<>();
+
+    /** Whether the drive is left to another sight this tick; the gunner's waits until the other one has let go. */
+    public static boolean yields(ServerLevel level, BlockPos pos, SightBlockEntity sight, boolean ordered) {
+        Key key = new Key(level.dimension(), pos.immutable());
+        long now = level.getGameTime();
+        if (ordered) {
+            if (gunnerHas(level, pos)) return true;
+            ORDERED.put(key, new Held(sight.getBlockPos(), now));
+            return false;
+        }
+        GUNNER.put(key, now);
+        Held held = ORDERED.get(key);
+        return held != null && !held.sight.equals(sight.getBlockPos()) && now - held.tick <= 1;
+    }
+
+    public static boolean gunnerHas(ServerLevel level, BlockPos pos) {
+        Long tick = GUNNER.get(new Key(level.dimension(), pos));
+        return tick != null && level.getGameTime() - tick <= 1;
     }
 
     private static final LinkType[] BEARINGS = {LinkType.TURRET_BEARING, LinkType.GUN_BEARING};
@@ -403,6 +439,8 @@ public final class TurretDrive {
                     scriptRelease(level, key.pos());
                 }
             });
+            GUNNER.entrySet().removeIf(e -> e.getKey().dimension().equals(level.dimension()) && now - e.getValue() > SCRIPT_TIMEOUT);
+            ORDERED.entrySet().removeIf(e -> e.getKey().dimension().equals(level.dimension()) && now - e.getValue().tick > SCRIPT_TIMEOUT);
             STATION_DRIVEN.entrySet().removeIf(e -> e.getKey().dimension().equals(level.dimension())
                     && now - e.getValue() > SCRIPT_TIMEOUT);
         }

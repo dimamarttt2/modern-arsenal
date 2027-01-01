@@ -241,6 +241,10 @@ public class OpticsConnectorItem extends Item {
             return InteractionResult.FAIL;
         }
         if (type == LinkType.MODULE) {
+            if (sight instanceof MonitorBlockEntity monitor) {
+                channel(stack, player, monitor, (OpticsModuleBlockEntity) level.getBlockEntity(target));
+                return InteractionResult.CONSUME;
+            }
             switch (sight.toggleModule(target)) {
                 case LINKED -> {
                     pickModule(stack, target);

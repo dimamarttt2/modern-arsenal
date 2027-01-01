@@ -49,6 +49,7 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import dev.modernarsenal.optics.TurretDrive;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -681,6 +682,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
 
     /** Absolute range from the bus, metres. Server only. */
     public void setRangeAbs(double r) {
+        if (fireControl.ordered()) return;
         if (fireControl.setRangeAbs(r)) {
             fireControlChanged();
         }
@@ -1002,7 +1004,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
      */
     public void aimAtWorld(Vec3 point) {
         Optional<SightBlockEntity> sight = sightEntity();
-        if (sight.isEmpty()) return;
+        if (sight.isEmpty() || sight.get().order(worldPosition) != null) return;
         busDirection = null;
         fireControl.designate(new FireControl.Hit(point, null));
         sight.get().designate(worldPosition, SightBlockEntity.BUS_DESIGNATOR);
@@ -1011,7 +1013,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     /** The station holds the barrel along a world direction given on the bus, without ballistics, stabilised. */
     public void aimAlongWorld(Vector3f direction) {
         Optional<SightBlockEntity> sight = sightEntity();
-        if (sight.isEmpty() || direction.lengthSquared() < 1.0e-12f) return;
+        if (sight.isEmpty() || sight.get().order(worldPosition) != null || direction.lengthSquared() < 1.0e-12f) return;
         busDirection = new Vector3f(direction).normalize();
         sight.get().designate(worldPosition, SightBlockEntity.BUS_DESIGNATOR);
     }
@@ -1022,7 +1024,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
      */
     public boolean lockOn(Vec3 point) {
         Optional<SightBlockEntity> sight = sightEntity();
-        if (sight.isEmpty() || !(level instanceof ServerLevel server)) return false;
+        if (sight.isEmpty() || !(level instanceof ServerLevel server) || sight.get().order(worldPosition) != null) return false;
         SubLevel held = fireControl.lockedBody(server);
         if (held == null || !held.boundingBox().toMojang().inflate(3).contains(point)) {
             Vec3 eye = fireControl.eye(server);
@@ -1039,6 +1041,21 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
             sight.get().designate(worldPosition, SightBlockEntity.BUS_DESIGNATOR);
         }
         return true;
+    }
+
+    /** From a monitor, every tick: its sight passes it on while it has nobody to aim with it. */
+    public void order(BlockPos monitor, SightBlockEntity.Order order) {
+        sightEntity().ifPresent(s -> s.order(worldPosition, monitor, order));
+    }
+
+    /** Whether its sight is taken by someone, so a monitor's order waits. */
+    public boolean busy() {
+        return sightEntity().map(SightBlockEntity::busy).orElse(false);
+    }
+
+    /** Whether a monitor stands in for its sight. */
+    public boolean onMonitor() {
+        return sightEntity().map(SightBlockEntity::standsIn).orElse(false);
     }
 
     /** Whether the weapon is on a monitor's target and can fire. */
@@ -1526,6 +1543,8 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         super.serverTick();
         port.tick((ServerLevel) level, new Port(this, port.endpoint()));
         SightBlockEntity.Order order = sightEntity().map(s -> s.order(worldPosition)).orElse(null);
+        // what the gunner has fired flies on to its own target
+        if (order != null && !fireControl.ordered() && Guidance.inFlight((ServerLevel) level, worldPosition)) order = null;
         if (order != null) busDirection = null;
         fireControl.follow(order == null ? null : order.at(), order == null ? null : order.velocity().scale(1 / 20.0));
         Optional<SightBlockEntity.Gaze> controls = controls();
@@ -1712,6 +1731,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         ownGun().ifPresent(guns::add);
         for (BlockPos pos : parts(LinkType.MACHINE_GUN)) {
             if (pos.equals(worldPosition) || !level.hasChunkAt(pos)) continue;
+            if (TurretDrive.yields((ServerLevel) level, pos, sightEntity().orElseThrow(), fireControl.ordered())) continue;
             GunHost.at(level, pos).filter(g -> g.followsSight() && g.profile().map(p -> p.control().remote()).orElse(false))
                     .ifPresent(guns::add);
         }

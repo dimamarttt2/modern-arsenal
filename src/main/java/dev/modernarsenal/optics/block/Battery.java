@@ -2,6 +2,7 @@ package dev.modernarsenal.optics.block;
 
 import dev.modernarsenal.mount.Mount;
 import dev.modernarsenal.mount.Seat;
+import dev.modernarsenal.optics.TurretDrive;
 import dev.modernarsenal.optics.GazeMode;
 import dev.modernarsenal.optics.GunLimits;
 import dev.modernarsenal.optics.ballistics.GunLayer;
@@ -107,6 +108,7 @@ final class Battery {
     }
 
     private byte lay(ServerLevel level, BlockPos cannon, Mount mount, Vec3 point, Vec3 motion) {
+        if (module.fireControl().ordered() && TurretDrive.gunnerHas(level, mount.pos())) return LAYING;
         Gunner gunner = gunners.computeIfAbsent(cannon.immutable(), p -> new Gunner());
         GunLayer layer = GunLayer.of(level, cannon);
         layer.readLoaded(level);

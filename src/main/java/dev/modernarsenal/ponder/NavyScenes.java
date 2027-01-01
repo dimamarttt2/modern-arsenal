@@ -338,7 +338,7 @@ final class NavyScenes {
         scene.idle(100);
         scene.overlay().showControls(middle, Pointing.DOWN, 70).rightClick();
         scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
-                .text("Touch the glass with a right-click: a mark to choose the target, keys to change the scale, switch a radar on or send a ping. An empty place opens it in a window");
+                .text("Right-click the glass: a mark chooses the target, keys switch a radar on, send a ping or fire. The wheel changes the scale, a hint under the crosshair says what a click does, the key in the corner opens a window");
         scene.idle(120);
         scene.markAsFinished();
     }

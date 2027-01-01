@@ -1,5 +1,7 @@
 package dev.modernarsenal.optics.client;
 
+import dev.modernarsenal.ModernArsenal;
+import dev.modernarsenal.weapons.navy.client.Monitors;
 import dev.modernarsenal.offset.client.PartRenderer;
 import dev.modernarsenal.optics.net.RangePacket;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -65,6 +67,7 @@ public final class OpticsClient {
         modBus.addListener((RegisterGuiLayersEvent e) -> {
             e.registerAboveAll(SightOverlay.ID, SightOverlay::render);
             e.registerAboveAll(ConnectorOverlay.HUD, ConnectorOverlay::renderHud);
+            e.registerAboveAll(ModernArsenal.id("monitor_hint"), Monitors::renderHud);
         });
         modBus.addListener((RegisterClientReloadListenersEvent e) -> e.registerReloadListener(SightStyles.INSTANCE));
         modBus.addListener((EntityRenderersEvent.RegisterRenderers e) ->

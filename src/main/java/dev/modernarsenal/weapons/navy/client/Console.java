@@ -23,9 +23,9 @@ final class Console {
     private static final String KEY = "screen.modernarsenal.monitor.";
     private static final int BACK = 0xFF07110F, PANE = 0xFF0B1A17, EDGE = 0xFF35685A, GRID = 0xFF1D433A, DIM = 0xFF7DA79A, TEXT = 0xFFCDF5E6,
             WARN = 0xFFFF7A5A, FRIEND = 0xFF6BE07A;
-    private static final int BAR = 13, LINE = 10, ROW = 21, NEAR = 7, AUTO = 32;
-    /** A pane beside the scope from this width, the keys of the filters from this height. */
-    private static final int PANE_LEAST = 90, KEYS_LEAST = 200;
+    private static final int LINE = 10, ROW = 21, AUTO = 32;
+    /** A pane beside the scope from this width, more than one line of words from this height. */
+    private static final int PANE_LEAST = 90, WORDS_LEAST = 200;
 
     /** {@code act} null opens the window. */
     record Touch(MonitorAsk.Act act, int arg, String hint) {}
@@ -44,6 +44,8 @@ final class Console {
     private final List<Button> buttons = new ArrayList<>(), rows = new ArrayList<>();
     private final List<Dot> dots = new ArrayList<>();
     private MonitorView view;
+    /** The height of a key and how far a mark catches the pointer: both larger on the glass, where the crosshair points. */
+    private int bar, near;
 
     void view(MonitorView now) {
         view = now;
@@ -59,9 +61,19 @@ final class Console {
         Dot best = null;
         for (Dot d : dots) {
             double far = Math.hypot(d.x - x, d.y - y);
-            if (far <= NEAR && (best == null || far < Math.hypot(best.x - x, best.y - y))) best = d;
+            if (far <= near && (best == null || far < Math.hypot(best.x - x, best.y - y))) best = d;
         }
         return best == null ? null : new Touch(MonitorAsk.Act.CHOOSE, best.id, "choose");
+    }
+
+    /** What a click there does, for whoever points at the glass. */
+    Component tell(Touch touch) {
+        if (touch.act == MonitorAsk.Act.CHOOSE) for (MonitorView.Mark m : view.marks()) {
+            if (m.id() != touch.arg) continue;
+            MutableComponent text = name(m).append("  ").append(where(m));
+            return m.kind().target() ? text.append("\n").append(Component.translatable(KEY + (m.id() == view.chosen() ? "release" : "choose"))) : text;
+        }
+        return Component.translatable(KEY + "hint." + touch.hint);
     }
 
     /** The scale has not got there yet. */
@@ -81,22 +93,23 @@ final class Console {
         Font font = Minecraft.getInstance().font;
         g.fill(0, 0, wide, high, BACK);
         int pane = wide - high >= PANE_LEAST ? wide - high : 0, scope = wide - pane;
-        bar(font, scope, window);
+        bar = window ? 13 : 19;
+        near = window ? 7 : 20;
+        scale(font, scope, window);
         int end = high - 2;
         if (pane > 0) {
             g.fill(scope, 0, wide, high, PANE);
             int y = stations(scope + 4, 4, pane - 8, true);
-            y = keys(scope + 4, y + 2, pane - 8);
+            y = keys(scope + 4, y + 2, pane - 8, true);
             list(g, font, scope + 4, y + 4, pane - 8, high - 4);
         } else {
-            boolean keys = high >= KEYS_LEAST;
-            int lines = high >= KEYS_LEAST ? 4 : 2;
-            int y = end = high - lines * LINE - BAR - (keys ? BAR : 0) - 2;
+            int lines = high >= WORDS_LEAST ? 3 : 1;
+            int y = end = high - lines * LINE - 2 * bar - 2;
             y = stations(2, y, scope - 4, false);
-            if (keys) y = keys(2, y, scope - 4);
+            y = keys(2, y, scope - 4, false);
             words(g, font, 3, y + 1, scope - 6, lines);
         }
-        int top = BAR + 2, r = Math.min(scope, end - top) / 2 - 2;
+        int top = bar + 2, r = Math.min(scope, end - top) / 2 - 2;
         scope(g, font, scope / 2, (top + end) / 2, r);
         Touch under = at(px, py);
         for (Button b : buttons) button(g, font, b, b.at(px, py));
@@ -114,11 +127,11 @@ final class Console {
     }
 
     private void add(int x, int y, int wide, Component text, int colour, boolean lit, MonitorAsk.Act act, int arg, String hint) {
-        buttons.add(new Button(x, y, wide, BAR - 1, text, colour, lit, new Touch(act, arg, hint)));
+        buttons.add(new Button(x, y, wide, bar - 1, text, colour, lit, new Touch(act, arg, hint)));
     }
 
     /** The scale on the left, the way to the window on the right. */
-    private void bar(Font font, int wide, boolean window) {
+    private void scale(Font font, int wide, boolean window) {
         Component range = distance(view.range());
         int middle = Math.max(font.width(range) + 6, 40);
         add(1, 1, 13, Component.literal("+"), TEXT, false, MonitorAsk.Act.ZOOM, -1, "closer");
@@ -130,7 +143,7 @@ final class Console {
     /** Down a column, or in a row; a sonar has a second key, to ping by itself. Returns where they end. */
     private int stations(int x, int y, int wide, boolean column) {
         List<MonitorView.Source> all = view.sources();
-        if (all.isEmpty()) return column ? y : y + BAR;
+        if (all.isEmpty()) return column ? y : y + bar;
         int cells = all.stream().limit(4).mapToInt(s -> s.station() == MonitorView.Station.SONAR ? 2 : 1).sum();
         int each = wide / cells, cell = 0;
         for (int i = 0; i < Math.min(all.size(), column ? 6 : 4); i++) {
@@ -144,9 +157,9 @@ final class Console {
             add(left, y, first, text, s.on() ? TEXT : WARN, s.on(), MonitorAsk.Act.STATION, i, "station." + name);
             if (sonar) add(left + first + 1, y, column ? AUTO : each - 1, Component.translatable(KEY + "auto"), s.auto() ? TEXT : DIM, s.auto(), MonitorAsk.Act.PINGING, i, "auto");
             cell += sonar ? 2 : 1;
-            if (column) y += BAR;
+            if (column) y += bar;
         }
-        return column ? y : y + BAR;
+        return column ? y : y + bar;
     }
 
     private boolean has(MonitorView.Station... any) {
@@ -154,11 +167,11 @@ final class Console {
     }
 
     /** What is shown, when there is something to choose from, and what is done with the chosen one. */
-    private int keys(int x, int y, int wide) {
+    private int keys(int x, int y, int wide, boolean all) {
         List<Button> keys = new ArrayList<>();
         List<MonitorView.Station> stations = view.sources().stream().map(MonitorView.Source::station).toList();
         List<Filter> filters = Stream.of(Filter.values()).filter(f -> f.useful(stations)).toList();
-        boolean choice = filters.size() > 1 || filters.stream().anyMatch(f -> !f.in(view.filters()));
+        boolean choice = all && filters.size() > 1 || filters.stream().anyMatch(f -> !f.in(view.filters()));
         for (Filter f : choice ? filters : List.<Filter>of()) {
             boolean on = f.in(view.filters());
             String name = "filter." + f.name().toLowerCase(Locale.ROOT);
@@ -169,15 +182,14 @@ final class Console {
             keys.add(key("nearest", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
             if (view.chosen() != 0) keys.add(key(friend ? "unfriend" : "friend", FRIEND, friend, MonitorAsk.Act.FRIEND, 0));
         }
-        if (view.arms() > 0 && view.chosen() != 0) keys.add(key("fire", view.ready() > 0 ? WARN : DIM, view.ready() > 0, MonitorAsk.Act.FIRE, 0));
-        if (view.arms() > 0) keys.add(key("look", TEXT, false, null, 0));
+        if (view.guns() > 0 && view.chosen() != 0) keys.add(key("fire", view.ready() > 0 ? WARN : DIM, view.ready() > 0, MonitorAsk.Act.FIRE, 0));
         if (keys.isEmpty()) return y;
-        int row = Math.min(keys.size(), wide >= 200 ? 6 : keys.size() == 4 ? 4 : 3), each = wide / row;
+        int row = Math.min(keys.size(), wide >= 200 ? 6 : 3), each = wide / row;
         for (int i = 0; i < keys.size(); i++) {
             Button k = keys.get(i);
-            buttons.add(new Button(x + i % row * each, y + i / row * BAR, each - 1, BAR - 1, k.text, k.colour, k.lit, k.touch));
+            buttons.add(new Button(x + i % row * each, y + i / row * bar, each - 1, bar - 1, k.text, k.colour, k.lit, k.touch));
         }
-        return y + (keys.size() + row - 1) / row * BAR;
+        return y + (keys.size() + row - 1) / row * bar;
     }
 
     private static Button key(String name, int colour, boolean lit, MonitorAsk.Act act, int arg) {
@@ -194,15 +206,15 @@ final class Console {
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "spared").getString(), wide), x, y, WARN, false);
             y += LINE + 2;
         } else if (view.chosen() != 0 && view.guns() > 0) {
-            g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "guns", view.guns()).getString(), wide), x, y, WARN, false);
-            y += LINE + 2;
-        }
-        if (view.chosen() != 0 && view.arms() > 0 && !spared()) {
             // without a tracking radar there is no speed, and no lead
             boolean tracked = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.speed() >= 0);
             // an echo will do for a torpedo
-            Component text = tracked || view.ready() > 0 || has(MonitorView.Station.SONAR) ? Component.translatable(KEY + "ready", view.ready(), view.arms()) : Component.translatable(KEY + "untracked");
+            Component text = tracked || view.ready() > 0 || has(MonitorView.Station.SONAR) ? Component.translatable(KEY + "ready", view.ready(), view.guns()) : Component.translatable(KEY + "untracked");
             g.drawString(font, font.plainSubstrByWidth(text.getString(), wide), x, y, view.ready() > 0 ? FRIEND : DIM, false);
+            y += LINE + 2;
+        }
+        if (view.chosen() != 0 && view.busy() > 0) {
+            g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "busy", view.busy()).getString(), wide), x, y, WARN, false);
             y += LINE + 2;
         }
         for (MonitorView.Mark m : view.marks()) {
@@ -224,8 +236,9 @@ final class Console {
 
     /** The first marks, a line each. */
     private void words(GuiGraphics g, Font font, int x, int y, int wide, int lines) {
-        if (spared()) {
-            g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "spared").getString(), wide), x, y, WARN, false);
+        Component note = spared() ? Component.translatable(KEY + "spared") : view.chosen() != 0 && view.busy() > 0 ? Component.translatable(KEY + "busy", view.busy()) : null;
+        if (note != null) {
+            g.drawString(font, font.plainSubstrByWidth(note.getString(), wide), x, y, WARN, false);
             y += LINE;
             lines--;
         }

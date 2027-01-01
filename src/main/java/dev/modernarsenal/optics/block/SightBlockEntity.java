@@ -202,7 +202,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
     private static final ComponentTypeId PORT_TYPE = ComponentTypeId.of("modernarsenal:plant/sight");
 
     /**
-     * What a monitor, which stands in for the sight, has a channel do while nobody looks through it: follow the target
+     * What a monitor has a channel do while nobody aims with its sight: follow the target
      * {@code at} a point of the world with this {@code velocity} (blocks a second), and fire on it. {@code tracked}: the
      * motion is known well enough for a shell.
      */
@@ -210,6 +210,9 @@ public class SightBlockEntity extends OffsetBlockEntity {
 
     private final List<Station> stations = new ArrayList<>();
     private final PortRegistration port = new PortRegistration();
+    private record Given(BlockPos by, Order order, long tick) {}
+
+    private final Map<BlockPos, Given> orders = new HashMap<>();
 
     // not saved: the gaze only lives while a player looks through the sight
     private Gaze gaze;
@@ -420,6 +423,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
         if (aligning != null && level.getBlockEntity(aligning) instanceof OpticsModuleBlockEntity module && module.alert() != null) {
             return Optional.of(new Gaze(aligning, new Vector3f(module.alert().direction()), new float[GazePacket.AXES], 0));
         }
+        if (ordered()) return stations.stream().flatMap(st -> orderedGaze(st.module).stream()).findFirst();
         if (designated == null || !(level instanceof ServerLevel server) || station(designated).isEmpty()
                 || !(level.getBlockEntity(designated) instanceof OpticsModuleBlockEntity module)) return Optional.empty();
         return module.designatedLook(server).map(look -> new Gaze(designated, look, new float[GazePacket.AXES], 0));
@@ -427,17 +431,46 @@ public class SightBlockEntity extends OffsetBlockEntity {
 
     /** The gaze of one channel, empty while it aims at nothing by itself; others of its group may still aim with it. */
     public Optional<Gaze> gaze(BlockPos module, long gameTime) {
-        return freshGaze(gameTime).filter(g -> g.module().equals(module));
+        return order(module) != null ? orderedGaze(module) : freshGaze(gameTime).filter(g -> g.module().equals(module));
     }
 
-    /** What this channel is ordered to do, null at a sight: there the gunner aims. */
+    /** Each channel with an order looks at the target from where it stands. */
+    private Optional<Gaze> orderedGaze(BlockPos module) {
+        return order(module) == null || !(level instanceof ServerLevel server) ? Optional.empty()
+                : station(module).flatMap(s -> s.settings(server)).flatMap(m -> m.orderedLook(server))
+                .map(look -> new Gaze(module, look, new float[GazePacket.AXES], 0));
+    }
+
+    /** Takes an order for a channel, good for this tick and the next; while another monitor gives them they are its. */
+    void order(BlockPos module, BlockPos by, Order order) {
+        Given last = orders.get(module);
+        if (last == null || last.by.equals(by) || level.getGameTime() - last.tick > 1) orders.put(module, new Given(by, order, level.getGameTime()));
+    }
+
+    /** What this channel is ordered to do, null while it is not or the sight is busy. */
     public Order order(BlockPos module) {
-        return null;
+        Given given = orders.get(module);
+        return given == null || level.getGameTime() - given.tick > 1 || busy() ? null : given.order;
+    }
+
+    /** Whether it aims by a monitor's order now. */
+    public boolean ordered() {
+        return !orders.isEmpty() && stations.stream().anyMatch(s -> order(s.module) != null);
+    }
+
+    /** Someone looks through it, has set a point with binoculars, or it turns onto a laser: a monitor waits. */
+    public boolean busy() {
+        return looking(level.getGameTime()) || aligning != null || designated != null && !BUS_DESIGNATOR.equals(designator);
+    }
+
+    /** A monitor: a channel that has a sight as well belongs to the sight. */
+    protected boolean standsIn() {
+        return false;
     }
 
     /** Whether {@code other} is laid on the point of the channel looked through. */
     public boolean together(OpticsModuleBlockEntity looked, OpticsModuleBlockEntity other) {
-        return looked.sameGroup(other);
+        return ordered() ? order(other.getBlockPos()) != null : looked.sameGroup(other);
     }
 
     /** Whether a player looks through this channel now. */
@@ -445,7 +478,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
         return looking(level.getGameTime()) && gaze.module().equals(module);
     }
 
-    protected boolean looking(long gameTime) {
+    private boolean looking(long gameTime) {
         return gaze != null && gameTime - gazeTick <= GAZE_TIMEOUT;
     }
 
@@ -481,12 +514,13 @@ public class SightBlockEntity extends OffsetBlockEntity {
     }
 
     public UUID gazePlayer() {
+        if (level != null && ordered()) return new UUID(0x6d6f6e69746f72L, worldPosition.asLong());
         return level != null && !looking(level.getGameTime()) && designated != null ? designator : gazePlayer;
     }
 
     /** Whether the station aims only because the bus gave it a point: nobody looks, and the bus must not read that as a gaze. */
-    protected boolean designatedByBus(long gameTime) {
-        return !looking(gameTime) && aligning == null && designated != null && BUS_DESIGNATOR.equals(designator);
+    boolean designatedByBus(long gameTime) {
+        return !ordered() && !looking(gameTime) && aligning == null && designated != null && BUS_DESIGNATOR.equals(designator);
     }
 
     /** 1-based number of the station looked through right now, 0 when nobody looks. */
@@ -504,7 +538,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
         if (level.getGameTime() % CHECK_INTERVAL == 0) {
             if (!MAConfig.OPTICS_KEEP_LINKS.get()) prune(level);
             // a replaced channel block, or a station linked before modules knew their sight
-            for (Station s : stations) s.settings(level).filter(m -> !m.hasSight()).ifPresent(m -> m.setSight(worldPosition));
+            for (Station s : stations) s.settings(level).filter(m -> !m.hasSight() || !standsIn() && m.onMonitor()).ifPresent(m -> m.setSight(worldPosition));
         }
         watchLasers(server);
         TurretDrive.tick(server, this);
@@ -513,6 +547,13 @@ public class SightBlockEntity extends OffsetBlockEntity {
 
     protected void tickPort(ServerLevel server) {
         port.tick(server, new Port(this, port.endpoint()));
+    }
+
+    /** Lets go of a channel that is another sight's now, and leaves the channel as it is. */
+    protected void drop(Station station) {
+        release(station);
+        stations.remove(station);
+        changed();
     }
 
     /** Takes over the channels of another one with all that is linked to them. */

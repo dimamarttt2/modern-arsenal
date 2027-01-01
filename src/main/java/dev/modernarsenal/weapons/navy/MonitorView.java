@@ -8,9 +8,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.List;
 
-/** What a monitor shows; {@code guns} is how many channels are laid on the {@code chosen} mark, {@code arms} how many of them
- * are its own and have no other sight, {@code ready} how many of these can fire. */
-public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int guns, int arms, int ready, int chosen,
+/** What a monitor shows; {@code guns} is how many channels are laid on the {@code chosen} mark, {@code busy} how many of them
+ * someone else aims with, {@code ready} how many can fire. */
+public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int guns, int busy, int ready, int chosen,
                           List<Source> sources, List<Mark> marks) implements CustomPacketPayload {
 
     static final int MOST = 32;
@@ -28,7 +28,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
     public static final StreamCodec<FriendlyByteBuf, MonitorView> CODEC = StreamCodec.ofMember((view, buf) -> {
         buf.writeBlockPos(view.pos).writeFloat(view.heading).writeFloat(view.range).writeBoolean(view.fitted);
         buf.writeByte(view.filters).writeBoolean(view.auto);
-        buf.writeVarInt(view.guns).writeVarInt(view.arms).writeVarInt(view.ready).writeVarInt(view.chosen);
+        buf.writeVarInt(view.guns).writeVarInt(view.busy).writeVarInt(view.ready).writeVarInt(view.chosen);
         buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth).writeBoolean(s.auto));
         buf.writeCollection(view.marks, (b, m) -> {
             b.writeVarInt(m.id).writeEnum(m.kind).writeVarInt(m.age).writeBoolean(m.friend).writeFloat(m.azimuth).writeFloat(m.distance);
