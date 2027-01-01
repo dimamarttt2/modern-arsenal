@@ -157,6 +157,13 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     public void scout(ServerPlayer player, Vec3 look) {
         scouts.put(player, new Scout(look, player.level().getGameTime()));
     }
+    /** Where binoculars linked here last ranged to, null for nothing. */
+    private Vec3 spot;
+
+    public void spot(Vec3 at) {
+        spot = at;
+    }
+
     /** A point of the land the guns are laid on, null for none. */
     private Vec3 point;
     /** Up to which change of the map each viewer has it. */
@@ -568,7 +575,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 channels().filter(OpticsModuleBlockEntity::armed).map(OpticsModuleBlockEntity::awaits).filter(Objects::nonNull).findFirst().orElse(null),
                 chosen == null ? 0 : ids.getOrDefault(chosen, 0), new MonitorView.Ground(centre.x, centre.z, !stations().isEmpty() || !terrain((ServerLevel) level).empty(), mapped,
                         channels().filter(OpticsModuleBlockEntity::hasThermal).map(c -> c.thermalPalette().ordinal()).findFirst().orElse(0), point != null,
-                        point == null ? 0 : Mth.floor(point.x), point == null ? 0 : Mth.floor(point.z), warm((ServerLevel) level, centre)), arms(), sources, marks);
+                        point == null ? 0 : Mth.floor(point.x), point == null ? 0 : Mth.floor(point.z), spot != null,
+                        spot == null ? 0 : Mth.floor(spot.x), spot == null ? 0 : Mth.floor(spot.z), warm((ServerLevel) level, centre)), arms(), sources, marks);
     }
 
     private List<MonitorView.Arms> arms() {
@@ -590,7 +598,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             if (channel.ownGun().isPresent()) {
                 shown.add(new MonitorView.Weapon("", channel.getBlockState().getBlock().getDescriptionId(), -1, true, MonitorView.Role.BUILT_IN, channel.ownReadiness()));
             }
-            all.add(new MonitorView.Arms(i, channel.getBlockPos(), channel.title(), channel.armed(), channel.battery(), cannons > 1, channel.busy(), channel.batteryInterval(), shown));
+            all.add(new MonitorView.Arms(i, channel.getBlockPos(), channel.title(), channel.armed(), channel.battery(), cannons > 1, channel.busy(), channel.drives(), channel.batteryInterval(), shown));
         }
         return all;
     }
@@ -739,6 +747,11 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 OpticsModuleBlockEntity channel = free(arg);
                 if (channel == null) return;
                 channel.setArmed(!channel.armed());
+            }
+            case DRIVE -> {
+                OpticsModuleBlockEntity channel = free(arg);
+                if (channel == null) return;
+                channel.setDrives(!channel.drives());
             }
             case INTERVAL -> {
                 OpticsModuleBlockEntity channel = free(arg);

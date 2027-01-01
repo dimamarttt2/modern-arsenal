@@ -402,6 +402,12 @@ final class NavyScenes {
         scene.overlay().showText(110).attachKeyFrame().independent(20)
                 .text("In the monitor's window, hold the middle button to drag the map; a middle click brings your vehicle back to the middle");
         scene.idle(120);
+        scene.overlay().showText(110).attachKeyFrame().independent(20)
+                .text("A point ranged with linked binoculars shows on the map as a diamond with its distance");
+        scene.idle(120);
+        scene.overlay().showText(110).independent(20)
+                .text("In the window the digit keys load the round of that number, and the Aim key of a channel stops its guns from turning");
+        scene.idle(120);
         scene.markAsFinished();
     }
 

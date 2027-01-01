@@ -85,6 +85,7 @@ final class Trigger {
                 case Battery.READY -> order.tracked() ? Readiness.READY : Readiness.UNTRACKED;
                 case Battery.LAYING -> Readiness.TURNING;
                 case Battery.OUT -> Readiness.FAR;
+                case Battery.ARC -> Readiness.AIM;
                 case Battery.BLOCKED -> Readiness.BLOCKED;
                 default -> null;
             };

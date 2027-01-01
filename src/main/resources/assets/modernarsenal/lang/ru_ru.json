@@ -1424,5 +1424,11 @@
   "optics.modernarsenal.manager.monitor_settings": "Настройки монитора",
   "item.modernarsenal.binoculars.kind.monitor": "Монитор",
   "modernarsenal.ponder.monitor_map.text_10": "Свяжите бинокль с монитором правой кнопкой: то, на что вы смотрите в него, тоже попадает на карту",
-  "modernarsenal.ponder.monitor_map.text_11": "В окне монитора тащите карту средней кнопкой мыши; щелчок средней кнопкой возвращает вашу машину в середину"
+  "modernarsenal.ponder.monitor_map.text_11": "В окне монитора тащите карту средней кнопкой мыши; щелчок средней кнопкой возвращает вашу машину в середину",
+  "screen.modernarsenal.monitor.wait.aim": "Точка вне углов наведения лафета",
+  "screen.modernarsenal.monitor.state.aim": "вне углов",
+  "screen.modernarsenal.monitor.drive": "Навод",
+  "screen.modernarsenal.monitor.hint.drive": "Поворачивает ли канал свои орудия сам",
+  "modernarsenal.ponder.monitor_map.text_12": "Точка, измеренная привязанным биноклем, видна на карте ромбом с расстоянием",
+  "modernarsenal.ponder.monitor_map.text_13": "В окне цифры заряжают снаряд с этим номером, а клавиша «Навод» у канала не даёт орудиям поворачиваться"
 }

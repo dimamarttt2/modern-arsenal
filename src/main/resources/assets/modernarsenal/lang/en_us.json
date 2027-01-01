@@ -1424,5 +1424,11 @@
   "optics.modernarsenal.manager.monitor_settings": "Monitor settings",
   "item.modernarsenal.binoculars.kind.monitor": "Monitor",
   "modernarsenal.ponder.monitor_map.text_10": "Link binoculars to the monitor with a right-click: what you look at through them is put on its map too",
-  "modernarsenal.ponder.monitor_map.text_11": "In the monitor's window, hold the middle button to drag the map; a middle click brings your vehicle back to the middle"
+  "modernarsenal.ponder.monitor_map.text_11": "In the monitor's window, hold the middle button to drag the map; a middle click brings your vehicle back to the middle",
+  "screen.modernarsenal.monitor.wait.aim": "The point is outside the angles of the mount",
+  "screen.modernarsenal.monitor.state.aim": "out of arc",
+  "screen.modernarsenal.monitor.drive": "Aim",
+  "screen.modernarsenal.monitor.hint.drive": "Whether the channel turns its guns itself",
+  "modernarsenal.ponder.monitor_map.text_12": "A point ranged with linked binoculars shows on the map as a diamond with its distance",
+  "modernarsenal.ponder.monitor_map.text_13": "In the window the digit keys load the round of that number, and the Aim key of a channel stops its guns from turning"
 }

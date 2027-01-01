@@ -111,6 +111,11 @@ final class MonitorScreen extends Screen {
             onClose();
             return true;
         }
+        int number = key - (key >= GLFW.GLFW_KEY_KP_1 ? GLFW.GLFW_KEY_KP_0 : GLFW.GLFW_KEY_0);
+        if (number >= 1 && number <= 9 && (key <= GLFW.GLFW_KEY_9 || key >= GLFW.GLFW_KEY_KP_1) && console.load(number)) {
+            Monitors.click();
+            return true;
+        }
         return super.keyPressed(key, scan, modifiers);
     }
 

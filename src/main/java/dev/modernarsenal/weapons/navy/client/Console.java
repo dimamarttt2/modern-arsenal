@@ -252,9 +252,11 @@ final class Console {
         int high = bar - 1, left = view.arms().stream().mapToInt(a -> 1 + a.weapons().size()).sum();
         for (MonitorView.Arms arms : view.arms()) {
             if (y + bar > end) break;
-            int keys = x + wide, each = Math.min(40, wide / 4);
+            int keys = x + wide, each = Math.min(40, wide / 5);
             if (!arms.busy()) {
                 add(keys -= each, y, each, Component.translatable(KEY + "arm"), arms.armed() ? WARN : DIM, arms.armed(), MonitorAsk.Act.ARM, arms.channel(), "arm");
+                add(keys -= each + 1, y, each, Component.translatable(KEY + "drive"), arms.drives() ? TEXT : WARN, arms.drives(), MonitorAsk.Act.DRIVE,
+                        arms.channel(), "drive");
                 if (arms.several()) {
                     add(keys -= each + 1, y, each, Component.translatable(KEY + "battery"), arms.battery() ? TEXT : DIM, arms.battery(), MonitorAsk.Act.BATTERY,
                             arms.channel(), "battery");
@@ -456,6 +458,17 @@ final class Console {
     }
 
     /** Drags the picture by so much of the glass. */
+    /** Loads the round of this number into the channels whose guns fire, as the key under it does. */
+    boolean load(int number) {
+        boolean asked = false;
+        for (MonitorView.Arms arms : view.arms()) {
+            if (arms.busy() || !arms.armed() && view.arms().size() > 1 || number > loader(arms).boxes().size()) continue;
+            send(new Touch(MonitorAsk.Act.ROUND, arms.channel() * MonitorAsk.WEAPONS + number, "round"));
+            asked = true;
+        }
+        return asked;
+    }
+
     void pan(double dx, double dy) {
         if (scopeR == 0) return;
         double turn = Math.toRadians(scopeHeading), blocks = scopeRange / scopeR;
@@ -562,6 +575,19 @@ final class Console {
             int half = Math.max(1, Math.round(hot.size() * scale / 2));
             g.fill(x - half - 1, y - half - 1, x + half + 1, y + half + 1, BACK);
             g.fill(x - half, y - half, x + half, y + half, colour);
+        }
+        if (view.ground().spotted()) {
+            // what the binoculars ranged: a diamond, kept at the rim when it is past the scale
+            double east = view.ground().spotX() - scopeEast, south = view.ground().spotZ() - scopeSouth;
+            float azimuth = (float) Math.toDegrees(Math.atan2(east, -south)) - heading;
+            double far = Math.min(r, Math.hypot(east, south) / range * r);
+            int x = Scope.x(cx, azimuth, far), y = Scope.y(cy, azimuth, far);
+            for (int i = -4; i <= 4; i++) {
+                int half = 4 - Math.abs(i);
+                g.fill(x - half, y + i, x - half + 1, y + i + 1, FRIEND);
+                g.fill(x + half, y + i, x + half + 1, y + i + 1, FRIEND);
+            }
+            g.drawString(font, distance((float) Math.hypot(view.ground().spotX() - view.ground().x(), view.ground().spotZ() - view.ground().z())), x + 6, y - 12, FRIEND, false);
         }
         if (!view.ground().aimed()) return;
         double east = view.ground().aimX() - scopeEast, south = view.ground().aimZ() - scopeSouth, blocks = Math.hypot(east, south);

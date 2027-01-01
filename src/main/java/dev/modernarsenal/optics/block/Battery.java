@@ -29,7 +29,7 @@ import java.util.Set;
 final class Battery {
 
     /** What the weapon list shows of a gun. */
-    static final byte NONE = 0, LAYING = 1, READY = 2, OUT = 3, BLOCKED = 4;
+    static final byte NONE = 0, LAYING = 1, READY = 2, OUT = 3, BLOCKED = 4, ARC = 5;
 
     private static final double ON_TARGET = Math.toRadians(0.5);
 
@@ -125,8 +125,9 @@ final class Battery {
         boolean steady = module.gazeMode() == GazeMode.STABILIZED;
         double yaw = mount.lay(true, cannon, dir, module.drives() && mount.full, module.rate(LinkType.TURRET_BEARING), steady);
         double pitch = mount.lay(false, cannon, dir, module.drives(), module.rate(LinkType.GUN_BEARING), steady);
-        if (!aim.reaches() || !mount.full && Math.abs(yaw) > ON_TARGET
-                || outside(mount.limits(true), mount.yaw(1), yaw) || outside(mount.limits(false), mount.pitch(1), pitch)) return OUT;
+        if (!aim.reaches()) return OUT;
+        if (!mount.full && Math.abs(yaw) > ON_TARGET
+                || outside(mount.limits(true), mount.yaw(1), yaw) || outside(mount.limits(false), mount.pitch(1), pitch)) return ARC;
         if (Math.abs(yaw) > ON_TARGET || Math.abs(pitch) > ON_TARGET) return LAYING;
         return layer.blocked(level, aim.dir()) ? BLOCKED : READY;
     }

@@ -116,6 +116,7 @@ public final class Binoculars {
         boolean scriptCast = false;
         Vec3 shown = null;
         int reached = 0;
+        List<MonitorBlockEntity> monitors = new ArrayList<>();
         List<BinocularsRangePacket.Gun> guns = new ArrayList<>();
         for (BinocularsLinks.Link link : ticked) {
             ServerLevel level = reach(player, link.pos()).orElse(null);
@@ -151,6 +152,7 @@ public final class Binoculars {
                 }
                 case MONITOR -> {
                     reached++;
+                    if (level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) monitors.add(monitor.main());
                     if (!clear && shown == null) shown = scriptHit(level, player, eye, look);
                     if (far == null) far = FireControl.takeReading();
                 }
@@ -158,6 +160,8 @@ public final class Binoculars {
                 }
             }
         }
+        // whichever link ranged it, the monitors show the point
+        if (far == null) for (MonitorBlockEntity monitor : monitors) monitor.spot(clear ? null : shown);
         if (far != null) {
             far.thenRunAsync(() -> {
                 if (!player.hasDisconnected()) lase(player, eye, look, false);
