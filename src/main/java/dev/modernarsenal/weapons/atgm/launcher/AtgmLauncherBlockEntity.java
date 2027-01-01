@@ -346,17 +346,22 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
      * mount that fired longest ago first. False while empty or reloading between launches.
      */
     public boolean fire() {
+        return fire(null);
+    }
+
+    /** As {@link #fire()}, guided by {@code channel}; null for the nearest one. */
+    public boolean fire(BlockPos channel) {
         if (!(level instanceof ServerLevel server) || server.getGameTime() < nextLaunch) return false;
         List<AtgmLauncherBlockEntity> group = group();
         boolean fired = group.stream().sorted(Comparator.comparingLong(mount -> mount.lastLaunch))
-                .anyMatch(mount -> mount.launch(server));
+                .anyMatch(mount -> mount.launch(server, channel));
         if (!fired) return false;
         for (AtgmLauncherBlockEntity mount : group) mount.nextLaunch = server.getGameTime() + COOLDOWN;
         return true;
     }
 
     /** A missile is loaded and the launch cooldown is over. */
-    boolean ready() {
+    public boolean ready() {
         return level != null && level.getGameTime() >= nextLaunch && loaded() > 0;
     }
 
@@ -386,12 +391,12 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
         return ItemStack.EMPTY;
     }
 
-    private boolean launch(ServerLevel server) {
+    private boolean launch(ServerLevel server, BlockPos channel) {
         for (int i = capacity() - 1; i >= 0; i--) {
             ItemStack missile = items.getStackInSlot(i);
             if (missile.isEmpty()) continue;
             Vec3[] muzzle = muzzle(server, i);
-            Optional<UUID> launched = Atgm.launch(server, muzzle[0], muzzle[1], missile, null, muzzle[2]);
+            Optional<UUID> launched = Atgm.launch(server, muzzle[0], muzzle[1], missile, channel, muzzle[2]);
             if (launched.isEmpty()) return false;
             AtgmScript.launchedFrom(server, launched.get(), groupPositions());
             if (Atgm.typeOf(missile).filter(t -> t.torpedo() != null).isPresent()) airBlast(server, muzzle[0], muzzle[1]);
@@ -426,6 +431,11 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
             // count 0: the offsets are the particle's velocity
             level.sendParticles(kind, at.x, at.y, at.z, 0, v.x, v.y, v.z, 1);
         }
+    }
+
+    /** The way its first tube points in the world. */
+    public Vec3 axis(ServerLevel level) {
+        return muzzle(level, 0)[1].normalize();
     }
 
     void redstone(boolean on) {

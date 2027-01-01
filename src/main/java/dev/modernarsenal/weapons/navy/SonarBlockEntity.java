@@ -47,6 +47,8 @@ public class SonarBlockEntity extends Station {
         Vec3 echo;
         double depth;
         long echoed;
+        /** From the last two echoes, blocks a second. */
+        Vec3 motion = Vec3.ZERO;
 
         private Contact(int id) {
             this.id = id;
@@ -180,9 +182,19 @@ public class SonarBlockEntity extends Station {
 
     private void echo(UUID source, Kind kind, Vec3 mark, Vec3 at) {
         Contact c = hear(source, kind, mark, at, Math.max(0, 1 - mark.distanceTo(at) / PING_RANGE));
+        long since = level.getGameTime() - c.echoed;
+        c.motion = c.echo == null || since <= 0 ? Vec3.ZERO : mark.subtract(c.echo).multiply(1, 0, 1).scale(20.0 / since);
         c.echo = mark;
         c.depth = Water.surface(level, mark) - mark.y;
         c.echoed = level.getGameTime();
+    }
+
+    /** Good enough for a torpedo, not for a shell. */
+    @Override
+    RadarGun.Target held(UUID target) {
+        Contact c = contacts.get(target);
+        if (c == null || c.echo == null) return null;
+        return new RadarGun.Target(c.echo.add(c.motion.scale((level.getGameTime() - c.echoed) / 20.0)), c.motion, false);
     }
 
     private void pingedBy(UUID source, Vec3 from) {

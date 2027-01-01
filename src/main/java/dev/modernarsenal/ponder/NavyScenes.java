@@ -405,6 +405,17 @@ final class NavyScenes {
         scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.GREEN).pointAt(glass).placeNearTarget()
                 .text("Hold the Fire key of the monitor or give its bus input \"fire\" a signal: every gun shoots while it is on target");
         scene.idle(120);
+
+        BlockPos tube = util.grid().at(0, 2, 5);
+        Vec3 side = util.vector().blockSurface(tube, Direction.WEST);
+        scene.world().showSection(util.select().fromTo(0, 1, 5, 0, 2, 5), Direction.DOWN);
+        scene.idle(15);
+        connect(scene, glass, Pointing.DOWN, () -> marks.monitor(new AABB(monitor)));
+        connect(scene, side, Pointing.UP, () -> marks.link(LinkType.CANNON, tube, 1));
+        scene.overlay().showText(110).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("Torpedo tubes and missile launchers are linked the same way, and the monitor guides what they fire. A torpedo needs only an echo of a sonar");
+        scene.idle(120);
+        run(scene, marks::clear);
         scene.markAsFinished();
     }
 

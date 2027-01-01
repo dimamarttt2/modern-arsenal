@@ -196,7 +196,8 @@ final class Console {
         if (view.chosen() != 0 && view.arms() > 0) {
             // without a tracking radar there is no speed, and no lead
             boolean tracked = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.speed() >= 0);
-            Component text = tracked ? Component.translatable(KEY + "ready", view.ready(), view.arms()) : Component.translatable(KEY + "untracked");
+            // an echo will do for a torpedo
+            Component text = tracked || view.ready() > 0 || has(MonitorView.Station.SONAR) ? Component.translatable(KEY + "ready", view.ready(), view.arms()) : Component.translatable(KEY + "untracked");
             g.drawString(font, font.plainSubstrByWidth(text.getString(), wide), x, y, view.ready() > 0 ? FRIEND : DIM, false);
             y += LINE + 2;
         }

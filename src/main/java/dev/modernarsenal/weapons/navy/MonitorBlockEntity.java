@@ -7,6 +7,7 @@ import dev.modernarsenal.offset.OffsetBlockEntity;
 import dev.modernarsenal.optics.block.LinkRemap;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.bus.PortRegistration;
+import dev.modernarsenal.optics.fcs.Guidance;
 import dev.modernarsenal.optics.net.LoaderPacket;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.Sable;
@@ -550,18 +551,23 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         RadarGun.Target target = aimed();
         boolean trigger = triggerHeld || level.getGameTime() < triggerUntil;
         Set<BlockPos> driven = new HashSet<>();
-        for (RadarGun gun : arms.values()) gun.tick(level, operator(), target, trigger, driven);
+        if (target != null && arms.values().stream().anyMatch(gun -> gun.launches(level))) {
+            Guidance.publishTarget(level, worldPosition, target.at(), target.velocity().scale(1 / 20.0));
+        }
+        for (RadarGun gun : arms.values()) gun.tick(level, worldPosition, operator(), target, trigger, driven);
     }
 
     /** The target as a tracking radar has it, else where it was last found: then the guns only turn there. */
     private RadarGun.Target aimed() {
         Contact c = target();
         if (c == null || c.at == null || friends.contains(chosen)) return null;
+        RadarGun.Target known = null;
         for (Station s : shown) {
-            RadarGun.Target held = s instanceof RadarBlockEntity radar && !radar.isRemoved() ? radar.held(chosen) : null;
-            if (held != null) return held;
+            RadarGun.Target held = s.isRemoved() ? null : s.held(chosen);
+            if (held != null && held.tracked()) return held;
+            if (held != null) known = held;
         }
-        return new RadarGun.Target(c.at, Vec3.ZERO, false);
+        return known != null ? known : new RadarGun.Target(c.at, Vec3.ZERO, false);
     }
 
     int ready() {

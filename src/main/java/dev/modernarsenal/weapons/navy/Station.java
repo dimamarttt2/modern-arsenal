@@ -112,6 +112,11 @@ public abstract class Station extends OffsetBlockEntity {
     /** For a monitor: what it sees now. */
     abstract void report(Consumer<MonitorBlockEntity.Contact> out, long now);
 
+    /** Where a target is at this very tick, null when it is not known. */
+    RadarGun.Target held(UUID target) {
+        return null;
+    }
+
     protected boolean sees() {
         return true;
     }

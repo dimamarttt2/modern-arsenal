@@ -11,6 +11,9 @@ import dev.modernarsenal.optics.block.LinkRemap;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.weapons.CoaxFire;
 import dev.modernarsenal.weapons.GunTrigger;
+import dev.modernarsenal.weapons.atgm.Atgm;
+import dev.modernarsenal.weapons.atgm.AtgmType;
+import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
 import dev.modernarsenal.weapons.block.Gun;
 import dev.modernarsenal.weapons.block.GunHost;
 import dev.ryanhcode.sable.Sable;
@@ -34,8 +37,8 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * A gun a monitor lays on its target without a sight: the weapon and the bearings that turn it. A mount and a machine
- * gun with drives turn by themselves. Whoever looks through a channel that drives the same bearings has them.
+ * A gun or a launcher a monitor lays on its target without a sight: the weapon and the bearings that turn it. A mount
+ * and a machine gun with drives turn by themselves; what a launcher fires is guided by the monitor. Whoever looks through a channel that drives the same bearings has them.
  */
 final class RadarGun {
 
@@ -43,6 +46,8 @@ final class RadarGun {
     record Target(Vec3 at, Vec3 velocity, boolean tracked) {}
 
     private static final double ON_TARGET = Math.toRadians(0.5);
+    /** What is guided needs the tube only about the right way: a missile, a torpedo. */
+    private static final double MISSILE_CONE = Math.toRadians(10), TORPEDO_CONE = Math.toRadians(30);
 
     private final Runnable dirty;
     private BlockPos weapon;
@@ -54,6 +59,8 @@ final class RadarGun {
     private double flight;
     private long laid = Long.MIN_VALUE;
     private boolean ready, pulled, holds;
+    /** This pull of the trigger has had its missile. */
+    private boolean spent;
 
     RadarGun(BlockPos weapon, Runnable dirty) {
         this.weapon = weapon.immutable();
@@ -62,12 +69,20 @@ final class RadarGun {
 
     /** Whether the block is a weapon that can be laid so. */
     static boolean accepts(ServerLevel level, BlockPos pos) {
-        return GunHost.at(level, pos).isPresent() || GunTables.known(level, pos) || Ballistics.axis(level, pos) != null
+        return launcher(level, pos) != null || GunHost.at(level, pos).isPresent() || GunTables.known(level, pos) || Ballistics.axis(level, pos) != null
                 || CoaxFire.contraptionAt(level, pos) != null || Ballistics.loaded(level, pos) != null;
     }
 
     static boolean turns(Level level, BlockPos pos) {
         return level.getBlockEntity(pos) instanceof AbstractDynamicMotorBlockEntity;
+    }
+
+    private static AtgmLauncherBlockEntity launcher(Level level, BlockPos pos) {
+        return level.getBlockEntity(pos) instanceof AtgmLauncherBlockEntity launcher ? launcher : null;
+    }
+
+    boolean launches(Level level) {
+        return launcher(level, weapon) != null;
     }
 
     BlockPos weapon() {
@@ -124,12 +139,17 @@ final class RadarGun {
     }
 
     /** One tick; {@code driven} are the bearings another gun of this monitor has laid already. Without a target all is let go. */
-    void tick(ServerLevel level, UUID monitor, Target target, boolean trigger, Set<BlockPos> driven) {
+    void tick(ServerLevel level, BlockPos channel, UUID monitor, Target target, boolean trigger, Set<BlockPos> driven) {
         if (target == null || !level.isLoaded(weapon)) {
             rest(level, monitor);
             return;
         }
         holds = true;
+        AtgmLauncherBlockEntity launcher = launcher(level, weapon);
+        if (launcher != null) {
+            launch(level, launcher, channel, monitor, target, trigger, driven);
+            return;
+        }
         GunLayer now = GunLayer.of(level, weapon);
         if (layer != now) {
             layer = now;
@@ -147,6 +167,23 @@ final class RadarGun {
         boolean fire = trigger && ready;
         lay(level, monitor, axis, dir, target.at, fire, driven);
         fire(level, fire);
+    }
+
+    /** One missile for each pull of the trigger. A torpedo is content with an echo, a missile needs a tracked target. */
+    private void launch(ServerLevel level, AtgmLauncherBlockEntity launcher, BlockPos channel, UUID monitor, Target target, boolean trigger, Set<BlockPos> driven) {
+        AtgmType type = Atgm.typeOf(launcher.next()).orElse(null);
+        boolean torpedo = type != null && type.torpedo() != null;
+        Vec3 from = inWorld(level), way = target.at.subtract(from);
+        if (torpedo) {
+            double ticks = way.length() / type.maxSpeed();
+            way = way.add(target.velocity.scale(ticks / 20)).multiply(1, 0, 1);
+        }
+        Vec3 dir = way.normalize(), axis = launcher.axis(level);
+        ready = type != null && launcher.ready() && (torpedo || target.tracked)
+                && way.length() < type.maxSpeed() * type.lifeTicks() && axis.dot(dir) > Math.cos(torpedo ? TORPEDO_CONE : MISSILE_CONE);
+        lay(level, monitor, axis, dir, target.at, false, driven);
+        if (!trigger) spent = false;
+        else if (ready && !spent) spent = launcher.fire(channel);
     }
 
     private void lay(ServerLevel level, UUID monitor, Vec3 axis, Vec3 dir, Vec3 at, boolean fire, Set<BlockPos> driven) {
@@ -197,7 +234,7 @@ final class RadarGun {
 
     /** Gives the bearings back to their own settings and lets go of the trigger. */
     private void rest(ServerLevel level, UUID monitor) {
-        ready = false;
+        ready = spent = false;
         flight = 0;
         if (!holds) return;
         fire(level, false);

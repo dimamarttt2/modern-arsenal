@@ -58,6 +58,12 @@ public final class Guidance {
         all.put(channel.immutable(), new Entry(weapons, point, null, null, velocity, now));
     }
 
+    /** As {@link #publishLock}, by one that knows how the point moves, blocks a tick. */
+    public static synchronized void publishTarget(ServerLevel level, BlockPos channel, Vec3 point, Vec3 velocity) {
+        CHANNELS.computeIfAbsent(level, l -> new HashMap<>())
+                .put(channel.immutable(), new Entry(List.of(), point, null, null, velocity, level.getGameTime()));
+    }
+
     /** A channel looked through this tick without a lock: missiles ride its line of sight onto the crosshair. */
     public static synchronized void publishBeam(ServerLevel level, BlockPos channel, List<Vec3> weapons, Vec3 eye, Vec3 point) {
         Vec3 look = point.subtract(eye).normalize();

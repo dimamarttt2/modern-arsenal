@@ -130,6 +130,7 @@ public class RadarBlockEntity extends Station {
     }
 
     /** Where a tracked vehicle is at this very tick and how it moves; null when it is not held now. */
+    @Override
     RadarGun.Target held(UUID vehicle) {
         Contact c = tracks() && on() ? contacts.get(vehicle) : null;
         long old = c == null ? 0 : level.getGameTime() - c.moved;
