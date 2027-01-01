@@ -27,7 +27,7 @@ final class Console {
     private static final String KEY = "screen.modernarsenal.monitor.";
     private static final int BACK = 0xFF07110F, PANE = 0xFF0B1A17, EDGE = 0xFF35685A, GRID = 0xFF1D433A, DIM = 0xFF7DA79A, TEXT = 0xFFCDF5E6,
             WARN = 0xFFFF7A5A, FRIEND = 0xFF6BE07A;
-    private static final int LINE = 10, ROW = 21, AUTO = 32, CELL = 58;
+    private static final int LINE = 10, ROW = 21, CELL = 52;
     /** A pane beside the scope from this width, more than one line of words from this height. */
     private static final int PANE_LEAST = 90, WORDS_LEAST = 200;
 
@@ -121,10 +121,14 @@ final class Console {
         int end = high - 2;
         if (pane > 0) {
             g.fill(scope, 0, wide, high, PANE);
-            int y = stations(scope + 4, 4, pane - 8, true);
-            y = keys(scope + 4, y + 2, pane - 8, true);
-            if (open) weapons(g, font, scope + 4, y + 4, pane - 8, high - 4, px, py);
-            else list(g, font, scope + 4, y + 4, pane - 8, high - 4);
+            // the keys keep to the bottom, what is read is above them
+            int first = buttons.size();
+            int y = open ? 0 : stations(scope + 4, 0, pane - 8, true);
+            y = keys(scope + 4, y == 0 ? 0 : y + 2, pane - 8, true);
+            int foot = high - 2 - y;
+            buttons.subList(first, buttons.size()).replaceAll(b -> new Button(b.x, b.y + foot, b.wide, b.high, b.text, b.colour, b.lit, b.touch));
+            if (open) weapons(g, font, scope + 4, 4, pane - 8, foot - 3, px, py);
+            else list(g, font, scope + 4, 4, pane - 8, foot - 3);
         } else {
             int lines = high >= WORDS_LEAST ? 3 : 1;
             int y = end = high - lines * LINE - 2 * bar - 2;
@@ -250,29 +254,30 @@ final class Console {
         if (left > 0) g.drawString(font, Component.translatable(KEY + "more", left), x, end - 8, DIM, false);
     }
 
-    /** Down a column, or in a row; a sonar has a second key, to ping by itself. Returns where they end. */
-    private int stations(int x, int y, int wide, boolean column) {
+    /** In a grid, or in a single row; a sonar has a second key, to ping by itself. Returns where they end. */
+    private int stations(int x, int y, int wide, boolean grid) {
         List<MonitorView.Source> all = view.sources();
-        if (all.isEmpty()) return column ? y : y + bar;
-        int most = column ? 7 : 5;
-        int cells = all.stream().limit(most).mapToInt(s -> s.station() == MonitorView.Station.SONAR ? 2 : 1).sum();
+        if (all.isEmpty()) return grid ? y : y + bar;
+        int most = grid ? 7 : 5;
+        int cells = grid ? Math.max(2, wide / CELL) : all.stream().limit(most).mapToInt(s -> s.station() == MonitorView.Station.SONAR ? 2 : 1).sum();
         int each = wide / cells, cell = 0;
         for (int i = 0; i < Math.min(all.size(), most); i++) {
             MonitorView.Source s = all.get(i);
             String name = s.station().name().toLowerCase(Locale.ROOT);
-            MutableComponent text = Component.translatable(KEY + "station." + name + (column ? "" : ".short"));
+            MutableComponent text = Component.translatable(KEY + "station." + name + ".short");
             if (s.pause() > 0) text.append(" " + (s.pause() + 19) / 20);
-            else if (column && s.fault() != null) text.append(" · ").append(fault(s.fault()));
-            else if (column) text.append(" · ").append(Component.translatable(KEY + (s.station() == MonitorView.Station.SONAR && s.on() ? "ping" : lit(s) ? "on" : "off")));
             boolean sonar = s.station() == MonitorView.Station.SONAR, laser = s.station() == MonitorView.Station.LASER;
-            int left = column ? x : x + cell * each, first = !column ? each - 1 : sonar ? wide - AUTO - 1 : wide;
-            add(left, y, first, text, lit(s) ? TEXT : laser ? DIM : WARN, lit(s), MonitorAsk.Act.STATION, i,
+            if (grid && cell + (sonar ? 2 : 1) > cells) {
+                cell = 0;
+                y += bar;
+            }
+            int left = x + cell * each;
+            add(left, y, each - 1, text, lit(s) ? TEXT : laser ? DIM : WARN, lit(s), MonitorAsk.Act.STATION, i,
                     s.fault() != null ? "fault." + s.fault().name().toLowerCase(Locale.ROOT) : "station." + name);
-            if (sonar) add(left + first + 1, y, column ? AUTO : each - 1, Component.translatable(KEY + "auto"), s.auto() ? TEXT : DIM, s.auto(), MonitorAsk.Act.PINGING, i, "auto");
+            if (sonar) add(left + each, y, each - 1, Component.translatable(KEY + "auto"), s.auto() ? TEXT : DIM, s.auto(), MonitorAsk.Act.PINGING, i, "auto");
             cell += sonar ? 2 : 1;
-            if (column) y += bar;
         }
-        return column ? y : y + bar;
+        return y + bar;
     }
 
     /** Receivers of lasers always see: their key is for turning onto what they see. */
@@ -323,6 +328,12 @@ final class Console {
         if (view.sources().isEmpty()) {
             g.drawWordWrap(font, Component.translatable(KEY + "none.hint"), x, y, wide, DIM);
             return;
+        }
+        for (MonitorView.Source s : view.sources()) {
+            if (s.fault() == null || y + LINE > end) continue;
+            Component line = Component.translatable(KEY + "station." + s.station().name().toLowerCase(Locale.ROOT) + ".short").append(": ").append(fault(s.fault()));
+            g.drawString(font, font.plainSubstrByWidth(line.getString(), wide), x, y, WARN, false);
+            y += LINE;
         }
         if (spared()) {
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "spared").getString(), wide), x, y, WARN, false);
