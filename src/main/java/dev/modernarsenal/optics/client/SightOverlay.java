@@ -472,8 +472,12 @@ public final class SightOverlay {
             case GREEN -> new int[]{0xFF0C3410, 0xFF145218, 0xFF227A28, 0xFF0E3C12};
         };
         SightStyle style = custom != null ? custom.style() : reticle.linked() ? null : SightStyles.get(reticle);
-        if (palette == null && style != null && style.tv()) {
-            for (int i = 0; i < back.length; i++) back[i] = TvView.tone(back[i]);
+        if (palette == null && style != null && style.look().day() != null) {
+            for (int i = 0; i < back.length; i++) back[i] = style.look().day().apply(back[i]);
+        }
+        if (palette != null && style != null && style.look().thermal() != null) {
+            float[] heat = {0.15F, 0.3F, 0.6F, 0.3F};
+            for (int i = 0; i < back.length; i++) back[i] = style.look().heat(heat[i]);
         }
         g.fillGradient(x, y, x + w, y + h / 2, back[0], back[1]);
         g.fillGradient(x, y + h / 2, x + w, y + h, back[2], back[3]);

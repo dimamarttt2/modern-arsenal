@@ -144,6 +144,10 @@ public final class ThermalView {
         chain.setUniform("Rows", (float) (double) SightSession.module(mc.level).map(OpticsModuleBlockEntity::thermalRows)
                 .orElse(OpticsModuleBlockEntity.DEFAULT_THERMAL_ROWS));
         chain.setUniform("Noise", (float) (double) SightSession.module(mc.level).map(OpticsModuleBlockEntity::thermalNoise).orElse(0.0));
+        // the sight file's own colours in place of the palette
+        int[] colors = SightSession.style().look().thermal();
+        chain.setUniform("Stops", colors == null ? 0 : colors.length);
+        for (int i = 0; colors != null && i < colors.length; i++) chain.setUniform("Stop" + i, colors[i]);
         RenderSystem.disableBlend();
         RenderSystem.disableDepthTest();
         RenderSystem.resetTextureMatrix();

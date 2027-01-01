@@ -1,5 +1,6 @@
 package dev.modernarsenal.optics.client;
 
+import dev.modernarsenal.optics.sight.Look;
 import com.mojang.blaze3d.systems.RenderSystem;
 import dev.modernarsenal.ModernArsenal;
 import net.minecraft.client.Minecraft;
@@ -10,7 +11,7 @@ import net.neoforged.neoforge.common.NeoForge;
 
 import java.io.IOException;
 
-/** The day channel of a sight with a TV camera ({@code tv} in its style): black and white, washed out, grainy. */
+/** The day channel of a sight whose file gives it a tone of its own ({@code look.day}, or {@code tv}). */
 public final class TvView {
 
     private static final ResourceLocation CHAIN = ModernArsenal.id("shaders/post/tv.json");
@@ -22,15 +23,8 @@ public final class TvView {
         NeoForge.EVENT_BUS.addListener(TvView::onRender);
     }
 
-    /** A colour as the camera shows it, for the previews: the same lift and gain as the shader's. */
-    public static int tone(int argb) {
-        double lum = 0.2126 * (argb >> 16 & 255) + 0.7152 * (argb >> 8 & 255) + 0.0722 * (argb & 255);
-        int v = (int) Math.min(255, 0.30 * 255 + 0.80 * lum);
-        return 0xFF000000 | v << 16 | v << 8 | v;
-    }
-
     private static boolean active() {
-        return SightSession.active() && !ThermalView.active() && SightSession.style().tv();
+        return SightSession.active() && !ThermalView.active() && SightSession.style().look().day() != null;
     }
 
     private static void onRender(RenderLevelStageEvent event) {
@@ -53,6 +47,13 @@ public final class TvView {
             height = h;
         }
         chain.setUniform("Time", (mc.level.getGameTime() % 24000 + event.getPartialTick().getGameTimeDeltaPartialTick(false)) / 20F);
+        Look.Day day = SightSession.style().look().day();
+        chain.setUniform("Saturation", day.saturation());
+        chain.setUniform("Lift", day.lift());
+        chain.setUniform("Gain", day.gain());
+        chain.setUniform("Tint", day.tint());
+        chain.setUniform("Grain", day.grain());
+        chain.setUniform("Vignette", day.vignette());
         RenderSystem.disableBlend();
         RenderSystem.disableDepthTest();
         RenderSystem.resetTextureMatrix();

@@ -250,11 +250,35 @@ const Sight = (() => {
     line: [['from', 'to'], []], lines: [['lines'], []], path: [['points'], ['closed', 'fill']], box: [['box'], ['fill']], boxes: [['boxes'], []],
     circle: [['at', 'r'], ['fill', 'arc', 'ry']], text: [['at', 'text'], ['size', 'align', 'max_width']], image: [['texture', 'box'], []]
   };
-  const TOP = { name: 0, note: 0, crew: ['gunner', 'commander', 'station'], zoom: 0, smooth_zoom: 0, grows: 0, fixed_width: 0, picture: 0, tv: 0, color: 0, manual_elevation: 0, vars: 0, elements: 0 };
+  const TOP = { name: 0, note: 0, crew: ['gunner', 'commander', 'station'], zoom: 0, smooth_zoom: 0, grows: 0, fixed_width: 0, picture: 0, tv: 0, look: 0, color: 0, manual_elevation: 0, vars: 0, elements: 0 };
   const PLACES = ['reticle', 'screen', 'target', 'lead', 'gaze'];
   const PICTURES = ['full', 'round', 'rounded'];
   const TEXTURE = /^([a-z0-9_.-]+:[a-z0-9_.\/-]+|textures\/[a-z0-9_]+\.png)$/;
   const COLOR = /^(#[0-9a-fA-F]{6}|palette)$/;
+
+  /** {field: [smallest, largest]} of `look.day`; `tint` is a colour besides. */
+  const DAY_LOOK = { saturation: [0, 2], lift: [-1, 1], gain: [0, 4], grain: [0, 1], vignette: [0, 1] };
+
+  function checkLook(look, say) {
+    const object = v => v && typeof v === 'object' && !Array.isArray(v), hex = v => typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v);
+    const fields = (v, path, known) => {
+      if (!object(v)) { say(path, 'must be an object {...}'); return false; }
+      for (const k of Object.keys(v)) if (!known.includes(k)) say(`${path}.${k}`, `unknown field${near(k, known)}`);
+      return true;
+    };
+    if (!fields(look, 'look', ['day', 'thermal'])) return;
+    if (look.day !== undefined && fields(look.day, 'look.day', [...Object.keys(DAY_LOOK), 'tint'])) {
+      for (const [k, [min, max]] of Object.entries(DAY_LOOK)) {
+        const v = look.day[k];
+        if (v !== undefined && !(typeof v === 'number' && v >= min && v <= max)) say(`look.day.${k}`, `must be a number from ${min} to ${max}`);
+      }
+      if (look.day.tint !== undefined && !hex(look.day.tint)) say('look.day.tint', 'must look like "#RRGGBB"');
+    }
+    if (look.thermal !== undefined && fields(look.thermal, 'look.thermal', ['colors'])) {
+      const c = look.thermal.colors;
+      if (!Array.isArray(c) || c.length < 2 || c.length > 8 || !c.every(hex)) say('look.thermal.colors', 'must be 2 to 8 colours "#RRGGBB", from cold to hot');
+    }
+  }
 
   /** Problems of a sight as [{path, text}], for the one who wrote it. */
   function check(spec) {
@@ -266,6 +290,7 @@ const Sight = (() => {
     if (spec.crew !== undefined && !TOP.crew.includes(spec.crew)) say('crew', `must be one of ${TOP.crew.join(', ')}`);
     if (spec.picture !== undefined && typeof spec.picture !== 'number' && !PICTURES.includes(spec.picture) && !TEXTURE.test(spec.picture)) say('picture', `must be ${PICTURES.map(p => `"${p}"`).join(', ')} or width/height such as 1.333`);
     if (spec.color !== undefined && !COLOR.test(spec.color)) say('color', 'must look like "#RRGGBB" or "palette"');
+    if (spec.look !== undefined) checkLook(spec.look, say);
     const known = new Set(Object.keys(DATA));
     const formula = (path, v, extra, wanted) => {
       if (typeof v === 'number') { if (!Number.isFinite(v)) say(path, 'is not a number'); return; }

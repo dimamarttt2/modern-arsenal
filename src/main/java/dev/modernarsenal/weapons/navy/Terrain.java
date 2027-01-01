@@ -5,6 +5,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -42,8 +43,8 @@ final class Terrain extends SavedData {
     static final int TILE = 1 << SIDE;
     /** What has seen a cell, and whether it is warm. */
     static final int DAY = 1, THERMAL = 2, HOT = 4;
-    /** How it looked to whoever saw it last: the thermal palette, two bits from {@code PALETTE}; a television day channel. */
-    static final int PALETTE = 3, TELEVISION = 32;
+    /** Sights a map tells apart by their looks; 0 is the usual one. */
+    private static final int MOST_LOOKS = 256;
     private static final int MOST = 16384, STEP = 1 << CELL;
     /** Half the sector a channel maps, as a cosine: wider than its sight, as a survey camera's. */
     private static final double CONE = Math.cos(Math.toRadians(35));
@@ -51,8 +52,11 @@ final class Terrain extends SavedData {
     private static final int PLACES = 4096, READS = 64;
     private static final double NEAR = 32;
 
-    /** A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both, {@code look} the rest of a cell's flags. */
-    record Camera(Vec3 eye, Vec3 way, int sight, int look) {
+    /**
+     * A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both. {@code day} and {@code heat}
+     * are the keys of its sights' looks, empty for the usual ones; {@code toned}: its day picture is not in true colours.
+     */
+    record Camera(Vec3 eye, Vec3 way, int sight, String day, String heat, boolean toned) {
 
         boolean sees(double x, double z) {
             double dx = x - eye.x, dz = z - eye.z;
@@ -61,19 +65,33 @@ final class Terrain extends SavedData {
             return dx * way.x + dz * way.z >= CONE * Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z));
         }
 
+        private boolean faces(double x, double z) {
+            return ahead(x, z) >= CONE;
+        }
+
         /** The cosine of the angle from where it looks to a point. */
         private double ahead(double x, double z) {
             double dx = x - eye.x, dz = z - eye.z;
             return (dx * way.x + dz * way.z) / Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z) + 1e-9);
         }
 
-        /** Of those with this sight that see a point, the one looking most straight at it; null for none. */
+        /**
+         * Whose picture of a point is drawn, for {@link #DAY} or {@link #THERMAL}; null for none. One that looks there
+         * goes before one that only has it under its feet; then true colours before toned ones, a thermal imager before
+         * the thermal half of a dual channel; then the first in the list.
+         */
         static Camera best(List<Camera> cameras, int sight, double x, double z) {
             Camera best = null;
             for (Camera c : cameras) {
-                if ((c.sight & sight) != 0 && c.sees(x, z) && (best == null || c.ahead(x, z) > best.ahead(x, z))) best = c;
+                if ((c.sight & sight) == 0 || !c.sees(x, z)) continue;
+                if (best == null || c.faces(x, z) && !best.faces(x, z)
+                        || c.faces(x, z) == best.faces(x, z) && (best.faces(x, z) ? c.rank(sight) > best.rank(sight) : c.ahead(x, z) > best.ahead(x, z))) best = c;
             }
             return best;
+        }
+
+        private int rank(int of) {
+            return (of == DAY ? !toned : sight == THERMAL) ? 1 : 0;
         }
     }
 
@@ -90,6 +108,8 @@ final class Terrain extends SavedData {
     private static final class Tile {
 
         private final byte[] colours = new byte[TILE * TILE], flags = new byte[TILE * TILE];
+        /** The looks that saw each cell, places in {@link Terrain#looks}. */
+        private final byte[] day = new byte[TILE * TILE], heat = new byte[TILE * TILE];
         private final short[] heights = new short[TILE * TILE];
         private int change;
     }
@@ -97,6 +117,7 @@ final class Terrain extends SavedData {
     /** By the last change, the latest at the end. */
     private final LinkedHashMap<Long, Tile> tiles = new LinkedHashMap<>();
     private int changes;
+    private final List<String> looks = new ArrayList<>(List.of(""));
     /** The square of chunks around the first camera gone round now, and the place on it. */
     private int ring, place = -1;
     /** Chunks asked of the save, and how many of them have not answered. */
@@ -109,6 +130,9 @@ final class Terrain extends SavedData {
 
     private static Terrain load(CompoundTag tag) {
         Terrain terrain = new Terrain();
+        for (Tag look : tag.getList("looks", Tag.TAG_STRING)) {
+            if (!look.getAsString().isEmpty()) terrain.looks.add(look.getAsString());
+        }
         for (Tag entry : tag.getList("tiles", Tag.TAG_COMPOUND)) {
             CompoundTag saved = (CompoundTag) entry;
             byte[] colours = saved.getByteArray("colours"), flags = saved.getByteArray("flags"), heights = saved.getByteArray("heights");
@@ -117,6 +141,9 @@ final class Terrain extends SavedData {
             System.arraycopy(colours, 0, tile.colours, 0, colours.length);
             System.arraycopy(flags, 0, tile.flags, 0, flags.length);
             ByteBuffer.wrap(heights).asShortBuffer().get(tile.heights);
+            byte[] day = saved.getByteArray("day"), heat = saved.getByteArray("heat");
+            if (day.length == TILE * TILE) System.arraycopy(day, 0, tile.day, 0, day.length);
+            if (heat.length == TILE * TILE) System.arraycopy(heat, 0, tile.heat, 0, heat.length);
             tile.change = ++terrain.changes;
             terrain.tiles.put(saved.getLong("at"), tile);
         }
@@ -135,9 +162,14 @@ final class Terrain extends SavedData {
             ByteBuffer heights = ByteBuffer.allocate(2 * TILE * TILE);
             heights.asShortBuffer().put(tile.heights);
             saved.putByteArray("heights", heights.array());
+            saved.putByteArray("day", tile.day.clone());
+            saved.putByteArray("heat", tile.heat.clone());
             list.add(saved);
         });
         tag.put("tiles", list);
+        ListTag keys = new ListTag();
+        looks.forEach(key -> keys.add(StringTag.valueOf(key)));
+        tag.put("looks", keys);
         return tag;
     }
 
@@ -257,7 +289,8 @@ final class Terrain extends SavedData {
         Camera day = Camera.best(cameras, DAY, chunkX * 16 + 8, chunkZ * 16 + 8);
         Camera thermal = Camera.best(cameras, THERMAL, chunkX * 16 + 8, chunkZ * 16 + 8);
         if (day == null && thermal == null) return;
-        int seen = (day == null ? 0 : DAY | day.look & TELEVISION) | (thermal == null ? 0 : THERMAL | thermal.look & 3 << PALETTE);
+        int seen = (day == null ? 0 : DAY) | (thermal == null ? 0 : THERMAL);
+        byte dayLook = look(day == null ? "" : day.day), heatLook = look(thermal == null ? "" : thermal.heat);
         for (int dx = 0; dx < 16; dx += STEP) for (int dz = 0; dz < 16; dz += STEP) {
             int x = chunkX * 16 + dx, z = chunkZ * 16 + dz;
             int sight = seen;
@@ -275,7 +308,7 @@ final class Terrain extends SavedData {
             }
             if (state.getLightEmission() >= 7) sight |= HOT;
             put(x >> CELL, z >> CELL, colour.getPackedId(rise > 0 ? MapColor.Brightness.HIGH : rise < 0 ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL),
-                    (short) y, sight);
+                    (short) y, sight, dayLook, heatLook);
         }
     }
 
@@ -283,18 +316,30 @@ final class Terrain extends SavedData {
         return (z & TILE - 1) << SIDE | x & TILE - 1;
     }
 
-    private void put(int x, int z, byte colour, short height, int flags) {
+    private byte look(String key) {
+        int at = looks.indexOf(key);
+        if (at < 0 && looks.size() < MOST_LOOKS) {
+            at = looks.size();
+            looks.add(key);
+            setDirty();
+        }
+        return (byte) Math.max(0, at);
+    }
+
+    private void put(int x, int z, byte colour, short height, int flags, byte day, byte heat) {
         long key = ChunkPos.asLong(x >> SIDE, z >> SIDE);
         Tile tile = tiles.get(key);
         int at = index(x, z);
         if (tile != null) {
             if (tile.heights[at] != height) setDirty();
             tile.heights[at] = height;
-            if (tile.colours[at] == colour && tile.flags[at] == flags) return;
+            if (tile.colours[at] == colour && tile.flags[at] == flags && tile.day[at] == day && tile.heat[at] == heat) return;
             if (tile.change != changes) tiles.remove(key);
         } else tile = new Tile();
         tile.colours[at] = colour;
         tile.flags[at] = (byte) flags;
+        tile.day[at] = day;
+        tile.heat[at] = heat;
         tile.heights[at] = height;
         // the last one changed again keeps its place, but is news all the same
         tile.change = ++changes;
@@ -324,7 +369,8 @@ final class Terrain extends SavedData {
         }
         Collections.reverse(fresh);
         List<Map.Entry<Long, Tile>> sent = fresh.subList(0, Math.min(most, fresh.size()));
-        return new MonitorTerrain(monitor, sent.isEmpty() ? changes : sent.getLast().getValue().change, sent.stream().map(e -> new MonitorTerrain.Tile(
-                e.getKey(), Arrays.copyOf(e.getValue().colours, TILE * TILE), Arrays.copyOf(e.getValue().flags, TILE * TILE))).toList());
+        return new MonitorTerrain(monitor, sent.isEmpty() ? changes : sent.getLast().getValue().change, List.copyOf(looks), sent.stream().map(e -> new MonitorTerrain.Tile(
+                e.getKey(), Arrays.copyOf(e.getValue().colours, TILE * TILE), Arrays.copyOf(e.getValue().flags, TILE * TILE),
+                Arrays.copyOf(e.getValue().day, TILE * TILE), Arrays.copyOf(e.getValue().heat, TILE * TILE))).toList());
     }
 }

@@ -90,6 +90,15 @@
             "values": [
                 320.0
             ]
-        }
+        },
+        { "name": "Stops", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Stop0", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Stop1", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Stop2", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Stop3", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Stop4", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Stop5", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Stop6", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Stop7", "type": "float", "count": 1, "values": [ 0.0 ] }
     ]
 }

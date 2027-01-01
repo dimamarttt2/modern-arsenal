@@ -8,6 +8,16 @@ uniform sampler2D GainSampler;
 uniform float Time;
 uniform float Palette;
 uniform float Rows;
+/** A sight file's own colours from cold to hot, each 0xRRGGBB; with no Stops the Palette is used. */
+uniform float Stops;
+uniform float Stop0;
+uniform float Stop1;
+uniform float Stop2;
+uniform float Stop3;
+uniform float Stop4;
+uniform float Stop5;
+uniform float Stop6;
+uniform float Stop7;
 /** The sensor's noise, 0 to 1: grain on every screen pixel and flicker along the lines, new each frame. */
 uniform float Noise;
 
@@ -31,6 +41,17 @@ vec3 ironbow(float t) {
     c = mix(c, vec3(0.85, 0.1, 0.2), smoothstep(0.25, 0.55, t));
     c = mix(c, vec3(1.0, 0.6, 0.0), smoothstep(0.5, 0.8, t));
     return mix(c, vec3(1.0, 1.0, 0.85), smoothstep(0.8, 1.0, t));
+}
+
+vec3 unpack(float c) {
+    return vec3(floor(c / 65536.0), floor(mod(c / 256.0, 256.0)), mod(c, 256.0)) / 255.0;
+}
+
+vec3 gradient(float t) {
+    float stops[8] = float[8](Stop0, Stop1, Stop2, Stop3, Stop4, Stop5, Stop6, Stop7);
+    float at = t * (Stops - 1.0);
+    int low = int(min(at, Stops - 2.0));
+    return mix(unpack(stops[low]), unpack(stops[low + 1]), at - float(low));
 }
 
 // 1st/2nd generation: a scanning sensor on a green phosphor screen, its lines visible
@@ -73,7 +94,7 @@ void main() {
     float t = clamp((heat - lo) / (hi - lo), 0.0, 1.0);
     t = clamp(t + (noise(pixel) - 0.5) * 0.05 + sensorNoise(), 0.0, 1.0);
 
-    vec3 color = Palette < 0.5 ? vec3(WHITE_FLOOR + (1.0 - WHITE_FLOOR) * pow(t, WHITE_GAMMA))
+    vec3 color = Stops > 1.5 ? gradient(t) : Palette < 0.5 ? vec3(WHITE_FLOOR + (1.0 - WHITE_FLOOR) * pow(t, WHITE_GAMMA))
             : Palette < 1.5 ? ironbow(t) : phosphor(t);
     fragColor = vec4(color, 1.0);
 }

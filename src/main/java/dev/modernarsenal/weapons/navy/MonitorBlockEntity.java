@@ -7,6 +7,7 @@ import dev.modernarsenal.optics.block.LinkType;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.Readiness;
 import dev.modernarsenal.optics.block.SightBlockEntity;
+import dev.modernarsenal.optics.SightKeys;
 import dev.modernarsenal.optics.bus.PortRegistration;
 import dev.modernarsenal.optics.laser.LaserReceiverBlockEntity;
 import dev.modernarsenal.optics.laser.Lasers;
@@ -415,7 +416,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         scouts.entrySet().removeIf(s -> s.getKey().isRemoved() || level.getGameTime() - s.getValue().at() > SCOUT_TICKS);
         // binoculars go first: the map grows around whoever looks
         List<Terrain.Camera> cameras = new ArrayList<>();
-        scouts.forEach((player, scout) -> cameras.add(new Terrain.Camera(player.getEyePosition(), scout.look(), Terrain.DAY, 0)));
+        scouts.forEach((player, scout) -> cameras.add(new Terrain.Camera(player.getEyePosition(), scout.look(), Terrain.DAY, "", "", false)));
         cameras.addAll(cameras());
         boolean watched = !told.isEmpty() || !scouts.isEmpty();
         if (!cameras.isEmpty()) terrain(level).look(level, cameras, watched ? CHUNKS : CHUNKS_UNSEEN, MAConfig.MAP_RANGE.get(), watched);
@@ -433,7 +434,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private List<Terrain.Camera> cameras() {
         return channels().map(c -> new Terrain.Camera(c.eyeInWorld(), c.lookInWorld(),
                 (c.thermalOnly() ? 0 : Terrain.DAY) | (c.hasThermal() ? Terrain.THERMAL : 0),
-                (c.thermalPalette().ordinal() << Terrain.PALETTE) | (c.reticle(false).television() ? Terrain.TELEVISION : 0))).toList();
+                c.thermalOnly() ? "" : SightKeys.of(c, false), c.hasThermal() ? SightKeys.of(c, true) : "",
+                !c.thermalOnly() && c.reticle(false).television())).toList();
     }
 
     /** Living things and vehicles before the thermal channels. */
@@ -470,7 +472,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     }
 
     private static MonitorView.Ground.Hot hot(Terrain.Camera by, Vec3 centre, Vec3 at, float size, int dot, short[] shape) {
-        return new MonitorView.Ground.Hot((float) (at.x - centre.x), (float) (at.z - centre.z), size, by.look() >> Terrain.PALETTE & 3, dot, shape);
+        return new MonitorView.Ground.Hot((float) (at.x - centre.x), (float) (at.z - centre.z), size, by.heat(), dot, shape);
     }
 
     double azimuth(Contact c) {

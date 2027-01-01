@@ -573,7 +573,7 @@ final class Console {
             int x = Scope.x(ox, azimuth, far), y = Scope.y(oy, azimuth, far);
             if (!within(x, y, cx, cy, r)) continue;
             float scale = r / range;
-            int colour = Ground.heat(ThermalPalette.of(hot.palette()), 0.95f);
+            int colour = Ground.warm(hot.look(), 0.95f);
             if (hot.shape().length > 0 && hot.size() * scale >= LEAST_SHAPE) {
                 // what the imager sees of it, pixel by pixel: no sign in its place
                 g.pose().pushPose();

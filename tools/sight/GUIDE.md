@@ -104,10 +104,37 @@ If you were not told the magnifications or the vehicle, take those of the real s
 | fixed_width | no | with "grows": strokes keep their width while the figure grows |
 | picture | no | "round" eyepiece, "rounded" screen, "full" (usual), or a number: width / height of a picture between black sides, e.g. 1.333. Or "textures/<name>.png" laid over the view |
 | color | no | colour of figures that have none: "#RRGGBB", or "palette": the line colour of the picture, black in the day one. Black follows the thermal palette by itself; write a colour only where the real sight shows one |
-| tv | no | true: the day picture is a black and white TV camera |
+| tv | no | true: the day picture is a black and white TV camera. A short form of a `look.day`, see below |
+| look | no | how the sight tones the picture itself and gives its thermal its own colours, see "The picture's look" below |
 | manual_elevation | no | true: no laying computer. The gun stays parallel to the line of sight and the gunner lays a sinking mark on the target (TPD-K1) |
 | vars | no | {"name": "formula"} values used by many figures. A later one may use earlier ones |
 | note | no | words for people |
+
+### The picture's look
+
+`look` colours what is seen THROUGH the sight, not its figures. A monitor's map paints what this sight has seen the same way. Both parts are optional.
+
+```json
+"look": {
+  "day": { "saturation": 0.0, "lift": 0.30, "gain": 0.80, "tint": "#FF9090", "grain": 0.03, "vignette": 0.35 },
+  "thermal": { "colors": ["#000000", "#601000", "#FF4020", "#FFE0C0"] }
+}
+```
+
+Each colour of the day picture becomes `tint × (lift + gain × mix(grey, colour, saturation))`.
+
+| look.day | from..to | usual | meaning |
+|---|---|---|---|
+| saturation | 0..2 | 1 | 0: black and white, 1: as it is |
+| lift | -1..1 | 0 | added brightness: dark places turn grey, a washed out camera |
+| gain | 0..4 | 1 | contrast |
+| tint | "#RRGGBB" | "#FFFFFF" | the picture is multiplied by it: "#FF9090" reddens, "#90FF90" greens |
+| grain | 0..1 | 0 | noise |
+| vignette | 0..1 | 0 | darker corners |
+
+`"tv": true` is the same as `"day": {"saturation": 0, "lift": 0.3, "gain": 0.8, "grain": 0.03, "vignette": 0.35}`.
+
+`look.thermal.colors`: 2 to 8 colours from cold to hot, spread evenly. They replace the palette the player picks with a key. Without `thermal` the game's white hot, ironbow and green stay. Write `look` only when the sight really looks so, or when you are asked to.
 
 ## 4. Figures
 

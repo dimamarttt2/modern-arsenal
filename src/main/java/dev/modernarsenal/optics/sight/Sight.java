@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  * @param mgScales  and of the machine gun's
  */
 public record Sight(Map<String, String> names, String crew, List<Double> zoom, boolean smooth, boolean grows, boolean fixedWidth,
-                    String picture, boolean tv, int color, boolean manual, Map<String, Formula> vars, List<Element> elements,
+                    String picture, Look look, int color, boolean manual, Map<String, Formula> vars, List<Element> elements,
                     boolean gunScales, boolean mgScales) {
 
     /** The eyepiece's apparent field, degrees: a magnification m shows the world 2·atan(tan(field/2)/m) high. */
@@ -45,7 +45,7 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
     private static final int MAX_FIGURES = 20000;
     /** So many lines that do not change are drawn together. */
     private static final int BULK = 200;
-    private static final Set<String> TOP = Set.of("name", "note", "crew", "zoom", "smooth_zoom", "grows", "fixed_width", "picture", "tv",
+    private static final Set<String> TOP = Set.of("name", "note", "crew", "zoom", "smooth_zoom", "grows", "fixed_width", "picture", "tv", "look",
             "color", "manual_elevation", "vars", "elements");
     private static final Set<String> PLACES = Set.of("reticle", "screen", "target", "lead", "gaze");
     private static final Pattern HOLE = Pattern.compile("\\{([^{}]*)}"), FORMAT = Pattern.compile("(.*):\\s*(\\+?0\\d*(?:\\.0+)?)", Pattern.DOTALL);
@@ -379,7 +379,7 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
             for (String n : uses.names()) if (!SightData.NAMES.contains(n) && !own.contains(n)) throw new IllegalArgumentException("no value \"" + n + "\"");
             Set<String> f = uses.functions();
             return new Sight(Map.copyOf(names), o.has("crew") ? o.get("crew").getAsString() : "gunner", List.copyOf(zoom), flag(o, "smooth_zoom"),
-                    flag(o, "grows"), flag(o, "fixed_width"), o.has("picture") ? o.get("picture").getAsString() : "full", flag(o, "tv"), color,
+                    flag(o, "grows"), flag(o, "fixed_width"), o.has("picture") ? o.get("picture").getAsString() : "full", Look.parse(o), color,
                     flag(o, "manual_elevation"), vars, List.copyOf(elements), f.contains("drop") || f.contains("side") || f.contains("drop_of") || f.contains("side_of") || f.contains("time") || f.contains("lead"),
                     f.contains("mg_drop") || f.contains("mg_side"));
         }

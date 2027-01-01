@@ -1,5 +1,6 @@
 package dev.modernarsenal.optics.client;
 
+import dev.modernarsenal.optics.sight.Look;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -19,7 +20,7 @@ import java.util.List;
  * @param continuous  the wheel zooms smoothly from the first step's magnification to the last one's
  * @param angular     the reticle grows with the magnification, as one in the front focal plane
  * @param fixedWidth  strokes and circles of an angular reticle keep their width, as a drawn (electronic) one
- * @param tv          the day channel is a TV camera: black and white, washed out ({@link TvView})
+ * @param look        what the file makes of the picture: the day channel's tone ({@link TvView}), a thermal palette of its own
  * @param osd         a thermal camera's black strip at the bottom: date, time and three level bars
  * @param dial        a range scale on a disc that turns the range under a fixed index
  * @param ladders     range marks from the flights of what is loaded
@@ -28,7 +29,7 @@ import java.util.List;
  * @param stadia      a rangefinder scale by the height of the target
  */
 public record SightStyle(@Nullable ResourceLocation vignette, float frameAspect, Hud hud, Readout readout,
-                         boolean continuous, boolean angular, boolean fixedWidth, boolean tv, boolean osd, List<Step> steps, @Nullable Dial dial,
+                         boolean continuous, boolean angular, boolean fixedWidth, Look look, boolean osd, List<Step> steps, @Nullable Dial dial,
                          List<Ladder> ladders, @Nullable RangeLine rangeLine, @Nullable Lead lead, @Nullable Stadia stadia) {
 
     /** The eyepiece's apparent field, degrees: a magnification m shows the world 2·atan(tan(field/2)/m) high. */
@@ -112,7 +113,7 @@ public record SightStyle(@Nullable ResourceLocation vignette, float frameAspect,
      */
     public record Label(float[] box, String text, float size, int color, int fill, boolean ready) {}
 
-    public static final SightStyle FALLBACK = new SightStyle(null, 0, Hud.NONE, new Readout(0, 1, -1), false, false, false, false, false,
+    public static final SightStyle FALLBACK = new SightStyle(null, 0, Hud.NONE, new Readout(0, 1, -1), false, false, false, Look.NONE, false,
             List.of(new Step(4, 0, true, 1, -1, null, List.of(new float[]{-150, -1, 150, 1}, new float[]{-1, -80, 1, 80}),
                     List.of(), List.of(), null, List.of(), List.of(), 0)), null, List.of(), null, null, null);
 
@@ -161,7 +162,7 @@ public record SightStyle(@Nullable ResourceLocation vignette, float frameAspect,
                 GsonHelper.getAsFloat(json, "frame_aspect", 0),
                 Hud.valueOf(GsonHelper.getAsString(json, "hud", "none").toUpperCase()), readout,
                 GsonHelper.getAsBoolean(json, "continuous", false), GsonHelper.getAsBoolean(json, "angular", false),
-                GsonHelper.getAsBoolean(json, "fixed_width", false), GsonHelper.getAsBoolean(json, "tv", false),
+                GsonHelper.getAsBoolean(json, "fixed_width", false), Look.parse(json),
                 GsonHelper.getAsBoolean(json, "osd", false), List.copyOf(steps), dial(json), ladders(json),
                 rangeLine(json), lead(json), stadia(json));
     }

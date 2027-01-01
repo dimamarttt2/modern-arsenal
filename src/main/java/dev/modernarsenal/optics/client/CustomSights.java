@@ -330,7 +330,7 @@ final class CustomSights {
             // a named picture
         }
         return new SightStyle(vignette, aspect, SightStyle.Hud.NONE, new SightStyle.Readout(0, 1, -1), sight.smooth(), false, false,
-                sight.tv(), false, steps, null, java.util.List.of(), null, null, null);
+                sight.look(), false, steps, null, java.util.List.of(), null, null, null);
     }
 
     private CustomSights() {}

@@ -9,7 +9,9 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.weapons.navy.MonitorTerrain;
-import dev.modernarsenal.optics.client.TvView;
+import dev.modernarsenal.optics.SightKeys;
+import dev.modernarsenal.optics.client.SightLooks;
+import dev.modernarsenal.optics.sight.Look;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -18,6 +20,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.material.MapColor;
 import org.joml.Matrix4f;
 
+import java.util.List;
 import java.util.LinkedHashMap;
 
 /**
@@ -28,7 +31,7 @@ import java.util.LinkedHashMap;
 final class Ground {
 
     private static final int MOST = 16384, PIXELS = 512, EDGES = 72, MASK = (1 << MonitorTerrain.SIDE) - 1;
-    private static final long REDRAW = 250;
+    private static final long REDRAW = 250, WAIT = 2000;
     /** The map reaches this much past the scope, to last while the vehicle moves; a scale this much smaller calls for a finer one. */
     private static final double MARGIN = 1.2, LOOSE = 1.7;
     /** A little dimmed, for the marks to stand out; no cast of its own, the colours are the channel's. */
@@ -40,9 +43,36 @@ final class Ground {
     private long drawn;
     /** What the map covers: its middle and half its side, blocks. */
     private double midX, midZ, half;
+    private List<String> looks = List.of();
+    /** Of the looks as this painting finds them; one is still being read, so paint again. */
+    private Shade[] day = new Shade[0], heat = new Shade[0];
+    private boolean waiting;
 
-    void take(Iterable<MonitorTerrain.Tile> news) {
-        for (MonitorTerrain.Tile tile : news) {
+    /** One look ready for use: a day tone, null for true colours; a sight's own thermal colours, or the palette. */
+    private record Shade(Look.Day tone, Look own, ThermalPalette palette) {
+
+        static Shade of(String key, boolean thermal, boolean[] waiting) {
+            Look look = SightLooks.of(key, thermal);
+            if (look == null) {
+                waiting[0] = true;
+                look = Look.NONE;
+            }
+            return new Shade(look.day(), look.thermal() == null ? null : look, SightKeys.palette(key));
+        }
+
+        int warmth(float t) {
+            return own != null ? own.heat(t) : Ground.heat(palette, t);
+        }
+    }
+
+    /** The colour a thermal channel of this look gives so much warmth. */
+    static int warm(String look, float warmth) {
+        return Shade.of(look, true, new boolean[1]).warmth(warmth);
+    }
+
+    void take(MonitorTerrain news) {
+        looks = news.looks();
+        for (MonitorTerrain.Tile tile : news.tiles()) {
             tiles.remove(tile.at());
             tiles.put(tile.at(), tile);
             if (tiles.size() > MOST) tiles.pollFirstEntry();
@@ -93,7 +123,7 @@ final class Ground {
         if (tiles.isEmpty()) return;
         long now = System.currentTimeMillis();
         boolean off = Math.max(Math.abs(x - midX), Math.abs(z - midZ)) + range > half;
-        if (texture == null || off || (fresh || half > range * MARGIN * LOOSE) && now - drawn > REDRAW) {
+        if (texture == null || off || (fresh || half > range * MARGIN * LOOSE) && now - drawn > REDRAW || waiting && now - drawn > WAIT) {
             midX = x;
             midZ = z;
             half = range * MARGIN;
@@ -123,6 +153,10 @@ final class Ground {
     private void paint() {
         if (texture == null) texture = new DynamicTexture(PIXELS, PIXELS, false);
         NativeImage image = texture.getPixels();
+        boolean[] unread = new boolean[1];
+        day = looks.stream().map(key -> Shade.of(key, false, unread)).toArray(Shade[]::new);
+        heat = looks.stream().map(key -> Shade.of(key, true, unread)).toArray(Shade[]::new);
+        waiting = unread[0];
         double step = 2 * half / PIXELS;
         for (int j = 0; j < PIXELS; j++) {
             int z = Mth.floor(midZ - half + (j + 0.5) * step) >> MonitorTerrain.CELL;
@@ -151,17 +185,28 @@ final class Ground {
     /** As the image wants it: ABGR. */
     private int pixel(MonitorTerrain.Tile tile, int cell, float grain) {
         if (tile.colours()[cell] == 0) return 0;
-        int day = MapColor.getColorFromPackedId(tile.colours()[cell]), flags = tile.flags()[cell];
+        int colour = MapColor.getColorFromPackedId(tile.colours()[cell]), flags = tile.flags()[cell];
         boolean hot = (flags & MonitorTerrain.HOT) != 0, thermal = (flags & MonitorTerrain.THERMAL) != 0;
         if (!thermal || (flags & MonitorTerrain.DAY) != 0 && !hot) {
-            if ((flags & MonitorTerrain.TELEVISION) == 0) return day;
-            int v = TvView.tone(swap(day)) & 0xFF;
-            v = Mth.clamp(v + Math.round(grain * 8), 0, 255);
-            return day & 0xFF000000 | v << 16 | v << 8 | v;
+            Shade shade = shade(day, tile.day()[cell]);
+            if (shade == null || shade.tone() == null) return colour;
+            return swap(grained(shade.tone().apply(swap(colour)), grain * shade.tone().grain() * 255));
         }
         // without heat of its own the land shows how it took up the sun's: by how light it is
-        float warmth = hot ? 0.95f : 0.1f + 0.5f * ((day & 0xFF) * 3 + (day >> 8 & 0xFF) * 6 + (day >> 16 & 0xFF)) / 2550 + grain * 0.05f;
-        return swap(heat(ThermalPalette.of(flags >> MonitorTerrain.PALETTE & 3), warmth));
+        float warmth = hot ? 0.95f : 0.1f + 0.5f * ((colour & 0xFF) * 3 + (colour >> 8 & 0xFF) * 6 + (colour >> 16 & 0xFF)) / 2550 + grain * 0.05f;
+        Shade shade = shade(heat, tile.heat()[cell]);
+        return swap(shade == null ? heat(ThermalPalette.WHITE_HOT, warmth) : shade.warmth(warmth));
+    }
+
+    private static Shade shade(Shade[] of, byte look) {
+        int at = look & 0xFF;
+        return at < of.length ? of[at] : null;
+    }
+
+    private static int grained(int argb, float by) {
+        int out = argb & 0xFF000000;
+        for (int shift = 0; shift <= 16; shift += 8) out |= Mth.clamp((argb >> shift & 0xFF) + Math.round(by), 0, 255) << shift;
+        return out;
     }
 
     /** ARGB to ABGR and back. */

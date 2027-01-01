@@ -63,6 +63,12 @@
             "values": [
                 0.0
             ]
-        }
+        },
+        { "name": "Saturation", "type": "float", "count": 1, "values": [ 0.0 ] },
+        { "name": "Lift", "type": "float", "count": 1, "values": [ 0.3 ] },
+        { "name": "Gain", "type": "float", "count": 1, "values": [ 0.8 ] },
+        { "name": "Tint", "type": "float", "count": 1, "values": [ 16777215.0 ] },
+        { "name": "Grain", "type": "float", "count": 1, "values": [ 0.03 ] },
+        { "name": "Vignette", "type": "float", "count": 1, "values": [ 0.35 ] }
     ]
 }

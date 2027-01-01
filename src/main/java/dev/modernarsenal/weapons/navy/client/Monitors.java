@@ -206,7 +206,7 @@ public final class Monitors {
 
     public static void map(MonitorTerrain terrain) {
         Shown shown = SHOWN.get(terrain.pos());
-        if (shown != null) shown.console.ground.take(terrain.tiles());
+        if (shown != null) shown.console.ground.take(terrain);
     }
 
     /** The window of a tablet. */
@@ -263,9 +263,9 @@ public final class Monitors {
             }
             byte[] flags = new byte[side * side];
             Arrays.fill(flags, (byte) MonitorTerrain.DAY);
-            tiles.add(new MonitorTerrain.Tile(ChunkPos.asLong(x, z), colours, flags));
+            tiles.add(new MonitorTerrain.Tile(ChunkPos.asLong(x, z), colours, flags, new byte[colours.length], new byte[colours.length]));
         }
-        return new MonitorTerrain(SAMPLE, 0, tiles);
+        return new MonitorTerrain(SAMPLE, 0, List.of(""), tiles);
     }
 
     private static double height(double x, double z) {
