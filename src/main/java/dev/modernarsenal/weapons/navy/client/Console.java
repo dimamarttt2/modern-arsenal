@@ -230,21 +230,38 @@ final class Console {
 
     /** A key for each kind of round in reach: a touch loads one. Returns where they end. */
     private int rounds(Font font, LoaderView loader, int channel, int x, int y, int wide, int end) {
-        int cells = loader.boxes().size() + (loader.pending() > 0 ? 1 : 0);
-        if (cells == 0) return y;
-        int row = Math.clamp(wide / CELL, 1, cells), each = wide / row;
-        for (int i = 0; i < cells; i++) {
+        int boxes = loader.boxes().size();
+        if (boxes == 0 && loader.pending() == 0) return y;
+        List<Component> texts = new ArrayList<>();
+        int widest = CELL;
+        for (int i = 0; i < boxes; i++) {
+            LoaderView.Box box = loader.boxes().get(i);
+            texts.add(Component.literal(i + 1 + " ").append(box.stats().kind()).append(" ×" + box.count()));
+            widest = Math.max(widest, font.width(texts.get(i)) + 4);
+        }
+        // a key is as wide as the longest label: a cut count reads as a smaller one
+        int row = Math.max(1, wide / widest), each = wide / row;
+        for (int i = 0; i < boxes; i++) {
             int top = y + i / row * bar;
             if (top + bar > end) return top;
-            boolean off = i == loader.boxes().size();
-            LoaderView.Box box = off ? null : loader.boxes().get(i);
-            Component text = off ? Component.translatable(KEY + "rounds_off", loader.pending())
-                    : Component.literal(i + 1 + " ").append(box.stats().kind()).append(" ×" + box.count());
-            boolean coming = !off && (box.queued() > 0 || box.carried());
-            add(x + i % row * each, top, each - 1, text, off || coming ? WARN : box.count() > 0 ? TEXT : DIM, coming, MonitorAsk.Act.ROUND,
-                    channel * MonitorAsk.WEAPONS + (off ? 0 : i + 1), off ? "rounds_off" : "round");
+            LoaderView.Box box = loader.boxes().get(i);
+            boolean coming = box.queued() > 0 || box.carried();
+            add(x + i % row * each, top, each - 1, texts.get(i), coming ? WARN : box.count() > 0 ? TEXT : DIM, coming, MonitorAsk.Act.ROUND,
+                    channel * MonitorAsk.WEAPONS + i + 1, "round");
         }
-        return y + (cells + row - 1) / row * bar;
+        if (loader.pending() == 0) return y + (boxes + row - 1) / row * bar;
+        // the cancel key follows the last round, or takes a row of its own when it does not fit there
+        Component off = Component.translatable(KEY + "rounds_off", loader.pending());
+        int own = Math.min(wide, font.width(off) + 6), left = boxes % row * each;
+        int line = boxes / row;
+        if (left + own > wide) {
+            left = 0;
+            line++;
+        }
+        int top = y + line * bar;
+        if (top + bar > end) return top;
+        add(x + left, top, own - 1, off, WARN, false, MonitorAsk.Act.ROUND, channel * MonitorAsk.WEAPONS, "rounds_off");
+        return top + bar;
     }
 
     /** Each channel with its keys, then its weapons and rounds; a touch of one chooses it, in a battery takes it in or out. */
