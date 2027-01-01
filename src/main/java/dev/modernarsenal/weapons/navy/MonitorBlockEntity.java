@@ -74,6 +74,15 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         public boolean in(int filters) {
             return (filters >> ordinal() & 1) != 0;
         }
+
+        /** Whether these stations give it something to choose from: only then it has a key, and only then it hides anything. */
+        public boolean useful(Collection<MonitorView.Station> stations) {
+            return switch (this) {
+                case AIR, SURFACE -> stations.contains(MonitorView.Station.SEARCH) || stations.contains(MonitorView.Station.TRACK);
+                case UNDERWATER -> stations.contains(MonitorView.Station.SONAR);
+                case SIGNALS -> stations.contains(MonitorView.Station.WARNER);
+            };
+        }
     }
 
     /** {@code at} is null for a direction alone. */
@@ -429,12 +438,26 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         return Math.IEEEremainder(Station.bearing(c.at == null ? c.way : c.at.subtract(centre())) - heading(), 360);
     }
 
+    /** One without a key here hides nothing. */
+    private int filters() {
+        List<MonitorView.Station> sorts = shown.stream().map(Station::sort).toList();
+        int on = filters;
+        for (Filter f : Filter.values()) if (!f.useful(sorts)) on |= 1 << f.ordinal();
+        return on;
+    }
+
+    /** The largest scale: only radars see far. */
+    private int widest() {
+        return shown.stream().anyMatch(s -> s instanceof RadarBlockEntity) ? RANGES.length - 1 : SONAR;
+    }
+
     /** One contact for each vehicle, from the station that knows the most of it. */
     private void gather(long now) {
         Map<UUID, Contact> found = new LinkedHashMap<>();
         List<Contact> all = new ArrayList<>();
         shown.forEach(s -> s.report(all::add, now));
         all.sort(Comparator.comparingInt(c -> c.at == null ? 2 : c.velocity == null ? 1 : 0));
+        int filters = filters();
         for (Contact c : all) if (c.kind.shown(filters)) found.putIfAbsent(c.source, c);
         contacts = found;
         ids.keySet().retainAll(found.keySet());
@@ -472,7 +495,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     }
 
     private int range() {
-        return zoom == FITTED ? fitted : zoom;
+        return Math.min(zoom == FITTED ? fitted : zoom, widest());
     }
 
     // --- the target ---
@@ -562,7 +585,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     /** A touch of the screen. */
     void act(MonitorAsk.Act act, int arg) {
         switch (act) {
-            case ZOOM -> zoom = arg == 0 ? FITTED : Math.clamp(range() + arg, 0, RANGES.length - 1);
+            case ZOOM -> zoom = arg == 0 ? FITTED : Math.clamp(range() + arg, 0, widest());
             case FILTER -> filters ^= 1 << Math.clamp(arg, 0, Filter.values().length - 1);
             case AUTO -> auto = !auto;
             case CHOOSE -> {

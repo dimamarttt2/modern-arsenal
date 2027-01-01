@@ -148,19 +148,11 @@ final class Console {
         return view.sources().stream().anyMatch(s -> List.of(any).contains(s.station()));
     }
 
-    /** Only for what the stations here can see at all. */
-    private boolean useful(Filter filter) {
-        return switch (filter) {
-            case AIR, SURFACE -> has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK);
-            case UNDERWATER -> has(MonitorView.Station.SONAR);
-            case SIGNALS -> has(MonitorView.Station.WARNER);
-        };
-    }
-
     /** What is shown, when there is something to choose from, and what is done with the chosen one. */
     private int keys(int x, int y, int wide) {
         List<Button> keys = new ArrayList<>();
-        List<Filter> filters = Stream.of(Filter.values()).filter(this::useful).toList();
+        List<MonitorView.Station> stations = view.sources().stream().map(MonitorView.Source::station).toList();
+        List<Filter> filters = Stream.of(Filter.values()).filter(f -> f.useful(stations)).toList();
         boolean choice = filters.size() > 1 || filters.stream().anyMatch(f -> !f.in(view.filters()));
         for (Filter f : choice ? filters : List.<Filter>of()) {
             boolean on = f.in(view.filters());
