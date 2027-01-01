@@ -28,22 +28,24 @@ final class Trigger {
     private BlockPos held;
     /** This pull has had its missile. */
     private boolean spent;
-    private boolean ready;
+    private Readiness state;
 
     Trigger(OpticsModuleBlockEntity module) {
         this.module = module;
     }
 
-    boolean ready() {
-        return ready;
+    /** Null without an order. */
+    Readiness state() {
+        return state;
     }
 
     void tick(ServerLevel level, SightBlockEntity.Gaze gaze, SightBlockEntity.Order order) {
-        BlockPos weapon = order == null || gaze == null ? null : module.selectedCannon().filter(level::isLoaded).orElse(null);
+        BlockPos weapon = order == null ? null : module.selectedCannon().filter(level::isLoaded).orElse(null);
         AtgmLauncherBlockEntity launcher = weapon != null && level.getBlockEntity(weapon) instanceof AtgmLauncherBlockEntity l ? l : null;
-        if (weapon == null) ready = false;
-        else ready = launcher != null ? canLaunch(level, launcher, order) : order.tracked() && onTarget(level, weapon, gaze);
-        boolean pull = ready && order.fire();
+        if (order == null) state = null;
+        else if (weapon == null || level.getBlockState(weapon).isAir()) state = Readiness.UNARMED;
+        else state = launcher != null ? launcher(level, launcher, order) : gun(level, weapon, gaze, order);
+        boolean pull = state == Readiness.READY && order.fire();
         if (launcher != null) {
             if (!order.fire()) spent = false;
             else if (pull && !spent) spent = launcher.fire(module.getBlockPos());
@@ -51,26 +53,30 @@ final class Trigger {
         hold(level, pull && launcher == null && !module.battery() ? weapon : null);
     }
 
-    /** A torpedo is content with an echo, a missile needs a tracked target. */
-    private static boolean canLaunch(ServerLevel level, AtgmLauncherBlockEntity launcher, SightBlockEntity.Order order) {
+    /** What is guided is content with an echo: the channel leads it on to where the target is heard next. */
+    private static Readiness launcher(ServerLevel level, AtgmLauncherBlockEntity launcher, SightBlockEntity.Order order) {
         AtgmType type = Atgm.typeOf(launcher.next()).orElse(null);
-        if (type == null || !launcher.ready()) return false;
+        if (type == null || launcher.loaded() == 0) return Readiness.EMPTY;
         boolean torpedo = type.torpedo() != null;
         Vec3 way = order.at().subtract(SightBlockEntity.inWorld(level, launcher.getBlockPos()));
-        if (!torpedo && !order.tracked() || way.length() > type.maxSpeed() * type.lifeTicks()) return false;
+        if (way.length() > type.maxSpeed() * type.lifeTicks()) return Readiness.FAR;
         Vec3 axis = launcher.axis(level);
-        if (!torpedo) return axis.dot(way.normalize()) > MISSILE_CONE;
-        return axis.multiply(1, 0, 1).normalize().dot(way.multiply(1, 0, 1).normalize()) > TORPEDO_CONE;
+        boolean laid = torpedo ? axis.multiply(1, 0, 1).normalize().dot(way.multiply(1, 0, 1).normalize()) > TORPEDO_CONE : axis.dot(way.normalize()) > MISSILE_CONE;
+        return !laid ? Readiness.TURNING : launcher.ready() ? Readiness.READY : Readiness.RELOADING;
     }
 
-    private boolean onTarget(ServerLevel level, BlockPos weapon, SightBlockEntity.Gaze gaze) {
+    /** A shell needs the target's speed to lead it. */
+    private Readiness gun(ServerLevel level, BlockPos weapon, SightBlockEntity.Gaze gaze, SightBlockEntity.Order order) {
+        if (gaze == null) return Readiness.TURNING;
         GunLayer layer = GunLayer.of(level, weapon);
         Vec3 dir = new Vec3(module.aimDirection(gaze)).normalize();
         Vec3 axis = layer.axis(level);
         if (axis == null) axis = new Vec3(module.barrel());
-        if (layer.settling() || axis.normalize().dot(dir) < ON_TARGET) return false;
+        if (layer.settling() || axis.normalize().dot(dir) < ON_TARGET) return Readiness.TURNING;
         GunLayer.Aim aim = layer.solve(level, module.crosshair(gaze));
-        return aim != null && aim.reaches() && !layer.blocked(level, dir);
+        if (aim == null || !aim.reaches()) return Readiness.FAR;
+        if (layer.blocked(level, dir)) return Readiness.BLOCKED;
+        return order.tracked() ? Readiness.READY : Readiness.UNTRACKED;
     }
 
     private void hold(ServerLevel level, BlockPos weapon) {

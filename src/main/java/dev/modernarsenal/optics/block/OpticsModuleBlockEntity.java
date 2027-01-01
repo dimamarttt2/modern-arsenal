@@ -57,6 +57,7 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
+import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import dev.modernarsenal.optics.net.LoaderPacket;
 import dev.modernarsenal.optics.net.ManagerPacket;
@@ -1060,7 +1061,13 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
 
     /** Whether the weapon is on a monitor's target and can fire. */
     public boolean onOrder() {
-        return trigger.ready();
+        return trigger.state() == Readiness.READY;
+    }
+
+    /** What the weapon waits for, null while it has no target of a monitor. */
+    @Nullable
+    public Readiness readiness() {
+        return trigger.state();
     }
 
     /** Whether a player looks through it now, not a script or a monitor. */
@@ -1568,7 +1575,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         boolean fire = order != null && order.fire();
         steerMachineGuns(pressed(controls, mgButton), fire && order.tracked());
         fireControl.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, laseButton));
-        guns.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, batteryButton) || fire && trigger.ready());
+        guns.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, batteryButton) || fire && trigger.state() == Readiness.READY);
         publishGuidance(gaze().orElse(null), order);
     }
 

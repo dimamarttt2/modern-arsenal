@@ -142,7 +142,7 @@ public final class Monitors {
 
     /** For Ponder: an aircraft the guns are laid on, a ship, a submarine a ping has found and a strange radar. */
     private static MonitorView sample() {
-        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 1, 0, 1, 1, List.of(
+        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 1, 0, 1, null, 1, List.of(
                 new MonitorView.Source(MonitorView.Station.SEARCH, true, 0, 0, false), new MonitorView.Source(MonitorView.Station.TRACK, true, 0, 0, false),
                 new MonitorView.Source(MonitorView.Station.SONAR, true, 0, 0, false)), List.of(
                 new MonitorView.Mark(1, Kind.AIR, false, 28, 780, 120, 46, -1, 1, 0),

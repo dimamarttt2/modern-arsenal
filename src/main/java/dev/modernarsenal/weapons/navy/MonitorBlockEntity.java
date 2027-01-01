@@ -3,6 +3,7 @@ package dev.modernarsenal.weapons.navy;
 import dev.modernarsenal.offset.OffsetBlock;
 import dev.modernarsenal.optics.block.LinkRemap;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
+import dev.modernarsenal.optics.block.Readiness;
 import dev.modernarsenal.optics.block.SightBlockEntity;
 import dev.modernarsenal.optics.bus.PortRegistration;
 import dev.modernarsenal.optics.net.LoaderPacket;
@@ -404,6 +405,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                         c.velocity == null ? -1 : (float) c.velocity.length(), (float) c.depth, (float) c.strength, c.age)).toList();
         List<MonitorView.Source> sources = shown.stream().map(s -> s.source(heading)).toList();
         return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, stations().size(), (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
+                channels().map(OpticsModuleBlockEntity::readiness).filter(r -> r != null && r != Readiness.READY).findFirst().orElse(null),
                 chosen == null ? 0 : ids.getOrDefault(chosen, 0), sources, marks);
     }
 

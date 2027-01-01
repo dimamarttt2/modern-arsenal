@@ -577,7 +577,8 @@ public class SightBlockEntity extends OffsetBlockEntity {
     protected void serverTick() {
         ServerLevel server = (ServerLevel) level;
         if (level.getGameTime() % CHECK_INTERVAL == 0) {
-            if (!MAConfig.OPTICS_KEEP_LINKS.get()) prune(level);
+            // for a monitor nobody enters the sight, and a weapon taken away would stay the chosen one
+            if (!MAConfig.OPTICS_KEEP_LINKS.get() || ordered()) prune(level);
             // a replaced channel block, or a station linked before modules knew their sight
             for (Station s : stations) if (s.settings(level).filter(m -> !m.hasSight() || !standsIn() && m.onMonitor()).isPresent()) claim(s);
         }

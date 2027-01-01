@@ -136,7 +136,8 @@ final class Console {
         int middle = Math.max(font.width(range) + 6, 40);
         add(1, 1, 13, Component.literal("+"), TEXT, false, MonitorAsk.Act.ZOOM, -1, "closer");
         add(15, 1, middle, range, view.fitted() ? TEXT : DIM, view.fitted(), MonitorAsk.Act.ZOOM, 0, "fit");
-        add(16 + middle, 1, 13, Component.literal("-"), TEXT, false, MonitorAsk.Act.ZOOM, 1, "farther");
+        add(16 + middle, 1, 13, Component.literal("-"), TEXT, false, MonitorAsk.Act.ZOOM, 1,
+                view.range() < 500 || has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK) ? "farther" : "farthest");
         if (!window) add(wide - 14, 1, 13, Component.literal("□"), TEXT, false, null, 0, "window");
     }
 
@@ -206,12 +207,8 @@ final class Console {
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "spared").getString(), wide), x, y, WARN, false);
             y += LINE + 2;
         } else if (view.chosen() != 0 && view.guns() > 0) {
-            // without a tracking radar there is no speed, and no lead
-            boolean tracked = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.speed() >= 0);
-            // an echo will do for a torpedo
-            Component text = tracked || view.ready() > 0 || has(MonitorView.Station.SONAR) ? Component.translatable(KEY + "ready", view.ready(), view.guns()) : Component.translatable(KEY + "untracked");
-            g.drawString(font, font.plainSubstrByWidth(text.getString(), wide), x, y, view.ready() > 0 ? FRIEND : DIM, false);
-            y += LINE + 2;
+            y = status(g, font, x, y, wide);
+            y += 2;
         }
         if (view.chosen() != 0 && view.busy() > 0) {
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "busy", view.busy()).getString(), wide), x, y, WARN, false);
@@ -234,6 +231,20 @@ final class Console {
         return view.guns() > 0 && view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
     }
 
+    /** How many weapons can fire, then what the first of the others waits for. */
+    private int status(GuiGraphics g, Font font, int x, int y, int wide) {
+        boolean ready = view.ready() > 0;
+        if (ready || view.awaits() == null) {
+            g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "ready", view.ready(), view.guns()).getString(), wide), x, y, ready ? FRIEND : DIM, false);
+            y += LINE;
+        }
+        if (view.awaits() != null) {
+            g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "wait." + view.awaits().name().toLowerCase(Locale.ROOT)).getString(), wide), x, y, WARN, false);
+            y += LINE;
+        }
+        return y;
+    }
+
     /** The first marks, a line each. */
     private void words(GuiGraphics g, Font font, int x, int y, int wide, int lines) {
         Component note = spared() ? Component.translatable(KEY + "spared") : view.chosen() != 0 && view.busy() > 0 ? Component.translatable(KEY + "busy", view.busy()) : null;
@@ -241,8 +252,12 @@ final class Console {
             g.drawString(font, font.plainSubstrByWidth(note.getString(), wide), x, y, WARN, false);
             y += LINE;
             lines--;
+        } else if (view.chosen() != 0 && view.guns() > 0 && (lines > 1 || view.ready() == 0)) {
+            int end = status(g, font, x, y, wide);
+            lines -= (end - y) / LINE;
+            y = end;
         }
-        for (MonitorView.Mark m : view.marks().stream().limit(lines).toList()) {
+        for (MonitorView.Mark m : view.marks().stream().limit(Math.max(0, lines)).toList()) {
             g.drawString(font, font.plainSubstrByWidth(name(m).append("  ").append(where(m)).getString(), wide), x, y, colour(m), false);
             y += LINE;
         }

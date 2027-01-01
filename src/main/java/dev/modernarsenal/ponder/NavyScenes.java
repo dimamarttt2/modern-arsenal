@@ -399,7 +399,7 @@ final class NavyScenes {
         turn(scene, turret, gun, -50, 50);
         scene.idle(65);
         scene.overlay().showText(100).attachKeyFrame().pointAt(antenna).placeNearTarget()
-                .text("Only a tracking radar knows how a target moves. By a search radar or a sonar the gun turns to it, but does not fire");
+                .text("Only a tracking radar knows how a target moves, and a cannon waits for one. By a search radar or a sonar it turns to the target, but does not fire");
         scene.idle(110);
         scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.GREEN).pointAt(glass).placeNearTarget()
                 .text("Hold the Fire key of the monitor or give its bus input \"fire\" a signal: the chosen weapon of each channel shoots while it is on target");
@@ -415,7 +415,7 @@ final class NavyScenes {
         connect(scene, tubeLens, Pointing.UP, () -> marks.link(LinkType.MODULE, second, 2));
         connect(scene, side, Pointing.UP, () -> marks.link(LinkType.GUN_BEARING, tube.below(), 2));
         scene.overlay().showText(110).attachKeyFrame().pointAt(side).placeNearTarget()
-                .text("Torpedo tubes and missile launchers are linked to a channel the same way. In a bearing mode one click on a mount links it with its weapon. A torpedo needs only an echo of a sonar");
+                .text("Torpedo tubes and missile launchers are linked to a channel the same way. In a bearing mode one click on a mount links it with its weapon. For them a mark with a distance is enough, a search radar or the echo of a sonar");
         scene.idle(120);
         run(scene, marks::clear);
         scene.markAsFinished();
