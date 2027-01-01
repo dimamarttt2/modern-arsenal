@@ -206,7 +206,12 @@ public class SightBlockEntity extends OffsetBlockEntity {
      * {@code at} a point of the world with this {@code velocity} (blocks a second), and fire on it. {@code tracked}: the
      * motion is known well enough for a shell.
      */
-    public record Order(Vec3 at, Vec3 velocity, boolean tracked, boolean fire) {}
+    public record Order(Vec3 at, Vec3 velocity, boolean tracked, boolean fire) {
+
+        Order withoutFire() {
+            return new Order(at, velocity, tracked, false);
+        }
+    }
 
     private final List<Station> stations = new ArrayList<>();
     private final PortRegistration port = new PortRegistration();

@@ -13,9 +13,16 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 
-/** Fires a channel's chosen weapon for a monitor, whose operator has no chair: each shot only once it is on the target. */
+/**
+ * Fires a channel's weapons for a monitor, whose operator has no chair: each shot only once it is on the target. That is
+ * the chosen weapon, or with the battery on all that take part in it.
+ */
 final class Trigger {
 
     private static final double ON_TARGET = Math.cos(Math.toRadians(0.5));
@@ -26,31 +33,72 @@ final class Trigger {
     private final OpticsModuleBlockEntity module;
     /** The cannon whose trigger is pulled now; saved, as an autocannon goes on by itself until it is let go. */
     private BlockPos held;
-    /** This pull has had its missile. */
-    private boolean spent;
-    private Readiness state;
+    /** The launchers that have sent their missile for this pull. */
+    private final Set<BlockPos> spent = new HashSet<>();
+    private long launched;
+    /** Of each weapon in the order of the list, null for one that does not fire now. */
+    private Readiness[] states = {};
+    private boolean unarmed, leads = true;
 
     Trigger(OpticsModuleBlockEntity module) {
         this.module = module;
     }
 
-    /** Null without an order. */
-    Readiness state() {
-        return state;
+    Readiness state(int weapon) {
+        return weapon < states.length ? states[weapon] : null;
+    }
+
+    boolean ready() {
+        return Arrays.asList(states).contains(Readiness.READY);
+    }
+
+    /** What the first weapon that is not ready waits for, null when none does. */
+    Readiness awaits() {
+        return unarmed ? Readiness.UNARMED : Arrays.stream(states).filter(s -> s != null && s != Readiness.READY).findFirst().orElse(null);
+    }
+
+    /** Whether the chosen gun may fire with the battery: a gunner lays it himself, for a monitor it has to be on the target. */
+    boolean leads() {
+        return leads;
     }
 
     void tick(ServerLevel level, SightBlockEntity.Gaze gaze, SightBlockEntity.Order order) {
-        BlockPos weapon = order == null ? null : module.selectedCannon().filter(level::isLoaded).orElse(null);
-        AtgmLauncherBlockEntity launcher = weapon != null && level.getBlockEntity(weapon) instanceof AtgmLauncherBlockEntity l ? l : null;
-        if (order == null) state = null;
-        else if (weapon == null || level.getBlockState(weapon).isAir()) state = Readiness.UNARMED;
-        else state = launcher != null ? launcher(level, launcher, order) : gun(level, weapon, gaze, order);
-        boolean pull = state == Readiness.READY && order.fire();
-        if (launcher != null) {
-            if (!order.fire()) spent = false;
-            else if (pull && !spent) spent = launcher.fire(module.getBlockPos());
+        List<BlockPos> weapons = module.weapons();
+        BlockPos chosen = module.selectedCannon().orElse(null), direct = null;
+        states = new Readiness[order == null ? 0 : weapons.size()];
+        unarmed = order != null && weapons.isEmpty();
+        leads = order == null;
+        if (order == null || !order.fire()) spent.clear();
+        for (int i = 0; i < states.length; i++) {
+            BlockPos weapon = weapons.get(i);
+            if (!module.fires(i) || !level.isLoaded(weapon)) continue;
+            if (level.getBlockState(weapon).isAir()) states[i] = Readiness.UNARMED;
+            else if (level.getBlockEntity(weapon) instanceof AtgmLauncherBlockEntity launcher) {
+                states[i] = launcher(level, launcher, order);
+                if (order.fire() && states[i] == Readiness.READY) launch(level, launcher);
+            } else if (weapon.equals(chosen)) {
+                states[i] = gun(level, weapon, gaze, order);
+                leads = states[i] == Readiness.READY;
+                // the battery fires what stands on mounts
+                if (leads && order.fire() && (!module.battery() || Seat.at(level, weapon).filter(seat -> seat.mount().assembled()).isEmpty())) direct = weapon;
+            } else states[i] = switch (module.batteryState(i)) {
+                case Battery.READY -> order.tracked() ? Readiness.READY : Readiness.UNTRACKED;
+                case Battery.LAYING -> Readiness.TURNING;
+                case Battery.OUT -> Readiness.FAR;
+                case Battery.BLOCKED -> Readiness.BLOCKED;
+                default -> null;
+            };
         }
-        hold(level, pull && launcher == null && !module.battery() ? weapon : null);
+        hold(level, direct);
+    }
+
+    /** One missile a pull from each launcher, in a battery with its pause between them. */
+    private void launch(ServerLevel level, AtgmLauncherBlockEntity launcher) {
+        long now = level.getGameTime();
+        if (spent.contains(launcher.getBlockPos()) || module.battery() && now - launched < module.batteryInterval()) return;
+        if (!launcher.fire(module.getBlockPos())) return;
+        spent.add(launcher.getBlockPos());
+        launched = now;
     }
 
     /** What is guided is content with an echo: the channel leads it on to where the target is heard next. */

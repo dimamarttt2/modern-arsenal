@@ -1,5 +1,6 @@
 package dev.modernarsenal.weapons.navy.client;
 
+import dev.modernarsenal.optics.block.Readiness;
 import dev.modernarsenal.weapons.navy.MonitorAsk;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Filter;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Kind;
@@ -27,7 +28,7 @@ final class Console {
     /** A pane beside the scope from this width, more than one line of words from this height. */
     private static final int PANE_LEAST = 90, WORDS_LEAST = 200;
 
-    /** {@code act} null opens the window. */
+    /** {@code act} null is the screen's own: the list of weapons, else the window. */
     record Touch(MonitorAsk.Act act, int arg, String hint) {}
 
     private record Button(int x, int y, int wide, int high, Component text, int colour, boolean lit, Touch touch) {
@@ -46,6 +47,8 @@ final class Console {
     private MonitorView view;
     /** The height of a key and how far a mark catches the pointer: both larger on the glass, where the crosshair points. */
     private int bar, near;
+    /** The list of weapons is open instead of the marks, or of the scope where there is no room beside it. */
+    private boolean armory;
 
     void view(MonitorView now) {
         view = now;
@@ -76,6 +79,13 @@ final class Console {
         return Component.translatable(KEY + "hint." + touch.hint);
     }
 
+    /** Whether the touch is done with here, without the server. */
+    boolean turn(Touch touch) {
+        if (!touch.hint.equals("arms")) return false;
+        armory = !armory;
+        return true;
+    }
+
     /** The scale has not got there yet. */
     boolean zooms() {
         return view != null && glide.zooms(view.range());
@@ -95,13 +105,15 @@ final class Console {
         int pane = wide - high >= PANE_LEAST ? wide - high : 0, scope = wide - pane;
         bar = window ? 13 : 19;
         near = window ? 7 : 20;
+        boolean open = armory && !view.arms().isEmpty();
         scale(font, scope, window);
         int end = high - 2;
         if (pane > 0) {
             g.fill(scope, 0, wide, high, PANE);
             int y = stations(scope + 4, 4, pane - 8, true);
             y = keys(scope + 4, y + 2, pane - 8, true);
-            list(g, font, scope + 4, y + 4, pane - 8, high - 4);
+            if (open) weapons(g, font, scope + 4, y + 4, pane - 8, high - 4, px, py);
+            else list(g, font, scope + 4, y + 4, pane - 8, high - 4);
         } else {
             int lines = high >= WORDS_LEAST ? 3 : 1;
             int y = end = high - lines * LINE - 2 * bar - 2;
@@ -110,7 +122,8 @@ final class Console {
             words(g, font, 3, y + 1, scope - 6, lines);
         }
         int top = bar + 2, r = Math.min(scope, end - top) / 2 - 2;
-        scope(g, font, scope / 2, (top + end) / 2, r);
+        if (open && pane == 0) weapons(g, font, 3, top, scope - 6, end, px, py);
+        else scope(g, font, scope / 2, (top + end) / 2, r);
         Touch under = at(px, py);
         for (Button b : buttons) button(g, font, b, b.at(px, py));
         if (px >= 0 && under == null) g.renderOutline((int) px - 1, (int) py - 1, 3, 3, DIM);
@@ -139,6 +152,52 @@ final class Console {
         add(16 + middle, 1, 13, Component.literal("-"), TEXT, false, MonitorAsk.Act.ZOOM, 1,
                 view.range() < 500 || has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK) ? "farther" : "farthest");
         if (!window) add(wide - 14, 1, 13, Component.literal("□"), TEXT, false, null, 0, "window");
+        if (view.arms().isEmpty()) return;
+        Component arms = Component.translatable(KEY + "arms", view.ready(), view.guns());
+        int room = font.width(arms) + 6;
+        add(wide - (window ? 1 : 15) - room, 1, room, arms, view.ready() > 0 ? FRIEND : TEXT, armory, null, 0, "arms");
+    }
+
+    /** Each channel with its keys, then its weapons; a touch of one chooses it, in a battery takes it in or out. */
+    private void weapons(GuiGraphics g, Font font, int x, int y, int wide, int end, double px, double py) {
+        int high = bar - 1, left = view.arms().stream().mapToInt(a -> 1 + a.weapons().size()).sum();
+        for (MonitorView.Arms arms : view.arms()) {
+            if (y + bar > end) break;
+            int keys = x + wide, each = Math.min(40, wide / 4);
+            if (!arms.busy()) {
+                add(keys -= each, y, each, Component.translatable(KEY + "arm"), arms.armed() ? WARN : DIM, arms.armed(), MonitorAsk.Act.ARM, arms.channel(), "arm");
+                if (arms.several()) {
+                    add(keys -= each + 1, y, each, Component.translatable(KEY + "battery"), arms.battery() ? TEXT : DIM, arms.battery(), MonitorAsk.Act.BATTERY,
+                            arms.channel(), "battery");
+                }
+            }
+            String title = arms.busy() ? Component.translatable(KEY + "gunner", arms.title()).getString() : arms.title();
+            g.drawString(font, font.plainSubstrByWidth(title, keys - x - 2), x, y + (high - 7) / 2, arms.busy() ? WARN : DIM, false);
+            y += bar;
+            left--;
+            for (int i = 0; i < arms.weapons().size(); i++) {
+                if (y + bar > end) break;
+                MonitorView.Weapon w = arms.weapons().get(i);
+                Button row = new Button(x, y, wide, high, Component.empty(), 0, false, new Touch(MonitorAsk.Act.WEAPON,
+                        arms.channel() * MonitorAsk.WEAPONS + i, arms.battery() && w.cannon() ? "weapon_battery" : "weapon"));
+                if (!arms.busy()) rows.add(row);
+                boolean on = w.fires() && arms.armed();
+                g.fill(x, y, x + wide, y + high, on ? GRID : PANE);
+                if (!arms.busy() && row.at(px, py)) g.renderOutline(x, y, wide, high, TEXT);
+                if (w.fires()) g.fill(x, y, x + 2, y + high, arms.armed() ? WARN : DIM);
+                Component state = w.state() == null ? Component.empty() : Component.translatable(KEY + "state." + w.state().name().toLowerCase(Locale.ROOT));
+                int used = font.width(state);
+                int colour = w.state() == Readiness.READY ? FRIEND : WARN;
+                g.drawString(font, state, x + wide - used - 2, y + (high - 7) / 2, colour, false);
+                MutableComponent name = w.name().isEmpty() ? w.block().isEmpty() ? Component.literal("?") : Component.translatable(w.block()) : Component.literal(w.name());
+                String count = w.rounds() < 0 ? "" : " ×" + w.rounds();
+                g.drawString(font, font.plainSubstrByWidth(name.getString(), wide - used - 10 - font.width(count)) + count, x + 5, y + (high - 7) / 2,
+                        on ? TEXT : DIM, false);
+                y += bar;
+                left--;
+            }
+        }
+        if (left > 0) g.drawString(font, Component.translatable(KEY + "more", left), x, end - 8, DIM, false);
     }
 
     /** Down a column, or in a row; a sonar has a second key, to ping by itself. Returns where they end. */
