@@ -22,23 +22,31 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.client.event.RenderHandEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
 
-/** A tablet in the main hand is held as a map is, in both hands, with its monitor's picture live on the screen. */
+/** A tablet in hand, with nothing else to hold, is held as a map is, in both hands, with its monitor's picture live on the screen. */
 public final class HeldTablet {
 
     /** The screen of the model, and just above what is drawn on it. */
-    private static final float LEFT = 2 / 16f, RIGHT = 14 / 16f, TOP = 3.5f / 16, BOTTOM = 11.3f / 16, GLASS = 8.75f / 16;
+    private static final float LEFT = 2 / 16f, RIGHT = 14 / 16f, TOP = 3.5f / 16, BOTTOM = 11.3f / 16, GLASS = 9.15f / 16;
 
     public static final IClientItemExtensions EXTENSIONS = new IClientItemExtensions() {
         @Override
         public HumanoidModel.ArmPose getArmPose(LivingEntity entity, InteractionHand hand, ItemStack stack) {
-            return hand == InteractionHand.MAIN_HAND ? HumanoidModel.ArmPose.CROSSBOW_HOLD : null;
+            return hand == InteractionHand.MAIN_HAND || entity.getMainHandItem().isEmpty() ? HumanoidModel.ArmPose.CROSSBOW_HOLD : null;
         }
     };
+
+    /** The tablet both hands hold: the main hand's, or the other one's while the main hand is empty. */
+    private static ItemStack held(LocalPlayer player) {
+        ItemStack main = player.getMainHandItem();
+        ItemStack stack = main.isEmpty() ? player.getOffhandItem() : main;
+        return stack.is(Navy.TABLET.get()) ? stack : null;
+    }
 
     static void onRenderHand(RenderHandEvent event) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;
-        if (player == null || !player.getMainHandItem().is(Navy.TABLET.get())) return;
+        ItemStack stack = player == null ? null : held(player);
+        if (stack == null) return;
         // both hands hold it: nothing else is drawn in the other one
         event.setCanceled(true);
         if (event.getHand() != InteractionHand.MAIN_HAND) return;
@@ -71,7 +79,6 @@ public final class HeldTablet {
         pose.mulPose(Axis.XP.rotationDegrees(Mth.sin(root * Mth.PI) * 20));
         // the model lies on its back: turned to face the eyes
         pose.mulPose(Axis.XP.rotationDegrees(90));
-        ItemStack stack = player.getMainHandItem();
         mc.getItemRenderer().renderStatic(stack, ItemDisplayContext.NONE, light, OverlayTexture.NO_OVERLAY, pose, buffers, mc.level, 0);
         GlobalPos link = stack.get(Navy.TABLET_LINK.get());
         ResourceLocation picture = link == null || !link.dimension().equals(mc.level.dimension()) ? null : Monitors.held(link.pos());
