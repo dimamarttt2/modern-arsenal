@@ -90,6 +90,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     record Contact(UUID source, Kind kind, Vec3 way, Vec3 at, Vec3 velocity, double depth, double strength, int age) {}
 
     /** Blocks to the edge of the scope. */
+    /** The pauses of a battery a touch goes round, ticks. */
+    private static final int[] PAUSES = {0, 5, 10, 20, 40};
     private static final int[] RANGES = {125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     private static final int USUAL = 3, SONAR = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
@@ -424,7 +426,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 String block = level.isLoaded(weapons.get(w)) ? level.getBlockState(weapons.get(w)).getBlock().getDescriptionId() : "";
                 shown.add(new MonitorView.Weapon(channel.weaponName(w), block, channel.launcherRounds(w), channel.fires(w), cannon, channel.readiness(w)));
             }
-            all.add(new MonitorView.Arms(i, channel.title(), channel.armed(), channel.battery(), cannons > 1, channel.busy(), shown));
+            all.add(new MonitorView.Arms(i, channel.title(), channel.armed(), channel.battery(), cannons > 1, channel.busy(), channel.batteryInterval(), shown));
         }
         return all;
     }
@@ -553,6 +555,11 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 OpticsModuleBlockEntity channel = free(arg);
                 if (channel == null) return;
                 channel.setArmed(!channel.armed());
+            }
+            case INTERVAL -> {
+                OpticsModuleBlockEntity channel = free(arg);
+                if (channel == null) return;
+                channel.setBatteryInterval(IntStream.of(PAUSES).filter(ticks -> ticks > channel.batteryInterval()).findFirst().orElse(0));
             }
             case PINGING -> {
                 if (arg >= 0 && arg < shown.size() && shown.get(arg) instanceof SonarBlockEntity sonar) sonar.auto(!sonar.auto());

@@ -883,8 +883,14 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         changed();
     }
 
-    int batteryInterval() {
+    public int batteryInterval() {
         return batteryInterval;
+    }
+
+    /** Ticks between the guns of a battery firing in turn, 0 for all at once. */
+    public void setBatteryInterval(int ticks) {
+        batteryInterval = Math.max(0, Math.min(MAX_INTERVAL, ticks));
+        changed();
     }
 
     /** Whether the weapon at this place of the list takes part in the battery. */

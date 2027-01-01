@@ -16,9 +16,10 @@ public record MonitorAsk(BlockPos pos, Act act, int arg) implements CustomPacket
      * in its place on the list: a radar is switched, a sonar pings; {@code FRIEND} the chosen one;
      * {@code PINGING} makes the sonar in this place ping by itself or stop; {@code FIRE} pulls
      * the trigger of the guns for a moment; {@code WEAPON} chooses one, or takes it into the battery and out of it;
-     * {@code BATTERY} and {@code ARM} switch those of the channel in this place.
+     * {@code BATTERY} and {@code ARM} switch those of the channel in this place, {@code INTERVAL} takes its next
+     * pause between the guns of the battery.
      */
-    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM }
+    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM, INTERVAL }
 
     /** {@link Act#WEAPON}'s argument: the channel's place times this, and the weapon's. */
     public static final int WEAPONS = 64;

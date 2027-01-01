@@ -171,6 +171,11 @@ final class Console {
                     add(keys -= each + 1, y, each, Component.translatable(KEY + "battery"), arms.battery() ? TEXT : DIM, arms.battery(), MonitorAsk.Act.BATTERY,
                             arms.channel(), "battery");
                 }
+                if (arms.several() && arms.battery()) {
+                    Component pause = arms.interval() == 0 ? Component.translatable(KEY + "together")
+                            : Component.translatable(KEY + "in_turn", String.format(Locale.ROOT, "%s", arms.interval() / 20f));
+                    add(keys -= each + 1, y, each, pause, TEXT, arms.interval() > 0, MonitorAsk.Act.INTERVAL, arms.channel(), "interval");
+                }
             }
             String title = arms.busy() ? Component.translatable(KEY + "gunner", arms.title()).getString() : arms.title();
             g.drawString(font, font.plainSubstrByWidth(title, keys - x - 2), x, y + (high - 7) / 2, arms.busy() ? WARN : DIM, false);
