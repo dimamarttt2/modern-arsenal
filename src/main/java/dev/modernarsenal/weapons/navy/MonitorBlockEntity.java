@@ -110,7 +110,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** Blocks to the edge of the scope. */
     private static final int[] RANGES = {32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     /** The widest scale of the map alone, and how many warm things are shown. */
-    private static final int MAP_WIDEST = 6, MOST_HOT = 64;
+    private static final int MAP_WIDEST = 6, MOST_HOT = 64, PANNED = 500;
     private static final int USUAL = 5, SONAR = 4, CLOSEST_FIT = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
     /** Chunks of land painted a tick, while someone looks at the picture and while nobody does; pieces of the map sent at once. */
@@ -433,13 +433,16 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         List<Terrain.Camera> thermal = cameras().stream().filter(c -> (c.sight() & Terrain.THERMAL) != 0).toList();
         List<MonitorView.Ground.Hot> warm = new ArrayList<>();
         if (!mapped || thermal.isEmpty()) return warm;
-        double range = Math.min(RANGES[range()], MAConfig.MAP_RANGE.get());
+        // past the scale: the picture may be dragged off the own vehicle
+        double range = Math.min(Math.max(2 * RANGES[range()], PANNED), MAConfig.MAP_RANGE.get());
         SubLevel body = Sable.HELPER.getContaining(level, worldPosition);
         UUID own = body == null ? null : body.getUniqueId();
         for (RadarTargets.Target target : RadarTargets.all(level)) {
             if (!Hulls.joined(target.body(), own)) warm(warm, thermal, centre, target.at(), range, true);
         }
         level.getEntitiesOfClass(LivingEntity.class, new AABB(centre, centre).inflate(range, level.getHeight(), range), LivingEntity::isAlive)
+                // the nearest first, should there be more than are told
+                .stream().sorted(Comparator.comparingDouble(e -> e.distanceToSqr(centre)))
                 .forEach(e -> warm(warm, thermal, centre, e.position(), range, false));
         return warm;
     }
