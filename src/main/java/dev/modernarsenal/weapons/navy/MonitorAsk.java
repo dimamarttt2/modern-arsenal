@@ -15,9 +15,13 @@ public record MonitorAsk(BlockPos pos, Act act, int arg) implements CustomPacket
      * {@code ZOOM} by so many steps, 0 fits it to the targets; {@code CHOOSE} the mark of this number; {@code STATION}
      * in its place on the list: a radar is switched, a sonar pings; {@code FRIEND} the chosen one;
      * {@code PINGING} makes the sonar in this place ping by itself or stop; {@code FIRE} pulls
-     * the trigger of the guns for a moment.
+     * the trigger of the guns for a moment; {@code WEAPON} chooses one, or takes it into the battery and out of it;
+     * {@code BATTERY} and {@code ARM} switch those of the channel in this place.
      */
-    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE }
+    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM }
+
+    /** {@link Act#WEAPON}'s argument: the channel's place times this, and the weapon's. */
+    public static final int WEAPONS = 64;
 
     public static final Type<MonitorAsk> TYPE = new Type<>(ModernArsenal.id("monitor_ask"));
     public static final StreamCodec<FriendlyByteBuf, MonitorAsk> CODEC = StreamCodec.ofMember(

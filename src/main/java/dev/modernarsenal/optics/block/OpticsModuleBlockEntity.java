@@ -297,6 +297,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     /** Bit i: the station's i-th linked cannon is left out of the battery. */
     private int batterySkip;
     private final Battery guns = new Battery(this);
+    private boolean safe;
     private final Trigger trigger = new Trigger(this);
     /** Bit i: the station's cannon i carries machine guns. Worked out on the server, synced for the settings screen. */
     private int coaxCannons;
@@ -845,14 +846,50 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         return battery;
     }
 
+    /** For a monitor: whether the other cannons lay on the target and fire with the chosen one. */
+    public void setBattery(boolean on) {
+        if (battery == on) return;
+        battery = on;
+        changed();
+    }
+
+    /** Takes the weapon at this place of the list into the battery or out of it. */
+    public void toggleInBattery(int index) {
+        int i = cannon(index);
+        if (i < 0 || i >= MAX_CANNONS) return;
+        batterySkip ^= 1 << i;
+        changed();
+    }
+
+    /** Whether the weapon at this place fires when a monitor says so. */
+    public boolean fires(int index) {
+        return battery && cannon(index) >= 0 ? inBattery(index) : index == Math.min(weapon, weapons().size() - 1);
+    }
+
+    /** The place among the cannons of the weapon at this place of the list, below 0 for a machine gun. */
+    public int cannon(int index) {
+        List<BlockPos> weapons = weapons();
+        return index >= 0 && index < weapons.size() ? parts(LinkType.CANNON).indexOf(weapons.get(index)) : -1;
+    }
+
+    /** Off: a monitor turns its weapons and does not fire them. */
+    public boolean armed() {
+        return !safe;
+    }
+
+    public void setArmed(boolean on) {
+        if (safe != on) return;
+        safe = !on;
+        changed();
+    }
+
     int batteryInterval() {
         return batteryInterval;
     }
 
     /** Whether the weapon at this place of the list takes part in the battery. */
     boolean inBattery(int index) {
-        List<BlockPos> weapons = weapons();
-        int i = index < weapons.size() ? parts(LinkType.CANNON).indexOf(weapons.get(index)) : -1;
+        int i = cannon(index);
         return i >= 0 && i < MAX_CANNONS && (batterySkip >>> i & 1) == 0;
     }
 
@@ -1061,13 +1098,19 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
 
     /** Whether the weapon is on a monitor's target and can fire. */
     public boolean onOrder() {
-        return trigger.state() == Readiness.READY;
+        return trigger.ready();
     }
 
-    /** What the weapon waits for, null while it has no target of a monitor. */
+    /** What its weapons wait for, null for nothing or while it has no target of a monitor. */
     @Nullable
-    public Readiness readiness() {
-        return trigger.state();
+    public Readiness awaits() {
+        return trigger.awaits();
+    }
+
+    /** Of the weapon at this place of the list, null while it does not fire for a monitor. */
+    @Nullable
+    public Readiness readiness(int weapon) {
+        return trigger.state(weapon);
     }
 
     /** Whether a player looks through it now, not a script or a monitor. */
@@ -1552,6 +1595,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         SightBlockEntity.Order order = sightEntity().map(s -> s.order(worldPosition)).orElse(null);
         // what the gunner has fired flies on to its own target
         if (order != null && !fireControl.ordered() && Guidance.inFlight((ServerLevel) level, worldPosition)) order = null;
+        if (order != null && safe) order = order.withoutFire();
         if (order != null) busDirection = null;
         fireControl.follow(order == null ? null : order.at(), order == null ? null : order.velocity().scale(1 / 20.0));
         Optional<SightBlockEntity.Gaze> controls = controls();
@@ -1575,7 +1619,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         boolean fire = order != null && order.fire();
         steerMachineGuns(pressed(controls, mgButton), fire && order.tracked());
         fireControl.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, laseButton));
-        guns.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, batteryButton) || fire && trigger.state() == Readiness.READY);
+        guns.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, batteryButton) || fire && order.tracked(), trigger.leads());
         publishGuidance(gaze().orElse(null), order);
     }
 
@@ -1877,6 +1921,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         tag.putInt("batteryButton", batteryButton);
         tag.putInt("batteryInterval", batteryInterval);
         tag.putInt("batterySkip", batterySkip);
+        tag.putBoolean("safe", safe);
         if (clientPacket) tag.putByteArray("batteryGuns", guns.states());
         tag.putInt("coaxCannons", coaxCannons);
         tag.putInt("laseButton", laseButton);
@@ -1962,6 +2007,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         batteryButton = tag.contains("batteryButton") ? tag.getInt("batteryButton") : -1;
         batteryInterval = tag.getInt("batteryInterval");
         batterySkip = tag.getInt("batterySkip");
+        safe = tag.getBoolean("safe");
         if (clientPacket) guns.states(tag.getByteArray("batteryGuns"));
         if (!clientPacket && tag.contains("trigger")) trigger.load(tag.getLong("trigger"));
         fireControl.read(tag, clientPacket);

@@ -11,12 +11,23 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
 
-/** What a monitor shows; {@code guns} is how many channels are laid on the {@code chosen} mark, {@code busy} how many of them
- * someone else aims with, {@code ready} how many can fire, {@code awaits} what the first of the others waits for, null for nothing. */
-public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int guns, int busy, int ready, @Nullable Readiness awaits, int chosen,
-                          List<Source> sources, List<Mark> marks) implements CustomPacketPayload {
+/** What a monitor shows; {@code busy} is how many of its channels
+ * someone else aims with, {@code ready} how many weapons can fire at the {@code chosen} mark, {@code awaits} what the first of the others waits for, null for nothing. */
+public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int busy, int ready, @Nullable Readiness awaits, int chosen,
+                          List<Arms> arms, List<Source> sources, List<Mark> marks) implements CustomPacketPayload {
 
     static final int MOST = 32;
+
+    /** A channel in its place on the list; {@code armed}: it fires; {@code several}: there is something to make a battery of. */
+    public record Arms(int channel, String title, boolean armed, boolean battery, boolean several, boolean busy, List<Weapon> weapons) {}
+
+    /** {@code name} given by the player or empty, {@code block} the key of the block's, {@code rounds} -1 when not a launcher, {@code state} null while it has nothing to do. */
+    public record Weapon(String name, String block, int rounds, boolean fires, boolean cannon, @Nullable Readiness state) {}
+
+    /** How many weapons the trigger fires. */
+    public int guns() {
+        return (int) arms.stream().filter(Arms::armed).flatMap(a -> a.weapons.stream()).filter(Weapon::fires).count();
+    }
 
     public enum Station { SEARCH, TRACK, SONAR, WARNER }
 
@@ -31,14 +42,24 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
     public static final StreamCodec<FriendlyByteBuf, MonitorView> CODEC = StreamCodec.ofMember((view, buf) -> {
         buf.writeBlockPos(view.pos).writeFloat(view.heading).writeFloat(view.range).writeBoolean(view.fitted);
         buf.writeByte(view.filters).writeBoolean(view.auto);
-        buf.writeVarInt(view.guns).writeVarInt(view.busy).writeVarInt(view.ready).writeVarInt(view.awaits == null ? -1 : view.awaits.ordinal()).writeVarInt(view.chosen);
+        buf.writeVarInt(view.busy).writeVarInt(view.ready).writeVarInt(said(view.awaits)).writeVarInt(view.chosen);
+        buf.writeCollection(view.arms, (b, a) -> {
+            b.writeVarInt(a.channel).writeUtf(a.title).writeBoolean(a.armed).writeBoolean(a.battery).writeBoolean(a.several).writeBoolean(a.busy);
+            b.writeCollection(a.weapons, (c, w) -> c.writeUtf(w.name).writeUtf(w.block).writeVarInt(w.rounds).writeVarInt(said(w.state)).writeBoolean(w.fires).writeBoolean(w.cannon));
+        });
         buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth).writeBoolean(s.auto));
         buf.writeCollection(view.marks, (b, m) -> {
             b.writeVarInt(m.id).writeEnum(m.kind).writeVarInt(m.age).writeBoolean(m.friend).writeFloat(m.azimuth).writeFloat(m.distance);
             b.writeFloat(m.height).writeFloat(m.speed).writeFloat(m.depth).writeFloat(m.strength);
         });
     }, buf -> new MonitorView(buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readByte(), buf.readBoolean(),
-            buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), waits(buf.readVarInt()), buf.readVarInt(), buf.readList(b -> {
+            buf.readVarInt(), buf.readVarInt(), waits(buf.readVarInt()), buf.readVarInt(), buf.readList(b ->
+                new Arms(b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readList(c -> {
+                    String name = c.readUtf(), block = c.readUtf();
+                    int rounds = c.readVarInt();
+                    Readiness state = waits(c.readVarInt());
+                    return new Weapon(name, block, rounds, c.readBoolean(), c.readBoolean(), state);
+                }))), buf.readList(b -> {
                 Station station = b.readEnum(Station.class);
                 int pause = b.readVarInt();
                 return new Source(station, b.readBoolean(), b.readFloat(), pause, b.readBoolean());
@@ -48,6 +69,10 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
                 int age = b.readVarInt();
                 return new Mark(id, kind, b.readBoolean(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), b.readFloat(), age);
             })));
+
+    private static int said(Readiness state) {
+        return state == null ? -1 : state.ordinal();
+    }
 
     private static Readiness waits(int ordinal) {
         return ordinal < 0 || ordinal >= Readiness.values().length ? null : Readiness.values()[ordinal];

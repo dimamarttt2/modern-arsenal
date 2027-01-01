@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.client.SightSession;
 import dev.modernarsenal.optics.item.OpticsConnectorItem;
+import dev.modernarsenal.optics.block.Readiness;
 import dev.modernarsenal.weapons.navy.MonitorAsk;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.screens.Screen;
@@ -142,7 +143,8 @@ public final class Monitors {
 
     /** For Ponder: an aircraft the guns are laid on, a ship, a submarine a ping has found and a strange radar. */
     private static MonitorView sample() {
-        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 1, 0, 1, null, 1, List.of(
+        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 0, 1, null, 1, List.of(new MonitorView.Arms(0, "1", true, false, false, false,
+                List.of(new MonitorView.Weapon("", "block.modernarsenal.atgm_tube_spike_er", 1, true, false, Readiness.READY)))), List.of(
                 new MonitorView.Source(MonitorView.Station.SEARCH, true, 0, 0, false), new MonitorView.Source(MonitorView.Station.TRACK, true, 0, 0, false),
                 new MonitorView.Source(MonitorView.Station.SONAR, true, 0, 0, false)), List.of(
                 new MonitorView.Mark(1, Kind.AIR, false, 28, 780, 120, 46, -1, 1, 0),
@@ -180,8 +182,10 @@ public final class Monitors {
         Console.Touch touch = look == null ? null : look.touch();
         if (touch == null) return;
         held = true;
-        if (touch.act() == null) Minecraft.getInstance().setScreen(new MonitorScreen(look.shown.console.view()));
-        else look.shown.console.send(touch);
+        if (!look.shown.console.turn(touch)) {
+            if (touch.act() == null) Minecraft.getInstance().setScreen(new MonitorScreen(look.shown.console.view()));
+            else look.shown.console.send(touch);
+        }
         if (touch.act() == MonitorAsk.Act.FIRE) firing = look.shown;
         click();
     }

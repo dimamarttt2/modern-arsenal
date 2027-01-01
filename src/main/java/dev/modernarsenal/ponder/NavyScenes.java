@@ -417,6 +417,9 @@ final class NavyScenes {
         scene.overlay().showText(110).attachKeyFrame().pointAt(side).placeNearTarget()
                 .text("Torpedo tubes and missile launchers are linked to a channel the same way. In a bearing mode one click on a mount links it with its weapon. For them a mark with a distance is enough, a search radar or the echo of a sonar");
         scene.idle(120);
+        scene.overlay().showText(140).attachKeyFrame().pointAt(glass).placeNearTarget()
+                .text("The key with the count in the corner lists the weapons of every channel. A click chooses one. With Battery on, a click takes a weapon in or out, and all that are in fire together. Arm off: the weapon turns but does not fire");
+        scene.idle(150);
         run(scene, marks::clear);
         scene.markAsFinished();
     }

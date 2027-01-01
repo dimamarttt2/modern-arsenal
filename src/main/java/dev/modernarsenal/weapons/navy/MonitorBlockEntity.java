@@ -35,6 +35,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -404,9 +405,33 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                         c.at == null ? -1 : (float) c.at.distanceTo(centre), c.velocity == null ? 0 : (float) (c.at.y - centre.y),
                         c.velocity == null ? -1 : (float) c.velocity.length(), (float) c.depth, (float) c.strength, c.age)).toList();
         List<MonitorView.Source> sources = shown.stream().map(s -> s.source(heading)).toList();
-        return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, stations().size(), (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
-                channels().map(OpticsModuleBlockEntity::readiness).filter(r -> r != null && r != Readiness.READY).findFirst().orElse(null),
-                chosen == null ? 0 : ids.getOrDefault(chosen, 0), sources, marks);
+        return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
+                channels().filter(OpticsModuleBlockEntity::armed).map(OpticsModuleBlockEntity::awaits).filter(Objects::nonNull).findFirst().orElse(null),
+                chosen == null ? 0 : ids.getOrDefault(chosen, 0), arms(), sources, marks);
+    }
+
+    private List<MonitorView.Arms> arms() {
+        List<MonitorView.Arms> all = new ArrayList<>();
+        for (int i = 0; i < stations().size(); i++) {
+            OpticsModuleBlockEntity channel = stations().get(i).settings(level).orElse(null);
+            if (channel == null) continue;
+            List<BlockPos> weapons = channel.weapons();
+            List<MonitorView.Weapon> shown = new ArrayList<>();
+            int cannons = 0;
+            for (int w = 0; w < weapons.size(); w++) {
+                boolean cannon = channel.cannon(w) >= 0;
+                if (cannon) cannons++;
+                String block = level.isLoaded(weapons.get(w)) ? level.getBlockState(weapons.get(w)).getBlock().getDescriptionId() : "";
+                shown.add(new MonitorView.Weapon(channel.weaponName(w), block, channel.launcherRounds(w), channel.fires(w), cannon, channel.readiness(w)));
+            }
+            all.add(new MonitorView.Arms(i, channel.title(), channel.armed(), channel.battery(), cannons > 1, channel.busy(), shown));
+        }
+        return all;
+    }
+
+    /** The channel in this place, null while a gunner has it: then its weapons are his. */
+    private OpticsModuleBlockEntity free(int place) {
+        return place < 0 || place >= stations().size() ? null : stations().get(place).settings(level).filter(c -> !c.busy()).orElse(null);
     }
 
     private int range() {
@@ -469,8 +494,10 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         return known != null ? known : new Sensor.Fix(c.at, Vec3.ZERO, false);
     }
 
+    /** How many weapons can fire now. */
     int ready() {
-        return (int) channels().filter(OpticsModuleBlockEntity::onOrder).count();
+        return channels().filter(OpticsModuleBlockEntity::armed)
+                .mapToInt(c -> (int) IntStream.range(0, c.weapons().size()).filter(w -> c.readiness(w) == Readiness.READY).count()).sum();
     }
 
     /** From the bus. */
@@ -505,6 +532,27 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             case FIRE -> {
                 triggerUntil = level.getGameTime() + PULL;
                 return;
+            }
+            case WEAPON -> {
+                OpticsModuleBlockEntity channel = free(arg / MonitorAsk.WEAPONS);
+                int weapon = arg % MonitorAsk.WEAPONS;
+                if (channel == null || weapon < 0 || weapon >= channel.weapons().size()) return;
+                if (channel.battery() && channel.cannon(weapon) >= 0) channel.toggleInBattery(weapon);
+                else if (channel.fires(weapon)) channel.setArmed(!channel.armed());
+                else {
+                    channel.setWeapon(weapon);
+                    channel.setArmed(true);
+                }
+            }
+            case BATTERY -> {
+                OpticsModuleBlockEntity channel = free(arg);
+                if (channel == null) return;
+                channel.setBattery(!channel.battery());
+            }
+            case ARM -> {
+                OpticsModuleBlockEntity channel = free(arg);
+                if (channel == null) return;
+                channel.setArmed(!channel.armed());
             }
             case PINGING -> {
                 if (arg >= 0 && arg < shown.size() && shown.get(arg) instanceof SonarBlockEntity sonar) sonar.auto(!sonar.auto());

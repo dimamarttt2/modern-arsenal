@@ -75,7 +75,8 @@ final class Battery {
         return Seat.at(module.getLevel(), weapon).map(Seat::mount).filter(Mount::assembled).orElse(null);
     }
 
-    void tick(ServerLevel level, SightBlockEntity.Gaze gaze, boolean fire) {
+    /** {@code leads}: whether the chosen weapon's mount fires with the others. */
+    void tick(ServerLevel level, SightBlockEntity.Gaze gaze, boolean fire, boolean leads) {
         if (!module.battery() || gaze == null) {
             publish(new byte[0]);
             return;
@@ -99,7 +100,7 @@ final class Battery {
                     : laid.computeIfAbsent(mount, m -> lay(level, cannon, m, point, motion));
             next[i] = state;
             // missiles go one by one, each on its own pulse
-            if (state == READY && mount.launcher() == null) ready.add(mount);
+            if (state == READY && mount.launcher() == null && (leads || mount != leading)) ready.add(mount);
         }
         publish(next);
         if (!fire || ready.isEmpty()) return;
