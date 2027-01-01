@@ -273,6 +273,10 @@ final class Terrain extends SavedData {
         if (tiles.size() > MOST) tiles.pollFirstEntry();
     }
 
+    boolean empty() {
+        return tiles.isEmpty();
+    }
+
     /** The height of the land at a point of the world, if it has been seen. */
     OptionalInt height(int x, int z) {
         Tile tile = tiles.get(ChunkPos.asLong(x >> CELL >> SIDE, z >> CELL >> SIDE));

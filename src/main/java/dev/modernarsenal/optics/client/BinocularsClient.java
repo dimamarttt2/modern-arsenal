@@ -33,6 +33,7 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.List;
 import java.util.Locale;
 
 /** Looking through binoculars (held, or toggled by the use button): the wheel zooms 2x to 128x, the mouse slows with it, the attack button lases, held it clears. */
@@ -67,6 +68,14 @@ final class BinocularsClient {
         NeoForge.EVENT_BUS.addListener(BinocularsClient::onScroll);
         NeoForge.EVENT_BUS.addListener(BinocularsClient::onTurn);
         NeoForge.EVENT_BUS.addListener(BinocularsClient::onRenderHand);
+    }
+
+    /** A few times a second, while linked binoculars are looked through: linked monitors map what is seen. */
+    private static void tellLook() {
+        LocalPlayer player = Minecraft.getInstance().player;
+        if (!scoping() || player.tickCount % 5 != 0 || Binoculars.held(player).map(s -> Binoculars.links(s).ticked().isEmpty()).orElse(true)) return;
+        Vec3 look = player.getViewVector(1);
+        PacketDistributor.sendToServer(new BinocularsEditPacket(BinocularsEditPacket.Op.LOOK, 0, 0, List.of(look.x, look.y, look.z)));
     }
 
     private static boolean scoping() {
@@ -180,6 +189,7 @@ final class BinocularsClient {
             shownZoom = lastZoom = 1;
             return;
         }
+        tellLook();
         lastZoom = shownZoom;
         shownZoom = (float) Math.exp(Mth.lerp(0.5, Math.log(shownZoom), Math.log(zoom)));
         boolean pressed = attackPressed;

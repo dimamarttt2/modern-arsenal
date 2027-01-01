@@ -20,7 +20,9 @@ public record BinocularsEditPacket(Op op, int index, int value, List<Double> dat
         /** From a bound key, out of the menu: the next weapon, or weapon {@code value}. */
         CYCLE, SELECT,
         /** A digit: a round of kind {@code value} for the channel, 0 calls off what was asked. */
-        LOAD
+        LOAD,
+        /** Looked through, towards {@code data}: monitors map what is seen. */
+        LOOK
     }
 
     public static final Type<BinocularsEditPacket> TYPE = new Type<>(ModernArsenal.id("binoculars_edit"));

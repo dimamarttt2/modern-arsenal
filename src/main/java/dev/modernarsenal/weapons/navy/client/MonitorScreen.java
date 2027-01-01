@@ -1,5 +1,6 @@
 package dev.modernarsenal.weapons.navy.client;
 
+import org.lwjgl.glfw.GLFW;
 import dev.modernarsenal.weapons.navy.MonitorAsk;
 import dev.modernarsenal.weapons.navy.MonitorView;
 import net.minecraft.client.gui.GuiGraphics;
@@ -14,6 +15,7 @@ final class MonitorScreen extends Screen {
     private final Console console;
     private int wide, high, left, top;
     private int firing = -1;
+    private boolean dragged;
 
     /** Of the same land as the glass: the window only lays the picture out anew. */
     MonitorScreen(Console glass) {
@@ -55,6 +57,10 @@ final class MonitorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
+            dragged = false;
+            return true;
+        }
         Console.Touch touch = console.at(mouseX - left, mouseY - top);
         if (touch != null && console.turn(touch)) {
             Monitors.click();
@@ -70,7 +76,16 @@ final class MonitorScreen extends Screen {
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
         firing = -1;
+        if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && !dragged) console.centre();
         return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button != GLFW.GLFW_MOUSE_BUTTON_MIDDLE) return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+        dragged = true;
+        console.pan(dragX, dragY);
+        return true;
     }
 
     /** The trigger stays pulled while its key is held; a monitor that is silent is gone or out of reach. */

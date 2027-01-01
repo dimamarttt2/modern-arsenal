@@ -1421,5 +1421,8 @@
   "modernarsenal.ponder.monitor_map.text_9": "...а потом ПКМ в любом другом месте: та же картина и те же кнопки у вас в руках, пока техника загружена",
   "screen.modernarsenal.monitor.hint.mark": "Навести орудия в эту точку: %s",
   "screen.modernarsenal.monitor.hint.unmark": "Снять точку",
-  "optics.modernarsenal.manager.monitor_settings": "Настройки монитора"
+  "optics.modernarsenal.manager.monitor_settings": "Настройки монитора",
+  "item.modernarsenal.binoculars.kind.monitor": "Монитор",
+  "modernarsenal.ponder.monitor_map.text_10": "Свяжите бинокль с монитором правой кнопкой: то, на что вы смотрите в него, тоже попадает на карту",
+  "modernarsenal.ponder.monitor_map.text_11": "В окне монитора тащите карту средней кнопкой мыши; щелчок средней кнопкой возвращает вашу машину в середину"
 }

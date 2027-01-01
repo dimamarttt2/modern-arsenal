@@ -396,6 +396,12 @@ final class NavyScenes {
         scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.GREEN).independent(20)
                 .text("...then right-click anywhere else: the same picture and the same keys in your hands, as long as the vehicle is loaded");
         scene.idle(110);
+        scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("Link binoculars to the monitor with a right-click: what you look at through them is put on its map too");
+        scene.idle(120);
+        scene.overlay().showText(110).attachKeyFrame().independent(20)
+                .text("In the monitor's window, hold the middle button to drag the map; a middle click brings your vehicle back to the middle");
+        scene.idle(120);
         scene.markAsFinished();
     }
 

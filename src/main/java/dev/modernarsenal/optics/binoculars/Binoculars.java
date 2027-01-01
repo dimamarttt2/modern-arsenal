@@ -7,6 +7,7 @@ import dev.modernarsenal.optics.ballistics.Shot;
 import dev.modernarsenal.optics.block.FireControl;
 import dev.modernarsenal.optics.laser.Lasers;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
+import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
 import dev.modernarsenal.optics.item.BinocularsLinks;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -39,7 +40,7 @@ import java.util.Optional;
  */
 public final class Binoculars {
 
-    public enum Kind { CHANNEL, LUACUIT, COMPUTER, MISSING }
+    public enum Kind { CHANNEL, LUACUIT, COMPUTER, MISSING, MONITOR }
 
     public enum Status { OK, FAR, NO_SIGHT }
 
@@ -61,6 +62,7 @@ public final class Binoculars {
     public static Kind kind(Level level, BlockPos pos) {
         BlockEntity be = level.getBlockEntity(pos);
         if (be instanceof OpticsModuleBlockEntity) return Kind.CHANNEL;
+        if (be instanceof MonitorBlockEntity) return Kind.MONITOR;
         if (LUACUIT.equals(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()))) return Kind.LUACUIT;
         if (be != null && computers != null && computers.is(be)) return Kind.COMPUTER;
         return Kind.MISSING;
@@ -83,6 +85,15 @@ public final class Binoculars {
     private static Optional<ServerLevel> reach(ServerPlayer player, GlobalPos link) {
         ServerLevel level = player.serverLevel();
         return link.dimension().equals(level.dimension()) && level.hasChunkAt(link.pos()) ? Optional.of(level) : Optional.empty();
+    }
+
+    /** What the player looks at through the binoculars goes onto the map of every ticked monitor. */
+    private static void scout(ServerPlayer player, BinocularsLinks links, Vec3 look) {
+        for (BinocularsLinks.Link link : links.ticked()) {
+            reach(player, link.pos()).ifPresent(level -> {
+                if (level.getBlockEntity(link.pos().pos()) instanceof MonitorBlockEntity monitor) monitor.main().scout(player, look);
+            });
+        }
     }
 
     // --- lasing ---
@@ -127,6 +138,10 @@ public final class Binoculars {
                     }
                     target(level, pos, clear ? null : scriptPoint, eye, player);
                     if (scriptPoint != null && shown == null) shown = scriptPoint;
+                }
+                case MONITOR -> {
+                    reached++;
+                    if (!clear && shown == null) shown = scriptHit(level, player, eye, look);
                 }
                 default -> {
                 }
@@ -272,6 +287,10 @@ public final class Binoculars {
                 BinocularsLinks next = links.withData(edit.data());
                 stack.set(OpticsRegistries.BINOCULARS_LINKS.get(), next);
                 sendData(player, next.data());
+            }
+            case LOOK -> {
+                if (edit.data().size() == 3) scout(player, links, new Vec3(edit.data().get(0), edit.data().get(1), edit.data().get(2)));
+                return;
             }
             case MODE -> stack.set(OpticsRegistries.BINOCULARS_LINKS.get(), links.withToggle(!links.toggle()));
             case BIND -> {

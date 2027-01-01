@@ -1421,5 +1421,8 @@
   "modernarsenal.ponder.monitor_map.text_9": "...then right-click anywhere else: the same picture and the same keys in your hands, as long as the vehicle is loaded",
   "screen.modernarsenal.monitor.hint.mark": "Lay the guns on this point: %s",
   "screen.modernarsenal.monitor.hint.unmark": "Let the point go",
-  "optics.modernarsenal.manager.monitor_settings": "Monitor settings"
+  "optics.modernarsenal.manager.monitor_settings": "Monitor settings",
+  "item.modernarsenal.binoculars.kind.monitor": "Monitor",
+  "modernarsenal.ponder.monitor_map.text_10": "Link binoculars to the monitor with a right-click: what you look at through them is put on its map too",
+  "modernarsenal.ponder.monitor_map.text_11": "In the monitor's window, hold the middle button to drag the map; a middle click brings your vehicle back to the middle"
 }

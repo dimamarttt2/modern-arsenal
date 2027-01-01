@@ -56,6 +56,8 @@ final class Console {
     private int scopeX, scopeY, scopeR;
     private double scopeEast, scopeSouth;
     private float scopeHeading, scopeRange;
+    /** How far the view is dragged off the own vehicle, blocks of the world. */
+    private double panEast, panSouth;
     /** Keys, and the lines of the list, which have no face of their own. */
     private final List<Button> buttons = new ArrayList<>(), rows = new ArrayList<>();
     private final List<Dot> dots = new ArrayList<>();
@@ -448,26 +450,49 @@ final class Console {
         }
     }
 
+    /** Drags the picture by so much of the glass. */
+    void pan(double dx, double dy) {
+        if (scopeR == 0) return;
+        double turn = Math.toRadians(scopeHeading), blocks = scopeRange / scopeR;
+        panEast -= (dx * Math.cos(turn) - dy * Math.sin(turn)) * blocks;
+        panSouth -= (dx * Math.sin(turn) + dy * Math.cos(turn)) * blocks;
+    }
+
+    /** Back over the own vehicle. */
+    void centre() {
+        panEast = panSouth = 0;
+    }
+
+    private boolean within(double x, double y, int cx, int cy, int r) {
+        return Math.hypot(x - cx, y - cy) <= r;
+    }
+
     private void scope(GuiGraphics g, Font font, int cx, int cy, int r) {
         Minecraft mc = Minecraft.getInstance();
         glide.frame();
         float heading = glide.to(0, view.heading());
         float range = glide.range(view.range());
+        boolean panned = panEast != 0 || panSouth != 0;
+        // where the own vehicle is on the glass: the middle, unless the picture is dragged
+        float bearing = (float) Math.toDegrees(Math.atan2(panEast, -panSouth)) - heading;
+        double off = -Math.hypot(panEast, panSouth) / range * r;
+        int ox = panned ? Scope.x(cx, bearing, off) : cx, oy = panned ? Scope.y(cy, bearing, off) : cy;
+        scopeR = r;
+        scopeHeading = heading;
+        scopeRange = range;
         if (view.ground().shown()) {
             double[] middle = glide.place(view.ground().x(), view.ground().z(), range);
             ThermalPalette thermal = ThermalPalette.of(view.ground().palette());
-            ground.draw(g, cx, cy, r, middle[0], middle[1], heading, range, thermal);
+            scopeEast = middle[0] + panEast;
+            scopeSouth = middle[1] + panSouth;
             scopeX = cx;
             scopeY = cy;
-            scopeR = r;
-            scopeEast = middle[0];
-            scopeSouth = middle[1];
-            scopeHeading = heading;
-            scopeRange = range;
-            land(g, font, cx, cy, r, heading, range, thermal);
+            ground.draw(g, cx, cy, r, scopeEast, scopeSouth, heading, range, thermal);
+            land(g, font, cx, cy, ox, oy, r, heading, range, thermal);
         }
         Scope.ring(g, cx, cy, r, EDGE);
-        for (int i = 1; i <= 4; i++) {
+        // what is drawn around the own vehicle stays only while it is in the middle
+        for (int i = 1; !panned && i <= 4; i++) {
             // the rings keep to their distances while the scale changes
             float at = r * view.range() / range * i / 4;
             if (at > r + 0.5f) break;
@@ -481,30 +506,39 @@ final class Console {
             sees |= s.on() && s.station() != MonitorView.Station.LASER;
             sweeps |= s.on() && s.station() == MonitorView.Station.SEARCH;
             if (!s.on() || s.station() != MonitorView.Station.TRACK) continue;
-            for (int side : new int[]{-1, 1}) Scope.line(g, cx, cy, s.azimuth() + side * RadarBlockEntity.SECTOR, 0, r, GRID);
+            if (!panned) for (int side : new int[]{-1, 1}) Scope.line(g, cx, cy, s.azimuth() + side * RadarBlockEntity.SECTOR, 0, r, GRID);
         }
-        if (sweeps && mc.level != null) {
+        if (sweeps && !panned && mc.level != null) {
             double time = mc.level.getGameTime() + mc.getTimer().getGameTimeDeltaPartialTick(false);
             for (int i = 0; i < 12; i++) Scope.line(g, cx, cy, RadarBlockEntity.beam(time) - 1.5f * i - heading, 4, r, Scope.fade(TEXT, 0.4f - 0.032f * i));
         }
         // the own vehicle, bow up
-        g.fill(cx - 1, cy - 4, cx + 1, cy + 4, TEXT);
-        g.fill(cx - 2, cy - 1, cx + 2, cy + 4, TEXT);
+        if (within(ox, oy, cx, cy, r - 4)) {
+            g.fill(ox - 1, oy - 4, ox + 1, oy + 4, TEXT);
+            g.fill(ox - 2, oy - 1, ox + 2, oy + 4, TEXT);
+        }
         if (!sees) {
             Component why = view.sources().stream().map(MonitorView.Source::fault).filter(Objects::nonNull).findFirst().map(Console::fault)
                     .orElseGet(() -> Component.translatable(KEY + (view.sources().isEmpty() ? "none" : "silent")));
             g.drawCenteredString(font, why, cx, cy - r / 2, WARN);
         }
-        for (MonitorView.Mark m : view.marks()) mark(g, font, m, cx, cy, r, range);
+        for (MonitorView.Mark m : view.marks()) {
+            double far = m.distance() < 0 ? r * 0.7 : r * m.distance() / range;
+            if (!panned) mark(g, font, m, cx, cy, r, range, 1);
+            else if (m.distance() >= 0 && within(ox + Math.sin(Math.toRadians(m.azimuth())) * far, oy - Math.cos(Math.toRadians(m.azimuth())) * far, cx, cy, r)) {
+                mark(g, font, m, ox, oy, r, range, Double.MAX_VALUE);
+            }
+        }
     }
 
     /** Warm things and the point the guns are laid on, over the map. */
-    private void land(GuiGraphics g, Font font, int cx, int cy, int r, float heading, float range, ThermalPalette thermal) {
+    private void land(GuiGraphics g, Font font, int cx, int cy, int ox, int oy, int r, float heading, float range, ThermalPalette thermal) {
         for (MonitorView.Ground.Hot hot : view.ground().hot()) {
             float azimuth = (float) Math.toDegrees(Math.atan2(hot.east(), -hot.south())) - heading;
             double far = Math.hypot(hot.east(), hot.south()) / range * r;
-            if (far > r) continue;
-            int x = Scope.x(cx, azimuth, far), y = Scope.y(cy, azimuth, far), half = hot.vehicle() ? 2 : 1;
+            int x = Scope.x(ox, azimuth, far), y = Scope.y(oy, azimuth, far);
+            if (!within(x, y, cx, cy, r)) continue;
+            int half = hot.vehicle() ? 2 : 1;
             g.fill(x - half, y - 1, x + half, y + 1, Ground.heat(thermal, 0.95f));
         }
         if (!view.ground().aimed()) return;
@@ -514,7 +548,7 @@ final class Console {
         int x = Scope.x(cx, azimuth, far), y = Scope.y(cy, azimuth, far);
         g.fill(x - 4, y, x + 5, y + 1, WARN);
         g.fill(x, y - 4, x + 1, y + 5, WARN);
-        g.drawString(font, distance((float) blocks), x + 6, y - 4, WARN, false);
+        g.drawString(font, distance((float) Math.hypot(view.ground().aimX() - view.ground().x(), view.ground().aimZ() - view.ground().z())), x + 6, y - 4, WARN, false);
     }
 
     /** There is something to fire at. */
@@ -522,10 +556,11 @@ final class Console {
         return view.chosen() != 0 || view.ground().aimed();
     }
 
-    private void mark(GuiGraphics g, Font font, MonitorView.Mark m, int cx, int cy, int r, float range) {
+    /** {@code most}: how far past the edge of the scale a mark may stand, in scales. */
+    private void mark(GuiGraphics g, Font font, MonitorView.Mark m, int cx, int cy, int r, float range, double most) {
         float azimuth = glide.to(m.id(), m.azimuth());
         int colour = colour(m);
-        double d = m.distance() < 0 ? r * 0.7 : r * Math.min(1, m.distance() / range);
+        double d = m.distance() < 0 ? r * 0.7 : r * Math.min(most, m.distance() / range);
         int x = Scope.x(cx, azimuth, d), y = Scope.y(cy, azimuth, d);
         boolean dark = (m.kind() == Kind.HELD || m.kind() == Kind.TORPEDO || m.kind() == Kind.BEAM) && System.currentTimeMillis() / 250 % 2 == 0;
         if (m.distance() < 0) Scope.line(g, cx, cy, azimuth, 8, r, Scope.fade(colour, dark ? 0.25f : 0.35f + 0.6f * m.strength()));

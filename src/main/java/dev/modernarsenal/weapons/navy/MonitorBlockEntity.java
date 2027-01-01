@@ -147,6 +147,16 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** The map's own file, and what is in it; taken up when first wanted. */
     private UUID map = UUID.randomUUID();
     private Terrain terrain;
+    /** Those who look through binoculars linked here, and when they last said so. */
+    private final Map<ServerPlayer, Scout> scouts = new HashMap<>();
+
+    private record Scout(Vec3 look, long at) {}
+
+    private static final int SCOUT_TICKS = 15;
+
+    public void scout(ServerPlayer player, Vec3 look) {
+        scouts.put(player, new Scout(look, player.level().getGameTime()));
+    }
     /** A point of the land the guns are laid on, null for none. */
     private Vec3 point;
     /** Up to which change of the map each viewer has it. */
@@ -395,8 +405,13 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** The channels are its cameras: the land in front of their lenses goes on the map. */
     private void survey(ServerLevel level) {
         if (!mapped || stations().isEmpty()) return;
-        List<Terrain.Camera> cameras = cameras();
-        if (!cameras.isEmpty()) terrain(level).look(level, cameras, told.isEmpty() ? CHUNKS_UNSEEN : CHUNKS, MAConfig.MAP_RANGE.get(), !told.isEmpty());
+        scouts.entrySet().removeIf(s -> s.getKey().isRemoved() || level.getGameTime() - s.getValue().at() > SCOUT_TICKS);
+        // binoculars go first: the map grows around whoever looks
+        List<Terrain.Camera> cameras = new ArrayList<>();
+        scouts.forEach((player, scout) -> cameras.add(new Terrain.Camera(player.getEyePosition(), scout.look(), Terrain.DAY)));
+        cameras.addAll(cameras());
+        boolean watched = !told.isEmpty() || !scouts.isEmpty();
+        if (!cameras.isEmpty()) terrain(level).look(level, cameras, watched ? CHUNKS : CHUNKS_UNSEEN, MAConfig.MAP_RANGE.get(), watched);
     }
 
     private Terrain terrain(ServerLevel level) {
@@ -450,7 +465,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     /** The largest scale: only radars see far. */
     private int widest() {
-        return shown.stream().anyMatch(s -> s instanceof RadarBlockEntity) ? RANGES.length - 1 : mapped && !stations().isEmpty() ? MAP_WIDEST : SONAR;
+        return shown.stream().anyMatch(s -> s instanceof RadarBlockEntity) ? RANGES.length - 1 : mapped && level instanceof ServerLevel server && (!stations().isEmpty() || !terrain(server).empty()) ? MAP_WIDEST : SONAR;
     }
 
     /** One contact for each vehicle, from the station that knows the most of it. */
@@ -541,7 +556,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         if (!receivers.isEmpty()) sources.add(new MonitorView.Source(MonitorView.Station.LASER, true, 0, 0, aligns(), null));
         return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
                 channels().filter(OpticsModuleBlockEntity::armed).map(OpticsModuleBlockEntity::awaits).filter(Objects::nonNull).findFirst().orElse(null),
-                chosen == null ? 0 : ids.getOrDefault(chosen, 0), new MonitorView.Ground(centre.x, centre.z, !stations().isEmpty(), mapped,
+                chosen == null ? 0 : ids.getOrDefault(chosen, 0), new MonitorView.Ground(centre.x, centre.z, !stations().isEmpty() || !terrain((ServerLevel) level).empty(), mapped,
                         channels().filter(OpticsModuleBlockEntity::hasThermal).map(c -> c.thermalPalette().ordinal()).findFirst().orElse(0), point != null,
                         point == null ? 0 : Mth.floor(point.x), point == null ? 0 : Mth.floor(point.z), warm((ServerLevel) level, centre)), arms(), sources, marks);
     }
