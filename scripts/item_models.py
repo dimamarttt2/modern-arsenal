@@ -22,6 +22,9 @@ PALETTE = {
     "sand": (176, 158, 112), "tow_green": (58, 74, 52), "konkurs": (96, 104, 88), "khaki": (138, 124, 62), "khaki_dk": (108, 96, 48), "spike": (76, 84, 60), "ataka": (112, 126, 90),
     "tpk_green": (108, 122, 78), "yellow": (232, 190, 50), "he": (220, 138, 50), "he_dk": (164, 100, 42),
     "pink": (236, 110, 220), "optic": (70, 92, 150),
+    # ship's haze grey and what goes with it
+    "haze": (134, 142, 148), "haze_lt": (168, 175, 178), "haze_dk": (92, 100, 108), "louver": (104, 112, 118),
+    "hazard": (232, 190, 50),
 }
 KIND = {
     "olive": "paint", "olive2": "paint", "dark": "paint", "konkurs": "paint", "tow_green": "paint", "sand": "paint",
@@ -29,6 +32,7 @@ KIND = {
     "steel": "metal", "steel_md": "metal", "steel_dk": "metal", "brass": "metal", "copper": "metal", "grey": "metal",
     "grey_dk": "metal", "body": "paint", "black": "rubber", "rubber": "rubber", "wire": "braid", "glass": "glass",
     "screen": "glass", "he": "paint", "he_dk": "paint",
+    "haze": "paint", "haze_lt": "paint", "haze_dk": "paint", "louver": "louver", "hazard": "hazard",
 }
 
 
@@ -361,71 +365,187 @@ def torpedo_acoustic():
     return torpedo("tpk_green", "rubber", "yellow")
 
 
+def disc(y0, y1, h, c, cx=8, cz=8):
+    """An eight-sided upright disc of half-size h."""
+    a = h * math.tan(math.radians(22.5))
+    out = []
+    for w, d, angle in ((a, h, 0), (a, h, 45), (h, a, 0), (a, h, -45)):
+        f, t = [cx - w, y0, cz - d], [cx + w, y1, cz + d]
+        out.append(box(f, t, c, rot(angle, "y", f, t) if angle else None) | {"round": f"{c} {cx} {cz} {y0} {h}"})
+    return out
+
+
+def annulus(cx, cy, z0, z1, r, w, c):
+    """An eight-sided flat ring in the x-y plane, outer radius r, width w: a dish is a few of them set back."""
+    s = r * math.tan(math.radians(22.5))
+    top = ([cx - s, cy + r - w, z0], [cx + s, cy + r, z1])
+    bottom = ([cx - s, cy - r, z0], [cx + s, cy - r + w, z1])
+    out = [box(*top, c), box(*bottom, c), box([cx - r, cy - s, z0], [cx - r + w, cy + s, z1], c),
+           box([cx + r - w, cy - s, z0], [cx + r, cy + s, z1], c)]
+    for f, t in (top, bottom):
+        out += [box(f, t, c, {"angle": a, "axis": "z", "origin": [cx, cy, (z0 + z1) / 2]}) for a in (45, -45)]
+    return [e | {"round": f"{c} {cx} {cy} {r}"} for e in out]
+
+
+def around(f, t, c):
+    """A box on the north side of the centre and its copies on the seven other sides of an octagon."""
+    out = []
+    for turn in (0, 1, 2, 3):
+        g, u = list(f), list(t)
+        for _ in range(turn):
+            g, u = [16 - u[2], g[1], g[0]], [16 - g[2], u[1], u[0]]
+        out.append(box(g, u, c))
+        out.append(box(g, u, c, {"angle": 45, "axis": "y", "origin": [8, (g[1] + u[1]) / 2, 8]}))
+    return out
+
+
 def torpedo_tube():
-    """A deck tube with an open muzzle: flanged joints, the rear door with its wheel, two saddles; stretched along by STRETCH."""
-    els = cyl(8, 8, -14, 29, 5, "steel_md") + cyl(8, 8, -16, -14, 5.6, "steel_dk") + cyl(8, 8, -16.14, -16, 4.3, "black")
-    for z in (0, 14):
-        els += cyl(8, 8, z, z + 1, 5.6, "steel_dk")
-    els += cyl(8, 8, 29, 31, 5.7, "steel_dk") + cyl(8, 8, 31, 31.4, 2, "brass")
-    els += [box([4, 2, z], [12, 3.6, z + 3], "steel_dk") for z in (-8, 20)]
-    els += [box([6.6, 12.9, 3], [9.4, 14.2, 12], "olive")]
+    """A deck tube: bolted flanges, the breech door with its hand wheel, the air flask and its piping on top, the
+    firing box, saddles on feet; stretched along by STRETCH."""
+    els = cyl(8, 8, -14, 29, 4.7, "haze") + cyl(8, 8, -16.14, -16, 4.1, "black")
+    for z0, z1, r, c in ((-16, -14, 5.6, "haze_dk"), (-8, -7, 5.3, "haze_dk"), (5, 6, 5.3, "haze_dk"),
+                         (18, 19, 5.3, "haze_dk"), (27, 29, 5.7, "haze_dk"), (29, 30.4, 5, "haze")):
+        els += cyl(8, 8, z0, z1, r, c)
+    # the bolts of the muzzle and breech flanges
+    for z in (-14, 26.6):
+        els += [box([8 + x - 0.4, 8 + y - 0.4, z], [8 + x + 0.4, 8 + y + 0.4, z + 0.4], "steel")
+                for x, y in ((0, 5.2), (0, -5.2), (5.2, 0), (-5.2, 0), (3.7, 3.7), (-3.7, 3.7), (3.7, -3.7), (-3.7, -3.7))]
+    # the hand wheel of the breech door and its locking dogs
+    els += annulus(8, 8, 31.2, 31.8, 3.2, 0.6, "yellow") + cyl(8, 8, 30.4, 32, 0.8, "steel_dk")
+    els += [box([5, 7.7, 31.2], [11, 8.3, 31.7], "steel"), box([7.7, 5, 31.2], [8.3, 11, 31.7], "steel")]
+    els += [box([7, 13, 29], [9, 14, 30.6], "steel_dk"), box([12.7, 6.6, 28.4], [13.9, 9.4, 30.8], "steel_dk")]
+    # compressed air flask, its straps and the pipe down to the breech
+    els += cyl(8, 14.9, 8, 24, 1.5, "louver") + cyl(8, 14.9, 7.2, 8, 1, "brass") + cyl(8, 14.9, 24, 24.8, 1, "brass")
+    for z in (10, 21):
+        els += [box([6.2, 12.6, z], [9.8, 16.7, z + 0.7], "steel_dk")]
+    els += [box([7.6, 14.5, 24.8], [8.4, 15.3, 27.5], "copper"), box([7.6, 13, 26.7], [8.4, 14.5, 27.5], "copper")]
+    els += [box([2.6, 9.4, -6], [3.1, 10.1, 27], "copper"), box([2.4, 9, 2], [3.3, 10.5, 3.4], "steel_dk")]
+    # firing box with its cable, a yellow arrow plate
+    els += [box([12.4, 8.6, 8], [14, 11.8, 14], "haze_dk"), box([14, 9.4, 9], [14.4, 11, 13], "louver"),
+            box([13, 7, 13], [13.6, 8.6, 13.6], "black")]
+    els += [box([5.6, 12.5, -12], [10.4, 13.1, -9.5], "yellow")]
+    for z in (-11, 21):
+        els += [box([3.8, 2, z], [12.2, 3.8, z + 3], "haze_dk"), box([2.6, 0, z + 0.4], [4.8, 2.6, z + 2.6], "steel_dk"),
+                box([11.2, 0, z + 0.4], [13.4, 2.6, z + 2.6], "steel_dk")]
     return els
 
 
 def sonar():
-    """A sonar dome hung under the hull: the flange with its bolts, a steel collar, the black rubber dome, a yellow bow mark."""
-    def disc(y0, y1, h, c):
-        a = h * math.tan(math.radians(22.5))
-        out = []
-        for w, d, angle in ((a, h, 0), (a, h, 45), (h, a, 0), (a, h, -45)):
-            f, t = [8 - w, y0, 8 - d], [8 + w, y1, 8 + d]
-            out.append(box(f, t, c, rot(angle, "y", f, t) if angle else None) | {"round": f"{c} {y0} {h}"})
-        return out
-
-    els = disc(15.7, 16, 5.9, "black") + disc(14.5, 15.7, 6, "steel_dk") + disc(12, 14.5, 5, "steel_md") + disc(11.3, 12, 5.2, "steel_dk")
-    els += disc(6, 11.3, 4.9, "rubber") + disc(4.6, 6, 4.2, "rubber") + disc(3.6, 4.6, 2.9, "rubber") + disc(3, 3.6, 1.4, "rubber")
-    els += [box([8 + x - 0.5, 14, 8 + z - 0.5], [8 + x + 0.5, 14.5, 8 + z + 0.5], "steel") for x, z in ((3.9, 3.9), (-3.9, 3.9), (3.9, -3.9), (-3.9, -3.9))]
-    els += [box([7.3, 12.4, 2.7], [8.7, 14.1, 3], "yellow")]
+    """A cylindrical hydrophone array under the hull: the bolted flange, the neck with its cable, eight columns of
+    black elements between two clamp rings, the rounded bottom."""
+    els = disc(15, 16, 6, "haze_dk") + disc(13, 15, 3.4, "haze")
+    els += [box([8 + x - 0.5, 14.5, 8 + z - 0.5], [8 + x + 0.5, 15, 8 + z + 0.5], "steel")
+            for x, z in ((4.6, 1.9), (-4.6, 1.9), (4.6, -1.9), (-4.6, -1.9), (1.9, 4.6), (-1.9, 4.6), (1.9, -4.6), (-1.9, -4.6))]
+    els += [box([11, 12.6, 7.4], [12.4, 15, 8.6], "black"), box([8.6, 12.6, 7.4], [11, 13.4, 8.6], "black")]
+    els += disc(12, 13, 5.6, "steel_md") + disc(5.6, 12, 3.9, "steel_dk") + disc(4.6, 5.6, 5.6, "steel_md")
+    # the elements, three to a column
+    for y in (6, 8, 10):
+        els += around([6.5, y, 3], [9.5, y + 1.6, 4.2], "rubber")
+    # tie rods between the rings
+    els += around([7.6, 5.6, 2.5], [8.4, 12, 3], "brass")[1::2]
+    els += disc(3.6, 4.6, 4.2, "rubber") + disc(2.9, 3.6, 2.8, "rubber") + disc(2.5, 2.9, 1.2, "steel_md")
+    els += [box([7.3, 12.2, 2.3], [8.7, 12.8, 2.6], "hazard")]
     return els
 
 
 def radar_search():
-    """The pedestal of a navigation radar: a flange, the drive's housing with its cooling ribs, the neck."""
-    els = [box([3, 0, 3], [13, 1, 13], "steel_dk"), box([4, 1, 4], [12, 6.4, 12], "white"), box([4.6, 6.4, 4.6], [11.4, 7.2, 11.4], "grey")]
-    els += [box([x - 0.4, 0.9, z - 0.4], [x + 0.4, 1.5, z + 0.4], "steel") for x in (3.6, 12.4) for z in (3.6, 12.4)]
-    els += [box([11.9, y, 5], [12.4, y + 0.6, 11], "grey") for y in (2, 3.2, 4.4)]
-    els += [box([6.4, 7.2, 6.4], [9.6, 11, 9.6], "grey"), box([6.6, 2.2, 3.7], [9.4, 5, 4.1], "steel_dk"), box([7.2, 1.2, 3.6], [8.8, 1.9, 4.05], "yellow")]
+    """The drive of a surface search radar: a bolted flange, the gearbox, the motor beside it, the junction box with
+    its cable, the rotating joint on the neck."""
+    els = disc(0, 1, 5.4, "haze_dk")
+    els += [box([x - 0.4, 1, z - 0.4], [x + 0.4, 1.5, z + 0.4], "steel") for x, z in
+            ((3.4, 8), (12.6, 8), (8, 3.4), (8, 12.6), (4.8, 4.8), (11.2, 4.8), (4.8, 11.2), (11.2, 11.2))]
+    els += disc(1, 2, 3.6, "haze_dk") + [box([4.4, 2, 4.4], [11.6, 6, 11.6], "haze")] + disc(6, 7.2, 3.6, "haze_dk")
+    # gussets of the housing
+    els += [box([x, 1, z], [x + 0.8, 4, z + 0.8], "haze_dk") for x in (3.8, 11.4) for z in (3.8, 11.4)]
+    # motor with cooling fins on the east side, its cap
+    els += [box([11.6, 2.4, 5.6], [14, 5.6, 10.4], "louver"), box([14, 2.8, 6.2], [14.8, 5.2, 9.8], "steel_dk")]
+    # junction box and cable on the north side
+    els += [box([5.6, 2.4, 3.4], [10.4, 5.4, 4.4], "haze_lt"), box([7.4, 3.4, 3.1], [8.6, 4.4, 3.4], "hazard"),
+            box([6.2, 0.9, 3.5], [7, 2.4, 4.3], "black"), box([3.6, 2.4, 6], [4.4, 5.2, 10], "louver")]
+    els += disc(7.2, 9.4, 2, "steel_md") + disc(9.4, 10, 2.6, "steel_dk") + disc(10, 11, 1.4, "steel_md")
     return els
 
 
 def radar_search_antenna():
-    """The slotted bar that turns: a white shell, the dark window it radiates through, end caps; its face to the north."""
-    els = [box([-5, 12, 6.2], [21, 15, 9.6], "white"), box([-4.4, 12.5, 5.8], [20.4, 14.5, 6.3], "black")]
-    els += [box([x, 11.8, 6], [x + 0.8, 15.2, 9.8], "steel_dk") for x in (-5.8, 21)]
-    els += [box([6, 11, 6.5], [10, 12.1, 10], "steel_dk"), box([5, 12.6, 9.5], [11, 14.4, 10.6], "grey")]
+    """What turns: a wide reflector of horizontal bars curved at its ends, the feed horn on a boom in front of it,
+    the counterweight behind, a thin interrogator bar on top. It looks north."""
+    def bent(f, t, side):
+        return box(f, t, "haze_lt", {"angle": 22.5 * side, "axis": "y", "origin": [8 + 6 * side, 13.5, 9]})
+
+    els = []
+    for y, h in ((11.2, 0.8), (12.6, 0.45), (13.7, 0.45), (14.8, 0.45), (15.9, 0.8)):
+        els.append(box([2, y, 9], [14, y + h, 9.6], "haze_lt"))
+        els.append(bent([-4, y, 9], [2, y + h, 9.6], -1))
+        els.append(bent([14, y, 9], [20, y + h, 9.6], 1))
+    for x in (2, 5.6, 10, 13.4):
+        els.append(box([x, 11.2, 9.6], [x + 0.6, 16.7, 10.1], "haze_dk"))
+    for x, side in ((-4, -1), (-1.2, -1), (19.4, 1), (16.6, 1)):
+        els.append(bent([x, 11.2, 9.55], [x + 0.6, 16.7, 10.05], side) | {"_c": "haze_dk"})
+    # the hub, the counterweight and the braces to the reflector's ends
+    els += [box([6.4, 11, 6.6], [9.6, 12.2, 10.4], "steel_dk"), box([5.4, 12, 10.1], [10.6, 14.6, 12.4], "haze_dk"),
+            box([6.4, 12.4, 12.4], [9.6, 14.2, 13.2], "louver"), box([2.2, 11.4, 10.1], [13.8, 11.9, 10.6], "steel_md")]
+    # feed horn on its boom, the waveguide up to it
+    els += [box([7.4, 11.2, 3.4], [8.6, 11.8, 6.6], "steel_md"), box([7.6, 11.8, 3.6], [8.4, 12.6, 4.4], "copper"),
+            box([6.2, 12.6, 3], [9.8, 14.4, 4.4], "haze_dk"), box([6.6, 12.9, 4.4], [9.4, 14.1, 4.8], "hazard")]
+    els += [box([3, 17.2, 8.8], [13, 18.2, 9.8], "haze_dk")] + [box([x, 16.7, 9], [x + 0.5, 17.2, 9.5], "steel_dk") for x in (4, 11.5)]
     return els
 
 
 def radar_track():
-    """A dish on a yoke: the turntable, two arms, a shallow bowl of rings with its feed on three struts, the box behind."""
-    els = [box([3, 0, 3], [13, 1.2, 13], "steel_dk"), box([4.4, 1.2, 4.4], [11.6, 3, 11.6], "grey")]
-    els += [box([x, 3, 6.6], [x + 1.4, 11, 10.4], "white") for x in (1.4, 13.2)] + [box([1.4, 2, 6.6], [14.6, 3.4, 10.4], "white")]
-    els += cyl(8, 9.5, 5.2, 6, 6.3, "white") + cyl(8, 9.5, 6, 7, 5.6, "white") + cyl(8, 9.5, 7, 8, 4, "grey")
-    els += cyl(8, 9.5, 5.05, 5.2, 5.6, "steel_md") + cyl(8, 9.5, 4.9, 5.05, 4.6, "white")
-    els += cyl(8, 9.5, 2.2, 3.6, 0.9, "black") + cyl(8, 9.5, 3.6, 4.9, 0.4, "steel_dk")
-    els += [box([5, 6.8, 8], [11, 12.2, 11.4], "steel_md"), box([2.8, 8.7, 7.6], [13.2, 10.3, 9.2], "steel_dk")]
-    els += [box([7.2, 0.4, 2.8], [8.8, 1, 3.05], "yellow")]
+    """A tracking radar: the turntable, the fork with its elevation bearings, a deep dish of rings with its feed on
+    three struts, the transmitter and counterweights behind, a sighting camera on one arm."""
+    cy, els = 9.5, disc(0, 1.2, 5.4, "haze_dk") + disc(1.2, 2, 4.2, "steel_dk")
+    els += [box([1.4, 2, 7], [14.6, 3.6, 11], "haze")]
+    for x in (0.9, 13.3):
+        els += [box([x, 3.6, 7.4], [x + 1.8, 10.6, 10.6], "haze"), box([x + 0.2, 10.6, 7.8], [x + 1.6, 11.4, 10.2], "haze_dk")]
+    for x in (0.4, 14.9):
+        els += [box([x, 8.6, 8.2], [x + 0.7, 10.4, 10], "steel")]
+    els += [box([2.7, 8.8, 8.4], [13.3, 10.2, 9.8], "steel_dk")]
+    # the dish, deeper towards the middle
+    els += annulus(8, cy, 4.6, 5.8, 6.4, 0.7, "haze_dk") + annulus(8, cy, 5.5, 6.4, 5.9, 1.9, "haze_lt")
+    els += annulus(8, cy, 6.2, 7, 4.2, 1.9, "haze_lt") + cyl(8, cy, 6.8, 7.6, 2.5, "haze_lt")
+    els += cyl(8, cy, 6.4, 6.8, 0.9, "steel_dk")
+    # the feed horn and its struts
+    els += cyl(8, cy, 1, 2.4, 1, "haze_dk") + cyl(8, cy, 2.4, 2.9, 0.65, "copper")
+    for f, t, axis, angle in (([7.75, cy + 2.2, -0.4], [8.25, cy + 2.7, 6.8], "x", -45),
+                              ([5.3, cy - 0.25, -0.4], [5.8, cy + 0.25, 6.8], "y", -45),
+                              ([10.2, cy - 0.25, -0.4], [10.7, cy + 0.25, 6.8], "y", 45)):
+        els.append(box(f, t, "steel_dk", rot(angle, axis, f, t)))
+    # behind: the transmitter with its cooling slats, waveguide, two counterweights
+    els += [box([4.8, 6.6, 7.6], [11.2, 12.4, 12], "haze"), box([5.4, 7.2, 12], [10.6, 11.8, 12.7], "louver"),
+            box([7.3, 12.4, 8], [8.7, 13.2, 11], "copper"), box([7.3, 13.2, 7], [8.7, 14, 8.6], "copper")]
+    els += [box([x, 5.2, 11.2], [x + 2, 7, 13.4], "steel_dk") for x in (3.2, 10.8)]
+    # camera on the east arm
+    els += [box([13.4, 11.4, 6], [15.8, 13.4, 10.4], "haze_dk"), box([13.9, 11.8, 5.4], [15.3, 13, 6], "glass")]
+    els += [box([5.4, 0.3, 2.5], [10.6, 1, 2.75], "hazard"), box([7, 2.2, 11.4], [9, 3.4, 12.4], "black")]
     return els
 
 
 def radar_warner():
-    """A receiver on a short mast: a box with a black spiral antenna on each side."""
-    els = [box([5.6, 0, 5.6], [10.4, 0.8, 10.4], "steel_dk"), box([7, 0.8, 7], [9, 5.2, 9], "steel_md"),
-           box([4.2, 5.2, 4.2], [11.8, 10.2, 11.8], "white"), box([4.8, 10.2, 4.8], [11.2, 10.9, 11.2], "grey")]
-    for f, t in (([5.8, 5.9, 3.7], [10.2, 9.5, 4.2]), ([5.8, 5.9, 11.8], [10.2, 9.5, 12.3]),
-                 ([3.7, 5.9, 5.8], [4.2, 9.5, 10.2]), ([11.8, 5.9, 5.8], [12.3, 9.5, 10.2])):
-        els.append(box(f, t, "black"))
-    els += [box([7, 5.3, 3.9], [9, 5.8, 4.25], "yellow")]
+    """A warning receiver: a mast with a junction box, four arms with a round spiral antenna each, looking four ways,
+    an omnidirectional dome on top."""
+    els = disc(0, 0.9, 3.4, "haze_dk") + disc(0.9, 6.6, 0.9, "haze") + [box([6, 1.4, 5.8], [10, 4.2, 7.1], "haze_lt")]
+    els += [box([7.4, 2.4, 5.5], [8.6, 3.4, 5.8], "hazard"), box([9, 0.9, 6.4], [9.7, 1.4, 7.1], "black")]
+    els += [box([6.4, 6.6, 6.4], [9.6, 9.8, 9.6], "haze_dk")]
+    antenna = [
+        ([7.4, 7.6, 4.8], [8.6, 8.8, 6.4], "steel_md"),
+        # the pod, an octagon of two crossed slabs
+        ([5.4, 6.6, 3.6], [10.6, 9.8, 4.8], "haze_lt"), ([6.4, 5.6, 3.6], [9.6, 6.6, 4.8], "haze_lt"),
+        ([6.4, 9.8, 3.6], [9.6, 10.8, 4.8], "haze_lt"),
+        # its dark face and the spiral on it
+        ([6, 6.7, 3.4], [10, 9.7, 3.6], "black"), ([6.6, 6.2, 3.4], [9.4, 6.7, 3.6], "black"),
+        ([6.6, 9.7, 3.4], [9.4, 10.2, 3.6], "black"),
+        ([6.6, 9.1, 3.2], [9.4, 9.5, 3.4], "brass"), ([9, 6.9, 3.2], [9.4, 9.1, 3.4], "brass"),
+        ([6.6, 6.9, 3.2], [9, 7.3, 3.4], "brass"), ([6.6, 7.3, 3.2], [7, 8.5, 3.4], "brass"),
+        ([7, 8.1, 3.2], [8.4, 8.5, 3.4], "brass"),
+    ]
+    for f, t, c in antenna:
+        g, u = list(f), list(t)
+        for _ in range(4):
+            els.append(box(g, u, c))
+            g, u = [16 - u[2], g[1], g[0]], [16 - g[2], u[1], u[0]]
+    els += disc(9.8, 11.4, 0.8, "steel_md") + disc(11.4, 12, 2.4, "steel_dk") + disc(12, 14, 2, "haze_lt")
+    els += disc(14, 14.8, 1.2, "haze_lt") + [box([7.7, 14.8, 7.7], [8.3, 16, 8.3], "steel")]
     return els
 
 
@@ -944,6 +1064,10 @@ def paint(c, w, h):
             d = 0
             if kind == "paint":
                 d = {0: 4, 2: -3}.get((x + y) % 4, 0)
+            elif kind == "louver":
+                d = -38 if y % 2 else 12
+            elif kind == "hazard":
+                d = -190 if (x + y) // 2 % 2 else 0
             elif kind == "metal":
                 d = 7 if y % 3 == 0 else -5 if y % 3 == 2 else 0
             elif kind == "rubber":
