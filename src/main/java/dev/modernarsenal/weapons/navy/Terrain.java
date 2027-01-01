@@ -1,6 +1,7 @@
 package dev.modernarsenal.weapons.navy;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -14,8 +15,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -25,13 +28,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * The land as the channels of a monitor have seen it: map colour, height and what saw it, by cells of the world,
- * remembered until the monitor is unloaded. Chunks in the sectors before the lenses are painted whole, the nearest
- * first, over and over; those not loaded are read from the save once.
+ * saved with the world in a file of the monitor's own. Chunks in the sectors before the lenses are painted whole, the
+ * nearest first, over and over, the new ones faster; those not loaded are read from the save once.
  */
-final class Terrain {
+final class Terrain extends SavedData {
 
     /** Blocks to a cell and cells to the side of a tile, as powers of two. */
     static final int CELL = 1, SIDE = 4;
@@ -42,7 +46,7 @@ final class Terrain {
     /** Half the sector a channel maps, as a cosine: wider than its sight, as a survey camera's. */
     private static final double CONE = Math.cos(Math.toRadians(35));
     /** Places for a chunk looked at in a tick, loaded or not; chunks being read from the save at once. */
-    private static final int PLACES = 1024, READS = 16;
+    private static final int PLACES = 4096, READS = 64;
 
     /** A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both. */
     record Camera(Vec3 eye, Vec3 way, int sight) {
@@ -79,10 +83,48 @@ final class Terrain {
     private final Set<Long> asked = new HashSet<>();
     private int reading;
 
+    static Terrain of(ServerLevel level, UUID map) {
+        return level.getDataStorage().computeIfAbsent(new Factory<>(Terrain::new, (tag, registries) -> load(tag)), "modernarsenal_map_" + map);
+    }
+
+    private static Terrain load(CompoundTag tag) {
+        Terrain terrain = new Terrain();
+        for (Tag entry : tag.getList("tiles", Tag.TAG_COMPOUND)) {
+            CompoundTag saved = (CompoundTag) entry;
+            byte[] colours = saved.getByteArray("colours"), flags = saved.getByteArray("flags"), heights = saved.getByteArray("heights");
+            if (colours.length != TILE * TILE || flags.length != TILE * TILE || heights.length != 2 * TILE * TILE) continue;
+            Tile tile = new Tile();
+            System.arraycopy(colours, 0, tile.colours, 0, colours.length);
+            System.arraycopy(flags, 0, tile.flags, 0, flags.length);
+            ByteBuffer.wrap(heights).asShortBuffer().get(tile.heights);
+            tile.change = ++terrain.changes;
+            terrain.tiles.put(saved.getLong("at"), tile);
+        }
+        return terrain;
+    }
+
+    @Override
+    public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
+        ListTag list = new ListTag();
+        tiles.forEach((at, tile) -> {
+            CompoundTag saved = new CompoundTag();
+            saved.putLong("at", at);
+            // copies: the file is written while the game goes on
+            saved.putByteArray("colours", tile.colours.clone());
+            saved.putByteArray("flags", tile.flags.clone());
+            ByteBuffer heights = ByteBuffer.allocate(2 * TILE * TILE);
+            heights.asShortBuffer().put(tile.heights);
+            saved.putByteArray("heights", heights.array());
+            list.add(saved);
+        });
+        tag.put("tiles", list);
+        return tag;
+    }
+
     /** Paints up to so many loaded chunks that lie before any of the cameras; {@code saved} reads the others too. */
     void look(ServerLevel level, List<Camera> cameras, int chunks, double range, boolean saved) {
         Vec3 middle = cameras.getFirst().eye();
-        int most = (int) Math.ceil(range / 16);
+        int most = (int) Math.ceil(range / 16), again = chunks / 4;
         for (int i = 0; i < PLACES && chunks > 0; i++) {
             if (++place >= 8 * ring) {
                 place = 0;
@@ -105,8 +147,10 @@ final class Terrain {
             if (cameras.stream().noneMatch(c -> c.sees(x * 16 + 8, z * 16 + 8))) continue;
             LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
             if (chunk != null) {
+                // what is on the map already is only freshened, a few chunks at a time
+                if (height(x * 16 + 8, z * 16 + 8).isEmpty()) chunks--;
+                else if (again-- <= 0) continue;
                 paint(level, x, z, columns(chunk), cameras);
-                chunks--;
             } else if (saved && reading < READS && asked.add(ChunkPos.asLong(x, z))) read(level, x, z, cameras);
         }
     }
@@ -213,6 +257,7 @@ final class Terrain {
         Tile tile = tiles.get(key);
         int at = index(x, z);
         if (tile != null) {
+            if (tile.heights[at] != height) setDirty();
             tile.heights[at] = height;
             flags |= tile.flags[at] & (DAY | THERMAL);
             if (tile.colours[at] == colour && tile.flags[at] == flags) return;
@@ -223,6 +268,7 @@ final class Terrain {
         tile.heights[at] = height;
         // the last one changed again keeps its place, but is news all the same
         tile.change = ++changes;
+        setDirty();
         tiles.put(key, tile);
         if (tiles.size() > MOST) tiles.pollFirstEntry();
     }

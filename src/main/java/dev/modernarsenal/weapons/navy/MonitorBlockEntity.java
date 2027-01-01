@@ -114,7 +114,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private static final int USUAL = 3, SONAR = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
     /** Chunks of land painted a tick, while someone looks at the picture and while nobody does; pieces of the map sent at once. */
-    private static final int CHUNKS = 8, CHUNKS_UNSEEN = 2, TILES = 64;
+    private static final int CHUNKS = 48, CHUNKS_UNSEEN = 12, TILES = 256;
     public static final int MOST_LINKS = 16;
     /** What lases from closer than this to another is the same one, seen by two receivers. */
     private static final double SAME_LASER = Math.cos(Math.toRadians(15));
@@ -144,7 +144,9 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private long chosenSeen;
     private boolean triggerHeld;
     private long triggerUntil = Long.MIN_VALUE;
-    private final Terrain terrain = new Terrain();
+    /** The map's own file, and what is in it; taken up when first wanted. */
+    private UUID map = UUID.randomUUID();
+    private Terrain terrain;
     /** A point of the land the guns are laid on, null for none. */
     private Vec3 point;
     /** Up to which change of the map each viewer has it. */
@@ -394,7 +396,16 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private void survey(ServerLevel level) {
         if (!mapped || stations().isEmpty()) return;
         List<Terrain.Camera> cameras = cameras();
-        if (!cameras.isEmpty()) terrain.look(level, cameras, told.isEmpty() ? CHUNKS_UNSEEN : CHUNKS, MAConfig.MAP_RANGE.get(), !told.isEmpty());
+        if (!cameras.isEmpty()) terrain(level).look(level, cameras, told.isEmpty() ? CHUNKS_UNSEEN : CHUNKS, MAConfig.MAP_RANGE.get(), !told.isEmpty());
+    }
+
+    private Terrain terrain(ServerLevel level) {
+        if (terrain == null) {
+            terrain = Terrain.of(level, map);
+            // a monitor that never had a map is saved with its new one
+            setChanged();
+        }
+        return terrain;
     }
 
     private List<Terrain.Camera> cameras() {
@@ -500,7 +511,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             }
             PacketDistributor.sendToPlayer(player, view);
             told.putIfAbsent(player, 0);
-            MonitorTerrain news = mapped ? terrain.since(worldPosition, told.get(player), TILES) : null;
+            MonitorTerrain news = mapped ? terrain((ServerLevel) level).since(worldPosition, told.get(player), TILES) : null;
             if (news == null) continue;
             PacketDistributor.sendToPlayer(player, news);
             told.put(player, news.change());
@@ -647,7 +658,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             case AUTO -> auto = !auto;
             case MAP -> mapped = !mapped;
             case MARK -> {
-                OptionalInt height = terrain.height(arg, far);
+                OptionalInt height = terrain((ServerLevel) level).height(arg, far);
                 if (height.isEmpty()) return;
                 pick(null);
                 point = new Vec3(arg + 0.5, height.getAsInt() + 1, far + 0.5);
@@ -760,6 +771,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         tag.putInt("filters", filters);
         tag.putBoolean("auto", auto);
         tag.putBoolean("mapped", mapped);
+        tag.putUUID("map", map);
     }
 
     @Override
@@ -779,6 +791,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         filters = tag.contains("filters") ? tag.getInt("filters") : Filter.ALL;
         auto = tag.getBoolean("auto");
         mapped = !tag.contains("mapped") || tag.getBoolean("mapped");
+        if (tag.hasUUID("map")) map = tag.getUUID("map");
     }
 
     /** For a schematic: the positions after placing. */
