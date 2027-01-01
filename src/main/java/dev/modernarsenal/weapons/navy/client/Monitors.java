@@ -7,6 +7,8 @@ import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.client.SightSession;
 import dev.modernarsenal.optics.item.OpticsConnectorItem;
+import com.verr1.synaxis.foundation.camera.client.ClientCameraManager;
+import com.verr1.synaxis.foundation.input.ClientControlChairManager;
 import dev.modernarsenal.optics.block.Readiness;
 import dev.modernarsenal.weapons.navy.MonitorAsk;
 import net.minecraft.client.DeltaTracker;
@@ -15,6 +17,10 @@ import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ClipContext;
+import net.neoforged.bus.api.EventPriority;
+import org.lwjgl.glfw.GLFW;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Kind;
 import dev.modernarsenal.weapons.navy.MonitorView;
@@ -118,7 +124,8 @@ public final class Monitors {
         NeoForge.EVENT_BUS.addListener(Monitors::onFrame);
         NeoForge.EVENT_BUS.addListener(Monitors::onTick);
         NeoForge.EVENT_BUS.addListener(Monitors::onUse);
-        NeoForge.EVENT_BUS.addListener(Monitors::onScroll);
+        // ahead of the control chair, which takes the wheel for its bindings
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Monitors::onScroll);
     }
 
     public static void show(MonitorView view) {
@@ -168,7 +175,10 @@ public final class Monitors {
         Minecraft mc = Minecraft.getInstance();
         if (SHOWN.isEmpty() || mc.level == null || mc.player == null || mc.screen != null || SightSession.active() || mc.hitResult instanceof EntityHitResult
                 || !OpticsConnectorItem.held(mc.player).isEmpty()) return null;
-        if (!(mc.player.pick(REACH, mc.getTimer().getGameTimeDeltaPartialTick(true), false) instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.BLOCK
+        float pt = mc.getTimer().getGameTimeDeltaPartialTick(true);
+        Vec3 eye = mc.player.getEyePosition(pt), end = eye.add(view(mc.player, pt).scale(REACH));
+        BlockHitResult hit = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+        if (hit.getType() != HitResult.Type.BLOCK
                 || !(mc.level.getBlockEntity(hit.getBlockPos()) instanceof MonitorBlockEntity monitor)) return null;
         Shown shown = SHOWN.get(monitor.mainPos());
         double[] at = shown == null || shown.console.view() == null ? null : pointed(monitor, shown);
@@ -176,11 +186,11 @@ public final class Monitors {
     }
 
     /** A right click on the glass. It counts once however long it is held, but for the trigger, which stays pulled. */
-    public static void touch() {
-        if (held) return;
+    public static boolean touch() {
+        if (held) return false;
         Look look = look();
         Console.Touch touch = look == null ? null : look.touch();
-        if (touch == null) return;
+        if (touch == null) return false;
         held = true;
         if (!look.shown.console.turn(touch)) {
             if (touch.act() == null) Minecraft.getInstance().setScreen(new MonitorScreen(look.shown.console.view()));
@@ -188,12 +198,15 @@ public final class Monitors {
         }
         if (touch.act() == MonitorAsk.Act.FIRE) firing = look.shown;
         click();
+        return true;
     }
 
     /** The crosshair may leave the key of the trigger on a rocking deck: only the button lets go. */
     private static void onTick(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
-        if (!mc.options.keyUse.isDown() || mc.screen != null || mc.level == null) {
+        // in a control chair the mouse does not reach the key bindings
+        boolean down = mc.options.keyUse.isDown() || GLFW.glfwGetMouseButton(mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_RIGHT) == GLFW.GLFW_PRESS;
+        if (!down || mc.screen != null || mc.level == null) {
             held = false;
             firing = null;
         } else if (firing != null && mc.level.getGameTime() % AGAIN == 0) firing.console.send(new Console.Touch(MonitorAsk.Act.FIRE, 0, "fire"));
@@ -240,7 +253,7 @@ public final class Monitors {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getCameraEntity() == null) return null;
         float pt = mc.getTimer().getGameTimeDeltaPartialTick(true);
-        Vec3 eye = mc.getCameraEntity().getEyePosition(pt), end = eye.add(mc.getCameraEntity().getViewVector(pt));
+        Vec3 eye = mc.getCameraEntity().getEyePosition(pt), end = eye.add(view(mc.getCameraEntity(), pt));
         if (Sable.HELPER.getContaining(monitor.getLevel(), monitor.getBlockPos()) instanceof ClientSubLevel body) {
             Pose3dc pose = body.renderPose(pt);
             eye = pose.transformPositionInverse(eye);
@@ -254,6 +267,11 @@ public final class Monitors {
         double across = monitor.cellX() + 0.5 + from.x + (to.x - from.x) * t, up = monitor.cellY() + 0.5 + from.y + (to.y - from.y) * t;
         double u = (across - MonitorRenderer.FRAME) / (monitor.wide() - 2 * MonitorRenderer.FRAME), v = (up - MonitorRenderer.FRAME) / (monitor.high() - 2 * MonitorRenderer.FRAME);
         return u < 0 || u > 1 || v < 0 || v > 1 ? null : new double[]{u * shown.width(), (1 - v) * shown.height()};
+    }
+
+    /** Where the crosshair points, as the game picks it: a control chair turns the view apart from the head. */
+    private static Vec3 view(Entity who, float pt) {
+        return ClientCameraManager.pickViewVector(pt).or(() -> ClientControlChairManager.pickViewVector(who, pt)).orElseGet(() -> who.getViewVector(pt));
     }
 
     // --- drawing ---
