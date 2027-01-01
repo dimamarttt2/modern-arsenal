@@ -21,6 +21,7 @@ import dev.modernarsenal.optics.OpticsRegistries;
 import dev.modernarsenal.optics.ResistorDrive;
 import dev.modernarsenal.optics.SightSystem;
 import dev.modernarsenal.mount.Mount;
+import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
 import dev.modernarsenal.optics.TurretDrive;
 import dev.modernarsenal.optics.laser.LaserReceiverBlockEntity;
 import dev.modernarsenal.optics.loader.LoaderArm;
@@ -120,13 +121,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
         }
 
         public List<BlockPos> parts(LinkType type) {
-            List<BlockPos> own = parts.getOrDefault(type, List.of());
-            List<BlockPos> carried = carried(level, module, type);
-            if (carried.isEmpty() || own.containsAll(carried)
-                    || type == LinkType.CANNON && parts.getOrDefault(LinkType.MACHINE_GUN, List.of()).containsAll(carried)) return List.copyOf(own);
-            List<BlockPos> all = new ArrayList<>(carried);
-            for (BlockPos pos : own) if (!carried.contains(pos)) all.add(pos);
-            return List.copyOf(all);
+            return List.copyOf(parts.getOrDefault(type, List.of()));
         }
 
         /** Cannons and machine guns in the order set; new links go last. */
@@ -182,16 +177,6 @@ public class SightBlockEntity extends OffsetBlockEntity {
                 return true;
             });
         }
-    }
-
-    /** What a channel on a mount has linked by standing there: the mount as its bearings, and the weapon beside it. */
-    static List<BlockPos> carried(Level level, BlockPos module, LinkType type) {
-        if (level == null || type != LinkType.TURRET_BEARING && type != LinkType.GUN_BEARING && type != LinkType.CANNON) return List.of();
-        return Mount.carrying(level, module).map(mount -> switch (type) {
-            case TURRET_BEARING -> mount.full ? mount.pos() : null;
-            case GUN_BEARING -> mount.pos();
-            default -> module.equals(mount.weapon()) ? null : mount.weapon();
-        }).map(List::of).orElse(List.of());
     }
 
     public enum Toggle { LINKED, UNLINKED, FULL }
@@ -366,13 +351,18 @@ public class SightBlockEntity extends OffsetBlockEntity {
         return linked;
     }
 
-    /** A mount is the bearings and the weapon on it at once: links or unlinks them together. True when now linked. */
-    public boolean toggleMount(Station station, Mount mount, LinkType weaponType) {
+    /**
+     * Links or unlinks both bearings of a mount at once, and with them the cannon on it when that is a CBC one; other
+     * weapons are linked by hand. True when now linked.
+     */
+    public boolean toggleMount(Station station, Mount mount) {
         boolean linked = !linked(station, LinkType.GUN_BEARING).contains(mount.pos());
         if (mount.full) link(station, LinkType.TURRET_BEARING, mount.pos(), linked);
         link(station, LinkType.GUN_BEARING, mount.pos(), linked);
         BlockPos weapon = mount.weapon();
-        if (weapon != null) link(station, weaponType, weapon, linked);
+        // not one of our launchers or machine guns
+        if (weapon != null && !(level.getBlockEntity(weapon) instanceof AtgmLauncherBlockEntity)
+                && !(level.getBlockEntity(weapon) instanceof GunHost)) link(station, LinkType.CANNON, weapon, linked);
         return linked;
     }
 

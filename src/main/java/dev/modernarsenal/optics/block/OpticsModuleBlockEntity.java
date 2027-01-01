@@ -1420,9 +1420,8 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     }
 
     private String partText(LinkType type) {
-        // a channel on a mount has its bearings even before a sight is linked to it
         return sightEntity().flatMap(s -> s.station(worldPosition)).map(s -> s.parts(type))
-                .orElseGet(() -> SightBlockEntity.carried(level, worldPosition, type)).stream().findFirst()
+                .orElse(List.of()).stream().findFirst()
                 .map(pos -> Mount.at(level, pos).map(m -> m.deviceName() + " (" + text(pos) + ")").orElseGet(() -> text(pos))).orElse("-");
     }
 

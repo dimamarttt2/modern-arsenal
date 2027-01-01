@@ -201,9 +201,9 @@ public class OpticsConnectorItem extends Item {
 
         LinkType type = mode(stack);
         Mount mount = Mount.at(level, clicked).orElse(null);
-        BlockPos target = mount != null && type == LinkType.MODULE ? mount.channel() : clicked;
+        BlockPos target = target(level, type, clicked);
         if (target == null) {
-            message(player, "mount.modernarsenal.connector.no_channel");
+            message(player, type == LinkType.MODULE ? "mount.modernarsenal.connector.no_channel" : "mount.modernarsenal.connector.no_weapon");
             return InteractionResult.FAIL;
         }
         Optional<SightBlockEntity.Station> clickedStation = sight.station(target);
@@ -235,13 +235,10 @@ public class OpticsConnectorItem extends Item {
             message(player, "optics.modernarsenal.connector.no_station");
             return InteractionResult.FAIL;
         }
-        if (mount != null && ownMount(level, station.get(), clicked)) {
-            message(player, "mount.modernarsenal.connector.own");
-            return InteractionResult.CONSUME;
-        }
-        boolean linked = mount != null ? sight.toggleMount(station.get(), mount, weaponLink(level, type, mount)) : sight.togglePart(station.get(), type, target);
+        boolean bearings = mount != null && (type == LinkType.TURRET_BEARING || type == LinkType.GUN_BEARING);
+        boolean linked = bearings ? sight.toggleMount(station.get(), mount) : sight.togglePart(station.get(), type, target);
         message(player, linked ? "optics.modernarsenal.connector.linked_to" : "optics.modernarsenal.connector.unlinked",
-                mount != null ? level.getBlockState(clicked).getBlock().getName() : Component.translatable(type.translationKey()), number(sight, station.get()));
+                bearings ? level.getBlockState(clicked).getBlock().getName() : Component.translatable(type.translationKey()), number(sight, station.get()));
         return InteractionResult.CONSUME;
     }
 
@@ -249,15 +246,15 @@ public class OpticsConnectorItem extends Item {
         edit(stack, tag -> tag.putLong(MODULE, module.asLong()));
     }
 
-    /** The weapon on a mount is the station's main one, unless a machine gun is asked for. */
-    private static LinkType weaponLink(Level level, LinkType type, Mount mount) {
-        BlockPos weapon = mount.weapon();
-        return type == LinkType.MACHINE_GUN && weapon != null && level.getBlockEntity(weapon) instanceof GunHost ? LinkType.MACHINE_GUN : LinkType.CANNON;
-    }
-
-    /** Whether the station's channel rides this mount: its axes and weapon are linked by that alone. */
-    public static boolean ownMount(Level level, SightBlockEntity.Station station, BlockPos mount) {
-        return Mount.carrying(level, station.module()).filter(m -> m.pos().equals(mount)).isPresent();
+    /** What a click on the block links: on a mount, a channel or weapon link means what stands on it; null when nothing does. */
+    public static BlockPos target(Level level, LinkType type, BlockPos clicked) {
+        Mount mount = Mount.at(level, clicked).orElse(null);
+        if (mount == null) return clicked;
+        return switch (type) {
+            case MODULE -> mount.channel();
+            case CANNON, MACHINE_GUN -> mount.weapon();
+            default -> clicked;
+        };
     }
 
     public static ConnectorTool tool(ItemStack stack) {

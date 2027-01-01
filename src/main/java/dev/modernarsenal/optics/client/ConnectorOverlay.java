@@ -299,10 +299,9 @@ public final class ConnectorOverlay {
             text = Component.translatable(station.isPresent() ? "optics.modernarsenal.hint.unlink" : "optics.modernarsenal.hint.link", type);
         } else if (active.isEmpty()) {
             text = Component.translatable("optics.modernarsenal.connector.no_station");
-        } else if (OpticsConnectorItem.ownMount(level, active.get(), hovered)) {
-            text = Component.translatable("mount.modernarsenal.connector.own");
         } else {
-            boolean linked = sight.linked(active.get(), mode).contains(hovered);
+            BlockPos target = OpticsConnectorItem.target(level, mode, hovered);
+            boolean linked = target != null && sight.linked(active.get(), mode).contains(target);
             text = Component.translatable(linked ? "optics.modernarsenal.hint.unlink" : "optics.modernarsenal.hint.link_to",
                     type, OpticsConnectorItem.number(sight, active.get()));
         }

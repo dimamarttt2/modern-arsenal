@@ -134,7 +134,7 @@ final class MountScenes {
         aim(scene, util, mount, 0, -8, 45);
         aim(scene, util, mount, 0, 0, 30);
         scene.overlay().showText(90).attachKeyFrame().pointAt(side).placeNearTarget()
-                .text("Put it on a turret with a bearing of its own, and link that bearing to the channel as the turret bearing");
+                .text("Put it on a turret with a bearing of its own, and link that bearing to the channel as the turret bearing, and the mount as the gun bearing");
         scene.idle(100);
         scene.markAsFinished();
     }
@@ -244,7 +244,7 @@ final class MountScenes {
         scene.idle(15);
         LinkMarks marks = marks(scene, Vec3.ZERO);
         scene.overlay().showText(110).attachKeyFrame().pointAt(screen).placeNearTarget()
-                .text("Link the sight, one channel, then every mount: a click on a mount links its weapon too");
+                .text("Link the sight, one channel, then every mount: a bearing link takes its CBC cannon too");
         connect(scene, screen, Pointing.LEFT, () -> marks.sight(sight));
         connect(scene, lens, Pointing.DOWN, () -> marks.link(LinkType.MODULE, channel, 1));
         for (BlockPos mount : mounts) {
@@ -385,14 +385,14 @@ final class MountScenes {
                 .text("In the optics mode select the sight, then right-click the mount");
         connect(scene, screen, Pointing.UP, () -> marks.sight(sight));
         scene.idle(40);
-        connect(scene, side, Pointing.RIGHT, () -> {
-            marks.link(LinkType.MODULE, channel, 1);
-            marks.link(LinkType.CANNON, weapon, 1);
-            marks.link(LinkType.GUN_BEARING, mount, 1);
-        });
-        scene.overlay().showText(110).colored(PonderPalette.GREEN).pointAt(side).placeNearTarget()
-                .text("One click links everything on it: the channel, both bearings and the weapon");
-        scene.idle(120);
+        connect(scene, side, Pointing.RIGHT, () -> marks.link(LinkType.MODULE, channel, 1));
+        scene.overlay().showText(180).colored(PonderPalette.GREEN).pointAt(side).placeNearTarget()
+                .text("That links the channel. A bearing link and a click add both bearings, and a CBC cannon with them. Other weapons: the cannon link and one more click");
+        scene.idle(60);
+        connect(scene, side, Pointing.RIGHT, () -> marks.link(LinkType.GUN_BEARING, mount, 1));
+        scene.idle(40);
+        connect(scene, side, Pointing.RIGHT, () -> marks.link(LinkType.CANNON, weapon, 1));
+        scene.idle(60);
         run(scene, marks::clear);
         scene.overlay().showText(100).attachKeyFrame().pointAt(side).placeNearTarget()
                 .text("The mount follows the gunner's gaze");
@@ -401,7 +401,7 @@ final class MountScenes {
         aim(scene, util, mount, 0, 0, 30);
         scene.overlay().showControls(side, Pointing.RIGHT, 60).rightClick().withItem(connector);
         scene.overlay().showText(110).attachKeyFrame().pointAt(side).placeNearTarget()
-                .text("A channel standing elsewhere can lay the mount too: with it active and any link type but a channel, right-click the mount");
+                .text("A channel standing elsewhere can lay the mount too: with it active and a bearing link, right-click the mount");
         scene.idle(120);
         scene.markAsFinished();
     }

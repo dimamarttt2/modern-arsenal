@@ -488,7 +488,7 @@ final class NavyScenes {
         connect(scene, tubeLens, Pointing.UP, () -> marks.link(LinkType.MODULE, second, 2));
         connect(scene, side, Pointing.UP, () -> marks.link(LinkType.GUN_BEARING, tube.below(), 2));
         scene.overlay().showText(110).attachKeyFrame().pointAt(side).placeNearTarget()
-                .text("Torpedo tubes and missile launchers are linked to a channel the same way. In a bearing mode one click on a mount links it with its weapon. For them a mark with a distance is enough, a search radar or the echo of a sonar");
+                .text("Torpedo tubes and missile launchers are linked to a channel the same way. In a bearing mode one click on a mount links its bearings and a CBC cannon; other weapons are linked in the cannon mode. For them a mark with a distance is enough, a search radar or the echo of a sonar");
         scene.idle(120);
         scene.overlay().showText(140).attachKeyFrame().pointAt(glass).placeNearTarget()
                 .text("The key with the count in the corner lists the weapons of every channel; on a wide screen they are beside the scope already, and the key swaps them for the marks. A click chooses one. With Battery on, a click takes a weapon in or out, and all that are in fire together or one after another: the key beside it sets the pause. Arm off: the weapon turns but does not fire");
