@@ -17,7 +17,7 @@ final class Scope {
         private static final double PER_SECOND = 9;
         private final Map<Integer, Float> shown = new HashMap<>();
         private long last = System.nanoTime();
-        private float step;
+        private float step, range;
 
         void frame() {
             long now = System.nanoTime();
@@ -27,6 +27,17 @@ final class Scope {
 
         float to(int key, float azimuth) {
             return shown.merge(key, azimuth, (was, to) -> was + Mth.wrapDegrees(to - was) * step);
+        }
+
+        /** The scale on its way to another one, as fast for each doubling. */
+        float range(float to) {
+            double left = range == 0 ? 0 : Math.log(to / range);
+            range = Math.abs(left) < 0.004 ? to : (float) (range * Math.exp(left * step));
+            return range;
+        }
+
+        boolean zooms(float to) {
+            return range != to;
         }
     }
 

@@ -616,6 +616,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
             }
         }
         changed();
+        show((ServerLevel) level);
     }
 
     @Override

@@ -41,7 +41,7 @@ public final class Monitors {
 
     /** The shorter side of a screen of one block, in units of the picture; a larger one has more of them, but not in proportion. */
     private static final int SIZE = 168, SHARP = 4, MOST_PIXELS = 1536;
-    private static final long REDRAW = 40, UNSEEN = 500, SILENT = 3000;
+    private static final long REDRAW = 40, ZOOMING = 15, UNSEEN = 500, SILENT = 3000;
     /** The monitor in Ponder, which hears no real station. */
     private static final BlockPos SAMPLE = new BlockPos(0, -4096, 0);
 
@@ -188,7 +188,7 @@ public final class Monitors {
                 && mc.level.getBlockEntity(hit.getBlockPos()) instanceof MonitorBlockEntity monitor ? monitor : null;
         for (Map.Entry<BlockPos, Shown> entry : SHOWN.entrySet()) {
             Shown shown = entry.getValue();
-            if (now - shown.seen > UNSEEN || now - shown.drawn < REDRAW) continue;
+            if (now - shown.seen > UNSEEN || now - shown.drawn < (shown.console.zooms() ? ZOOMING : REDRAW)) continue;
             if (shown.drawn == 0) mc.getTextureManager().register(shown.id, shown.glass);
             shown.drawn = now;
             draw(mc, shown, looked != null && looked.mainPos().equals(entry.getKey()) ? pointed(looked, shown) : null);

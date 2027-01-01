@@ -64,6 +64,11 @@ final class Console {
         return best == null ? null : new Touch(MonitorAsk.Act.CHOOSE, best.id, "choose");
     }
 
+    /** The scale has not got there yet. */
+    boolean zooms() {
+        return view != null && glide.zooms(view.range());
+    }
+
     void send(Touch touch) {
         PacketDistributor.sendToServer(new MonitorAsk(view.pos(), touch.act, touch.arg));
     }
@@ -219,9 +224,14 @@ final class Console {
         Minecraft mc = Minecraft.getInstance();
         glide.frame();
         float heading = glide.to(0, view.heading());
+        float range = glide.range(view.range());
+        Scope.ring(g, cx, cy, r, EDGE);
         for (int i = 1; i <= 4; i++) {
-            Scope.ring(g, cx, cy, r * i / 4f, i == 4 ? EDGE : GRID);
-            if (r >= 70 || i % 2 == 0) g.drawString(font, distance(view.range() * i / 4), cx + 3, cy + r * i / 4 - 9, GRID, false);
+            // the rings keep to their distances while the scale changes
+            float at = r * view.range() / range * i / 4;
+            if (at > r + 0.5f) break;
+            if (at < r - 0.5f) Scope.ring(g, cx, cy, at, GRID);
+            if (r >= 70 || i % 2 == 0) g.drawString(font, distance(view.range() * i / 4), cx + 3, cy + Math.round(at) - 9, GRID, false);
         }
         for (int a = 0; a < 360; a += 30) Scope.line(g, cx, cy, a, r * 0.95f, r, EDGE);
         g.drawCenteredString(font, Component.translatable("screen.modernarsenal.sonar.north"), Scope.x(cx, -heading, r - 8), Scope.y(cy, -heading, r - 8) - 4, DIM);
@@ -240,13 +250,13 @@ final class Console {
         g.fill(cx - 1, cy - 4, cx + 1, cy + 4, TEXT);
         g.fill(cx - 2, cy - 1, cx + 2, cy + 4, TEXT);
         if (!sees) g.drawCenteredString(font, Component.translatable(KEY + (view.sources().isEmpty() ? "none" : "silent")), cx, cy - r / 2, WARN);
-        for (MonitorView.Mark m : view.marks()) mark(g, font, m, cx, cy, r);
+        for (MonitorView.Mark m : view.marks()) mark(g, font, m, cx, cy, r, range);
     }
 
-    private void mark(GuiGraphics g, Font font, MonitorView.Mark m, int cx, int cy, int r) {
+    private void mark(GuiGraphics g, Font font, MonitorView.Mark m, int cx, int cy, int r, float range) {
         float azimuth = glide.to(m.id(), m.azimuth());
         int colour = colour(m);
-        double d = m.distance() < 0 ? r * 0.7 : r * Math.min(1, m.distance() / view.range());
+        double d = m.distance() < 0 ? r * 0.7 : r * Math.min(1, m.distance() / range);
         int x = Scope.x(cx, azimuth, d), y = Scope.y(cy, azimuth, d);
         boolean dark = (m.kind() == Kind.HELD || m.kind() == Kind.TORPEDO) && System.currentTimeMillis() / 250 % 2 == 0;
         if (m.distance() < 0) Scope.line(g, cx, cy, azimuth, 8, r, Scope.fade(colour, dark ? 0.25f : 0.35f + 0.6f * m.strength()));
