@@ -5,6 +5,8 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.modernarsenal.ModernArsenal;
+import dev.modernarsenal.offset.client.OffsetPick;
+import dev.modernarsenal.offset.OffsetFeature;
 import dev.modernarsenal.optics.client.SightSession;
 import dev.modernarsenal.optics.item.OpticsConnectorItem;
 import com.verr1.synaxis.foundation.camera.client.ClientCameraManager;
@@ -21,6 +23,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.ClipContext;
 import net.neoforged.bus.api.EventPriority;
 import org.lwjgl.glfw.GLFW;
+import dev.modernarsenal.weapons.navy.MonitorBlock;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Kind;
 import dev.modernarsenal.weapons.navy.MonitorView;
@@ -60,6 +63,8 @@ public final class Monitors {
     private static final long REDRAW = 40, ZOOMING = 15, UNSEEN = 500, SILENT = 3000;
     /** How far the glass is worked from, blocks; ticks between pulls of a held trigger; the width of a hint. */
     private static final int REACH = 7, AGAIN = 4, HINT = 200;
+    /** Parts of blocks this near the glass do not cover it. */
+    private static final double CASING = 0.15;
     /** The monitor in Ponder, which hears no real station. */
     private static final BlockPos SAMPLE = new BlockPos(0, -4096, 0);
 
@@ -123,7 +128,7 @@ public final class Monitors {
     public static void init() {
         NeoForge.EVENT_BUS.addListener(Monitors::onFrame);
         NeoForge.EVENT_BUS.addListener(Monitors::onTick);
-        NeoForge.EVENT_BUS.addListener(Monitors::onUse);
+        NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Monitors::onUse);
         // ahead of the control chair, which takes the wheel for its bindings
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Monitors::onScroll);
     }
@@ -162,8 +167,8 @@ public final class Monitors {
 
     // --- touching ---
 
-    /** The glass the crosshair is on and the point of its picture. */
-    private record Look(Shown shown, double[] at) {
+    /** The glass the crosshair is on, the point of its picture and how far that is. */
+    private record Look(Shown shown, BlockPos main, double[] at) {
 
         private Console.Touch touch() {
             return shown.console.at(at[0], at[1]);
@@ -173,16 +178,28 @@ public final class Monitors {
     /** From as far as its keys can still be told apart, further than a hand reaches: the operator sits. Null off the glass. */
     private static Look look() {
         Minecraft mc = Minecraft.getInstance();
-        if (SHOWN.isEmpty() || mc.level == null || mc.player == null || mc.screen != null || SightSession.active() || mc.hitResult instanceof EntityHitResult
+        if (SHOWN.isEmpty() || mc.level == null || mc.player == null || mc.screen != null || SightSession.active()
                 || !OpticsConnectorItem.held(mc.player).isEmpty()) return null;
+        // the glass itself is looked for: of a tilted screen it reaches out of the cells the game's own pick tries
+        Look best = null;
+        for (Map.Entry<BlockPos, Shown> entry : SHOWN.entrySet()) {
+            if (entry.getValue().console.view() == null || !(mc.level.getBlockEntity(entry.getKey()) instanceof MonitorBlockEntity monitor)
+                    || !monitor.mainPos().equals(entry.getKey())) continue;
+            double[] at = pointed(monitor, entry.getValue());
+            if (at != null && at[2] <= REACH && (best == null || at[2] < best.at[2])) best = new Look(entry.getValue(), entry.getKey(), at);
+        }
+        return best == null || covered(mc, best) ? null : best;
+    }
+
+    /** Whether something stands between the eye and the glass. */
+    private static boolean covered(Minecraft mc, Look look) {
         float pt = mc.getTimer().getGameTimeDeltaPartialTick(true);
-        Vec3 eye = mc.player.getEyePosition(pt), end = eye.add(view(mc.player, pt).scale(REACH));
-        BlockHitResult hit = mc.level.clip(new ClipContext(eye, end, ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
-        if (hit.getType() != HitResult.Type.BLOCK
-                || !(mc.level.getBlockEntity(hit.getBlockPos()) instanceof MonitorBlockEntity monitor)) return null;
-        Shown shown = SHOWN.get(monitor.mainPos());
-        double[] at = shown == null || shown.console.view() == null ? null : pointed(monitor, shown);
-        return at == null ? null : new Look(shown, at);
+        Vec3 eye = mc.player.getEyePosition(pt);
+        double free = look.at[2] - CASING;
+        if (mc.hitResult instanceof EntityHitResult hit && hit.getLocation().distanceTo(eye) < free) return true;
+        BlockHitResult hit = mc.level.clip(new ClipContext(eye, eye.add(view(mc.player, pt).scale(look.at[2])), ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, mc.player));
+        return hit.getType() == HitResult.Type.BLOCK && OffsetPick.inWorld(mc.level, hit.getLocation(), pt).distanceTo(eye) < free
+                && !(mc.level.getBlockEntity(hit.getBlockPos()) instanceof MonitorBlockEntity own && own.mainPos().equals(look.main));
     }
 
     /** A right click on the glass. It counts once however long it is held, but for the trigger, which stays pulled. */
@@ -212,10 +229,12 @@ public final class Monitors {
         } else if (firing != null && mc.level.getGameTime() % AGAIN == 0) firing.console.send(new Console.Touch(MonitorAsk.Act.FIRE, 0, "fire"));
     }
 
-    /** Out of the hand's reach the game itself clicks nothing. */
+    /** Where the game's own pick misses the glass: out of the hand's reach and past the cells of a tilted screen. */
     private static void onUse(InputEvent.InteractionKeyMappingTriggered event) {
-        if (!event.isUseItem() || !(Minecraft.getInstance().hitResult instanceof BlockHitResult hit) || hit.getType() != HitResult.Type.MISS
-                || Minecraft.getInstance().player.isShiftKeyDown() || look() == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!event.isUseItem() || mc.player.isShiftKeyDown() || mc.player.getMainHandItem().is(OffsetFeature.ADJUSTER.get())
+                || mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && mc.level.getBlockState(hit.getBlockPos()).getBlock() instanceof MonitorBlock
+                || look() == null) return;
         touch();
         event.setSwingHand(false);
         event.setCanceled(true);
@@ -248,7 +267,7 @@ public final class Monitors {
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK.value(), 1.4f, 0.15f));
     }
 
-    /** Where on the picture the crosshair is, null past the glass. */
+    /** Where on the picture the crosshair is and how many blocks away, null past the glass. */
     private static double[] pointed(MonitorBlockEntity monitor, Shown shown) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.getCameraEntity() == null) return null;
@@ -266,7 +285,7 @@ public final class Monitors {
         float t = (glass - from.z) / step;
         double across = monitor.cellX() + 0.5 + from.x + (to.x - from.x) * t, up = monitor.cellY() + 0.5 + from.y + (to.y - from.y) * t;
         double u = (across - MonitorRenderer.FRAME) / (monitor.wide() - 2 * MonitorRenderer.FRAME), v = (up - MonitorRenderer.FRAME) / (monitor.high() - 2 * MonitorRenderer.FRAME);
-        return u < 0 || u > 1 || v < 0 || v > 1 ? null : new double[]{u * shown.width(), (1 - v) * shown.height()};
+        return u < 0 || u > 1 || v < 0 || v > 1 ? null : new double[]{u * shown.width(), (1 - v) * shown.height(), t};
     }
 
     /** Where the crosshair points, as the game picks it: a control chair turns the view apart from the head. */

@@ -96,7 +96,7 @@ public final class OffsetPick {
     }
 
     /** A hit on a Sable body comes in the body's own block space, far from the eye. */
-    private static Vec3 inWorld(Level level, Vec3 at, float pt) {
+    public static Vec3 inWorld(Level level, Vec3 at, float pt) {
         return Sable.HELPER.getContaining(level, at) instanceof ClientSubLevel body ? body.renderPose(pt).transformPosition(at) : at;
     }
 
