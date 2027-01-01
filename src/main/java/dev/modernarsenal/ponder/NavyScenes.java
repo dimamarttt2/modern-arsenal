@@ -371,7 +371,7 @@ final class NavyScenes {
         scene.idle(110);
         connect(scene, middle, Pointing.DOWN, marks::clear);
         scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
-                .text("It draws the whole sector of 70 degrees it faces, the nearest land first, as far as the world is loaded");
+                .text("It draws the whole sector of 70 degrees it faces up to 2000 blocks away, what is not loaded as it was last saved");
         scene.idle(120);
         scene.overlay().showText(80).pointAt(middle).placeNearTarget()
                 .text("What was seen stays on the map. Turn the channel or drive on, and the map grows");
@@ -380,6 +380,13 @@ final class NavyScenes {
         scene.overlay().showText(60).pointAt(middle).placeNearTarget()
                 .text("The Map key shows the land and hides it");
         scene.idle(70);
+        scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("A day channel draws the land as a map does, a thermal one in its own colours with living things and vehicles lit. Both over the same land give a fused picture");
+        scene.idle(120);
+        scene.overlay().showControls(middle, Pointing.DOWN, 60).rightClick();
+        scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.GREEN).pointAt(middle).placeNearTarget()
+                .text("Click the explored land under the scope: the guns are laid on that point, and Fire works as on a target. Click the cross to let it go");
+        scene.idle(120);
 
         scene.overlay().showControls(middle, Pointing.DOWN, 60).rightClick().withItem(Navy.TABLET.toStack());
         scene.overlay().showText(80).attachKeyFrame().pointAt(middle).placeNearTarget()

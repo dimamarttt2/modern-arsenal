@@ -18,8 +18,24 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
 
     static final int MOST = 32;
 
-    /** Where the middle of the picture is in the world; {@code mapped}: there are channels to draw the land, {@code shown}: it is asked for. */
-    public record Ground(double x, double z, boolean mapped, boolean shown) {}
+    /** Where the middle of the picture is in the world; {@code mapped}: there are channels to draw the land, {@code shown}: it is asked for.
+     * {@code palette} of the thermal channels; {@code aimed} with the point of the land the guns are laid on; warm things the thermal ones see. */
+    public record Ground(double x, double z, boolean mapped, boolean shown, int palette, boolean aimed, int aimX, int aimZ, List<Hot> hot) {
+
+        /** From the middle, blocks; {@code vehicle}: a Sable body. */
+        public record Hot(float east, float south, boolean vehicle) {}
+
+        private void write(FriendlyByteBuf buf) {
+            buf.writeDouble(x).writeDouble(z).writeBoolean(mapped).writeBoolean(shown);
+            buf.writeByte(palette).writeBoolean(aimed).writeInt(aimX).writeInt(aimZ);
+            buf.writeCollection(hot, (b, h) -> b.writeFloat(h.east).writeFloat(h.south).writeBoolean(h.vehicle));
+        }
+
+        private static Ground read(FriendlyByteBuf buf) {
+            return new Ground(buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBoolean(), buf.readByte(), buf.readBoolean(),
+                    buf.readInt(), buf.readInt(), buf.readList(b -> new Hot(b.readFloat(), b.readFloat(), b.readBoolean())));
+        }
+    }
 
     /** A channel in its place on the list; {@code armed}: it fires; {@code several}: there is something to make a battery of; {@code interval} in ticks between
      * the guns of that battery, 0 for all at once. The client has what its arms load at {@code module}. */
@@ -54,7 +70,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
         buf.writeBlockPos(view.pos).writeFloat(view.heading).writeFloat(view.range).writeBoolean(view.fitted);
         buf.writeByte(view.filters).writeBoolean(view.auto);
         buf.writeVarInt(view.busy).writeVarInt(view.ready).writeVarInt(said(view.awaits)).writeVarInt(view.chosen);
-        buf.writeDouble(view.ground.x).writeDouble(view.ground.z).writeBoolean(view.ground.mapped).writeBoolean(view.ground.shown);
+        view.ground.write(buf);
         buf.writeCollection(view.arms, (b, a) -> {
             b.writeVarInt(a.channel).writeBlockPos(a.module).writeUtf(a.title).writeBoolean(a.armed).writeBoolean(a.battery).writeBoolean(a.several).writeBoolean(a.busy).writeVarInt(a.interval);
             b.writeCollection(a.weapons, (c, w) -> c.writeUtf(w.name).writeUtf(w.block).writeVarInt(w.rounds).writeVarInt(said(w.state)).writeBoolean(w.fires).writeEnum(w.role));
@@ -66,7 +82,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
         });
     }, buf -> new MonitorView(buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readByte(), buf.readBoolean(),
             buf.readVarInt(), buf.readVarInt(), waits(buf.readVarInt()), buf.readVarInt(),
-            new Ground(buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBoolean()), buf.readList(b ->
+            Ground.read(buf), buf.readList(b ->
                 new Arms(b.readVarInt(), b.readBlockPos(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readList(c -> {
                     String name = c.readUtf(), block = c.readUtf();
                     int rounds = c.readVarInt();

@@ -1,8 +1,14 @@
 package dev.modernarsenal.weapons.navy;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.LevelChunk;
@@ -13,37 +19,54 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.OptionalInt;
+import java.util.Set;
 
 /**
- * The land as the channels of a monitor have seen it: packed map colours by cells of the world, remembered until the
- * monitor is unloaded. Loaded chunks in the sectors before the lenses are painted whole, the nearest first, over and over.
+ * The land as the channels of a monitor have seen it: map colour, height and what saw it, by cells of the world,
+ * remembered until the monitor is unloaded. Chunks in the sectors before the lenses are painted whole, the nearest
+ * first, over and over; those not loaded are read from the save once.
  */
 final class Terrain {
 
     /** Blocks to a cell and cells to the side of a tile, as powers of two. */
     static final int CELL = 1, SIDE = 4;
     static final int TILE = 1 << SIDE;
-    private static final int MOST = 4096, STEP = 1 << CELL;
+    /** What has seen a cell, and whether it is warm. */
+    static final int DAY = 1, THERMAL = 2, HOT = 4;
+    private static final int MOST = 16384, STEP = 1 << CELL;
     /** Half the sector a channel maps, as a cosine: wider than its sight, as a survey camera's. */
     private static final double CONE = Math.cos(Math.toRadians(35));
-    /** Places for a chunk looked at in a tick, loaded or not. */
-    private static final int PLACES = 256;
+    /** Places for a chunk looked at in a tick, loaded or not; chunks being read from the save at once. */
+    private static final int PLACES = 1024, READS = 16;
 
-    /** A channel's lens in the world. */
-    record Camera(Vec3 eye, Vec3 way) {
+    /** A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both. */
+    record Camera(Vec3 eye, Vec3 way, int sight) {
 
-        private boolean sees(int x, int z) {
+        boolean sees(double x, double z) {
             double dx = x - eye.x, dz = z - eye.z;
             return dx * way.x + dz * way.z >= CONE * Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z));
         }
     }
 
+    /** A chunk's columns, loaded or saved; coordinates within the chunk, heights of the highest block. */
+    private interface Columns {
+
+        int top(int x, int z);
+
+        int floor(int x, int z);
+
+        BlockState block(int x, int y, int z);
+    }
+
     private static final class Tile {
 
-        private final byte[] colours = new byte[TILE * TILE];
+        private final byte[] colours = new byte[TILE * TILE], flags = new byte[TILE * TILE];
+        private final short[] heights = new short[TILE * TILE];
         private int change;
     }
 
@@ -52,9 +75,12 @@ final class Terrain {
     private int changes;
     /** The square of chunks around the first camera gone round now, and the place on it. */
     private int ring, place;
+    /** Chunks asked of the save, and how many of them have not answered. */
+    private final Set<Long> asked = new HashSet<>();
+    private int reading;
 
-    /** Paints up to so many chunks that lie before any of the cameras. */
-    void look(ServerLevel level, List<Camera> cameras, int chunks, double range) {
+    /** Paints up to so many loaded chunks that lie before any of the cameras; {@code saved} reads the others too. */
+    void look(ServerLevel level, List<Camera> cameras, int chunks, double range, boolean saved) {
         Vec3 middle = cameras.getFirst().eye();
         int most = (int) Math.ceil(range / 16);
         for (int i = 0; i < PLACES && chunks > 0; i++) {
@@ -76,53 +102,136 @@ final class Terrain {
                 default -> ring - along;
             };
             if (Math.hypot(x * 16 + 8 - middle.x, z * 16 + 8 - middle.z) > range) continue;
+            if (cameras.stream().noneMatch(c -> c.sees(x * 16 + 8, z * 16 + 8))) continue;
             LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
-            if (chunk != null && paint(level, chunk, cameras)) chunks--;
+            if (chunk != null) {
+                paint(level, x, z, columns(chunk), cameras);
+                chunks--;
+            } else if (saved && reading < READS && asked.add(ChunkPos.asLong(x, z))) read(level, x, z, cameras);
         }
     }
 
-    /** False when no camera sees any of it. */
-    private boolean paint(ServerLevel level, LevelChunk chunk, List<Camera> cameras) {
-        boolean seen = false;
+    private void read(ServerLevel level, int x, int z, List<Camera> cameras) {
+        reading++;
+        level.getChunkSource().chunkMap.read(new ChunkPos(x, z)).whenCompleteAsync((tag, error) -> {
+            reading--;
+            if (error == null) tag.map(t -> columns(level, t)).ifPresent(columns -> paint(level, x, z, columns, cameras));
+        }, level.getServer());
+    }
+
+    private static Columns columns(LevelChunk chunk) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        for (int dx = 0; dx < 16; dx += STEP) for (int dz = 0; dz < 16; dz += STEP) {
-            int x = chunk.getPos().getMinBlockX() + dx, z = chunk.getPos().getMinBlockZ() + dz;
-            if (cameras.stream().noneMatch(c -> c.sees(x, z))) continue;
-            seen = true;
-            put(x >> CELL, z >> CELL, colour(level, chunk, pos.set(x, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, dx, dz), z)));
+        return new Columns() {
+            public int top(int x, int z) {
+                return chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+            }
+
+            public int floor(int x, int z) {
+                return chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
+            }
+
+            public BlockState block(int x, int y, int z) {
+                return chunk.getBlockState(pos.set(chunk.getPos().getMinBlockX() + x, y, chunk.getPos().getMinBlockZ() + z));
+            }
+        };
+    }
+
+    /** The columns of a chunk as it was saved, null when it was not made whole. */
+    private static Columns columns(ServerLevel level, CompoundTag tag) {
+        int low = level.getMinBuildHeight(), bits = Mth.ceillog2(level.getHeight() + 1);
+        CompoundTag maps = tag.getCompound("Heightmaps");
+        SimpleBitStorage surface = storage(bits, 256, maps.getLongArray("WORLD_SURFACE"));
+        SimpleBitStorage floor = storage(bits, 256, maps.getLongArray("OCEAN_FLOOR"));
+        if (!tag.getString("Status").equals("minecraft:full") || surface == null || floor == null) return null;
+        Map<Integer, BlockState[]> palettes = new java.util.HashMap<>();
+        Map<Integer, SimpleBitStorage> blocks = new java.util.HashMap<>();
+        for (Tag entry : tag.getList("sections", Tag.TAG_COMPOUND)) {
+            CompoundTag section = (CompoundTag) entry;
+            CompoundTag states = section.getCompound("block_states");
+            ListTag palette = states.getList("palette", Tag.TAG_COMPOUND);
+            if (palette.isEmpty()) continue;
+            int y = section.getByte("Y");
+            palettes.put(y, palette.stream().map(p -> BuiltInRegistries.BLOCK.get(ResourceLocation.parse(((CompoundTag) p).getString("Name")))
+                    .defaultBlockState()).toArray(BlockState[]::new));
+            if (palette.size() > 1) blocks.put(y, storage(Math.max(4, Mth.ceillog2(palette.size())), 4096, states.getLongArray("data")));
         }
-        return seen;
+        return new Columns() {
+            public int top(int x, int z) {
+                return low + surface.get(z << 4 | x) - 1;
+            }
+
+            public int floor(int x, int z) {
+                return low + floor.get(z << 4 | x) - 1;
+            }
+
+            public BlockState block(int x, int y, int z) {
+                BlockState[] palette = palettes.get(y >> 4);
+                if (palette == null) return net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
+                SimpleBitStorage storage = blocks.get(y >> 4);
+                int index = storage == null ? 0 : storage.get((y & 15) << 8 | z << 4 | x);
+                return palette[index < palette.length ? index : 0];
+            }
+        };
+    }
+
+    private static SimpleBitStorage storage(int bits, int size, long[] data) {
+        return data.length == (size + 64 / bits - 1) / (64 / bits) ? new SimpleBitStorage(bits, size, data) : null;
     }
 
     /** As on a map: lit by the slope to the north, water by its depth. */
-    private static byte colour(ServerLevel level, LevelChunk chunk, BlockPos.MutableBlockPos pos) {
-        int x = pos.getX(), z = pos.getZ(), top = pos.getY();
-        BlockState state = chunk.getBlockState(pos);
-        while (state.getMapColor(level, pos) == MapColor.NONE && pos.getY() > level.getMinBuildHeight()) state = chunk.getBlockState(pos.move(0, -1, 0));
-        MapColor colour = state.getMapColor(level, pos);
-        int rise;
-        if (colour == MapColor.WATER) {
-            int depth = top - chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, x & 15, z & 15);
-            rise = depth < 4 ? 1 : depth < 12 ? 0 : -1;
-        } else {
-            LevelChunk north = z - STEP >> 4 == z >> 4 ? chunk : level.getChunkSource().getChunkNow(x >> 4, z - STEP >> 4);
-            rise = north == null ? 0 : Integer.signum(top - north.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z - STEP & 15));
+    private void paint(ServerLevel level, int chunkX, int chunkZ, Columns columns, List<Camera> cameras) {
+        BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        for (int dx = 0; dx < 16; dx += STEP) for (int dz = 0; dz < 16; dz += STEP) {
+            int x = chunkX * 16 + dx, z = chunkZ * 16 + dz;
+            int sight = 0;
+            for (Camera camera : cameras) if (camera.sees(x, z)) sight |= camera.sight;
+            if (sight == 0) continue;
+            int top = columns.top(dx, dz), y = top;
+            BlockState state = columns.block(dx, y, dz);
+            while (state.getMapColor(level, pos.set(x, y, z)) == MapColor.NONE && y > level.getMinBuildHeight()) state = columns.block(dx, --y, dz);
+            MapColor colour = state.getMapColor(level, pos);
+            int rise;
+            if (colour == MapColor.WATER) {
+                int depth = top - columns.floor(dx, dz);
+                rise = depth < 4 ? 1 : depth < 12 ? 0 : -1;
+            } else {
+                // the row on the northern edge takes the slope to the south of it
+                rise = Integer.signum(dz == 0 ? columns.top(dx, dz + STEP) - top : top - columns.top(dx, dz - STEP));
+            }
+            if (state.getLightEmission() >= 7) sight |= HOT;
+            put(x >> CELL, z >> CELL, colour.getPackedId(rise > 0 ? MapColor.Brightness.HIGH : rise < 0 ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL),
+                    (short) y, sight);
         }
-        return colour.getPackedId(rise > 0 ? MapColor.Brightness.HIGH : rise < 0 ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL);
     }
 
-    private void put(int x, int z, byte colour) {
+    private static int index(int x, int z) {
+        return (z & TILE - 1) << SIDE | x & TILE - 1;
+    }
+
+    private void put(int x, int z, byte colour, short height, int flags) {
         long key = ChunkPos.asLong(x >> SIDE, z >> SIDE);
         Tile tile = tiles.get(key);
-        int at = (z & TILE - 1) << SIDE | x & TILE - 1;
-        if (tile != null && tile.colours[at] == colour) return;
-        if (tile == null) tile = new Tile();
-        else if (tile.change != changes) tiles.remove(key);
+        int at = index(x, z);
+        if (tile != null) {
+            tile.heights[at] = height;
+            flags |= tile.flags[at] & (DAY | THERMAL);
+            if (tile.colours[at] == colour && tile.flags[at] == flags) return;
+            if (tile.change != changes) tiles.remove(key);
+        } else tile = new Tile();
         tile.colours[at] = colour;
+        tile.flags[at] = (byte) flags;
+        tile.heights[at] = height;
         // the last one changed again keeps its place, but is news all the same
         tile.change = ++changes;
         tiles.put(key, tile);
         if (tiles.size() > MOST) tiles.pollFirstEntry();
+    }
+
+    /** The height of the land at a point of the world, if it has been seen. */
+    OptionalInt height(int x, int z) {
+        Tile tile = tiles.get(ChunkPos.asLong(x >> CELL >> SIDE, z >> CELL >> SIDE));
+        int at = index(x >> CELL, z >> CELL);
+        return tile == null || tile.colours[at] == 0 ? OptionalInt.empty() : OptionalInt.of(tile.heights[at]);
     }
 
     /** What changed after {@code seen}, the earliest first, at most so many tiles; null for nothing. */
@@ -135,7 +244,7 @@ final class Terrain {
         }
         Collections.reverse(fresh);
         List<Map.Entry<Long, Tile>> sent = fresh.subList(0, Math.min(most, fresh.size()));
-        return new MonitorTerrain(monitor, sent.isEmpty() ? changes : sent.getLast().getValue().change,
-                sent.stream().map(e -> new MonitorTerrain.Tile(e.getKey(), Arrays.copyOf(e.getValue().colours, TILE * TILE))).toList());
+        return new MonitorTerrain(monitor, sent.isEmpty() ? changes : sent.getLast().getValue().change, sent.stream().map(e -> new MonitorTerrain.Tile(
+                e.getKey(), Arrays.copyOf(e.getValue().colours, TILE * TILE), Arrays.copyOf(e.getValue().flags, TILE * TILE))).toList());
     }
 }

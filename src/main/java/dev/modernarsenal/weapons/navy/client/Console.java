@@ -1,6 +1,8 @@
 package dev.modernarsenal.weapons.navy.client;
 
+import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
+import net.minecraft.util.Mth;
 import dev.modernarsenal.optics.block.Readiness;
 import dev.modernarsenal.optics.loader.LoaderView;
 import dev.modernarsenal.weapons.navy.MonitorAsk;
@@ -32,7 +34,12 @@ final class Console {
     private static final int PANE_LEAST = 90, WORDS_LEAST = 200;
 
     /** {@code act} null is the screen's own: the list of weapons, else the window. */
-    record Touch(MonitorAsk.Act act, int arg, String hint) {}
+    record Touch(MonitorAsk.Act act, int arg, String hint, int far) {
+
+        Touch(MonitorAsk.Act act, int arg, String hint) {
+            this(act, arg, hint, 0);
+        }
+    }
 
     private record Button(int x, int y, int wide, int high, Component text, int colour, boolean lit, Touch touch) {
 
@@ -45,6 +52,10 @@ final class Console {
 
     private final Scope.Glide glide = new Scope.Glide();
     final Ground ground;
+    /** The map under the scope as last drawn, for a touch of it. */
+    private int scopeX, scopeY, scopeR;
+    private double scopeEast, scopeSouth;
+    private float scopeHeading, scopeRange;
     /** Keys, and the lines of the list, which have no face of their own. */
     private final List<Button> buttons = new ArrayList<>(), rows = new ArrayList<>();
     private final List<Dot> dots = new ArrayList<>();
@@ -78,11 +89,26 @@ final class Console {
             double far = Math.hypot(d.x - x, d.y - y);
             if (far <= near && (best == null || far < Math.hypot(best.x - x, best.y - y))) best = d;
         }
-        return best == null ? null : new Touch(MonitorAsk.Act.CHOOSE, best.id, "choose");
+        return best == null ? land(x, y) : new Touch(MonitorAsk.Act.CHOOSE, best.id, "choose");
+    }
+
+    /** A point of the explored land under the scope, to lay the guns on; on the one they are laid on, to let go. */
+    private Touch land(double x, double y) {
+        double dx = x - scopeX, dy = y - scopeY, far = Math.hypot(dx, dy);
+        if (far > scopeR || view.arms().isEmpty() || !view.ground().shown()) return null;
+        double bearing = Math.atan2(dx, -dy) + Math.toRadians(scopeHeading), blocks = far / scopeR * scopeRange;
+        int east = Mth.floor(scopeEast + Math.sin(bearing) * blocks), south = Mth.floor(scopeSouth - Math.cos(bearing) * blocks);
+        if (view.ground().aimed() && Math.hypot(east - view.ground().aimX(), south - view.ground().aimZ()) / scopeRange * scopeR <= 5) {
+            return new Touch(MonitorAsk.Act.UNMARK, 0, "unmark");
+        }
+        return ground.known(east, south) ? new Touch(MonitorAsk.Act.MARK, east, "mark", south) : null;
     }
 
     /** What a click there does, for whoever points at the glass. */
     Component tell(Touch touch) {
+        if (touch.act == MonitorAsk.Act.MARK) {
+            return Component.translatable(KEY + "hint.mark", distance((float) Math.hypot(touch.arg - view.ground().x(), touch.far - view.ground().z())));
+        }
         if (touch.act == MonitorAsk.Act.CHOOSE) for (MonitorView.Mark m : view.marks()) {
             if (m.id() != touch.arg) continue;
             MutableComponent text = name(m).append("  ").append(where(m));
@@ -112,7 +138,7 @@ final class Console {
     }
 
     void send(Touch touch) {
-        PacketDistributor.sendToServer(new MonitorAsk(view.pos(), touch.act, touch.arg));
+        PacketDistributor.sendToServer(new MonitorAsk(view.pos(), touch.act, touch.arg, touch.far));
     }
 
     /** {@code px} and {@code py} are where it is pointed at, below zero for nowhere; {@code window} leaves the key for one out. */
@@ -120,6 +146,7 @@ final class Console {
         buttons.clear();
         rows.clear();
         dots.clear();
+        scopeR = 0;
         Font font = Minecraft.getInstance().font;
         g.fill(0, 0, wide, high, BACK);
         int pane = wide - high >= PANE_LEAST ? wide - high : 0, scope = wide - pane;
@@ -180,7 +207,7 @@ final class Console {
         add(1, 1, 13, Component.literal("+"), TEXT, false, MonitorAsk.Act.ZOOM, -1, "closer");
         add(15, 1, middle, range, view.fitted() ? TEXT : DIM, view.fitted(), MonitorAsk.Act.ZOOM, 0, "fit");
         add(16 + middle, 1, 13, Component.literal("-"), TEXT, false, MonitorAsk.Act.ZOOM, 1,
-                view.range() < 500 || has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK) ? "farther" : "farthest");
+                view.range() < (view.ground().mapped() ? 2000 : 500) || has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK) ? "farther" : "farthest");
         if (!window) add(wide - 14, 1, 13, Component.literal("□"), TEXT, false, null, 0, "window");
         if (view.arms().isEmpty()) return;
         Component arms = Component.translatable(KEY + "arms", view.ready(), view.guns());
@@ -332,7 +359,7 @@ final class Console {
             keys.add(key("nearest", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
             if (view.chosen() != 0) keys.add(key(friend ? "unfriend" : "friend", FRIEND, friend, MonitorAsk.Act.FRIEND, 0));
         }
-        if (view.guns() > 0 && view.chosen() != 0) keys.add(key("fire", view.ready() > 0 ? WARN : DIM, view.ready() > 0, MonitorAsk.Act.FIRE, 0));
+        if (view.guns() > 0 && laid()) keys.add(key("fire", view.ready() > 0 ? WARN : DIM, view.ready() > 0, MonitorAsk.Act.FIRE, 0));
         if (keys.isEmpty()) return y;
         int row = Math.min(keys.size(), wide >= 200 ? 6 : 3), each = wide / row;
         for (int i = 0; i < keys.size(); i++) {
@@ -362,7 +389,7 @@ final class Console {
         if (spared()) {
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "spared").getString(), wide), x, y, WARN, false);
             y += LINE + 2;
-        } else if (view.chosen() != 0 && view.guns() > 0) {
+        } else if (laid() && view.guns() > 0) {
             y = status(g, font, x, y, wide);
             y += 2;
         }
@@ -410,7 +437,7 @@ final class Console {
             g.drawString(font, font.plainSubstrByWidth(note.getString(), wide), x, y, WARN, false);
             y += LINE;
             lines--;
-        } else if (view.chosen() != 0 && view.guns() > 0 && (lines > 1 || view.ready() == 0)) {
+        } else if (laid() && view.guns() > 0 && (lines > 1 || view.ready() == 0)) {
             int end = status(g, font, x, y, wide);
             lines -= (end - y) / LINE;
             y = end;
@@ -428,7 +455,16 @@ final class Console {
         float range = glide.range(view.range());
         if (view.ground().shown()) {
             double[] middle = glide.place(view.ground().x(), view.ground().z(), range);
-            ground.draw(g, cx, cy, r, middle[0], middle[1], heading, range);
+            ThermalPalette thermal = ThermalPalette.of(view.ground().palette());
+            ground.draw(g, cx, cy, r, middle[0], middle[1], heading, range, thermal);
+            scopeX = cx;
+            scopeY = cy;
+            scopeR = r;
+            scopeEast = middle[0];
+            scopeSouth = middle[1];
+            scopeHeading = heading;
+            scopeRange = range;
+            land(g, font, cx, cy, r, heading, range, thermal);
         }
         Scope.ring(g, cx, cy, r, EDGE);
         for (int i = 1; i <= 4; i++) {
@@ -460,6 +496,30 @@ final class Console {
             g.drawCenteredString(font, why, cx, cy - r / 2, WARN);
         }
         for (MonitorView.Mark m : view.marks()) mark(g, font, m, cx, cy, r, range);
+    }
+
+    /** Warm things and the point the guns are laid on, over the map. */
+    private void land(GuiGraphics g, Font font, int cx, int cy, int r, float heading, float range, ThermalPalette thermal) {
+        for (MonitorView.Ground.Hot hot : view.ground().hot()) {
+            float azimuth = (float) Math.toDegrees(Math.atan2(hot.east(), -hot.south())) - heading;
+            double far = Math.hypot(hot.east(), hot.south()) / range * r;
+            if (far > r) continue;
+            int x = Scope.x(cx, azimuth, far), y = Scope.y(cy, azimuth, far), half = hot.vehicle() ? 2 : 1;
+            g.fill(x - half, y - 1, x + half, y + 1, Ground.heat(thermal, 0.95f));
+        }
+        if (!view.ground().aimed()) return;
+        double east = view.ground().aimX() - scopeEast, south = view.ground().aimZ() - scopeSouth, blocks = Math.hypot(east, south);
+        float azimuth = (float) Math.toDegrees(Math.atan2(east, -south)) - heading;
+        double far = Math.min(r, blocks / range * r);
+        int x = Scope.x(cx, azimuth, far), y = Scope.y(cy, azimuth, far);
+        g.fill(x - 4, y, x + 5, y + 1, WARN);
+        g.fill(x, y - 4, x + 1, y + 5, WARN);
+        g.drawString(font, distance((float) blocks), x + 6, y - 4, WARN, false);
+    }
+
+    /** There is something to fire at. */
+    private boolean laid() {
+        return view.chosen() != 0 || view.ground().aimed();
     }
 
     private void mark(GuiGraphics g, Font font, MonitorView.Mark m, int cx, int cy, int r, float range) {

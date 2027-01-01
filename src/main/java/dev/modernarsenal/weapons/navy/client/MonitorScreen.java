@@ -49,7 +49,7 @@ final class MonitorScreen extends Screen {
         super.render(g, mouseX, mouseY, partialTick);
         Console.Touch touch = console.at(mouseX - left, mouseY - top);
         if (touch != null) {
-            g.renderTooltip(font, font.split(touch.act() == MonitorAsk.Act.ROUND ? console.tell(touch) : Component.translatable("screen.modernarsenal.monitor.hint." + touch.hint()), HINT), mouseX, mouseY);
+            g.renderTooltip(font, font.split(touch.act() == MonitorAsk.Act.ROUND || touch.act() == MonitorAsk.Act.MARK ? console.tell(touch) : Component.translatable("screen.modernarsenal.monitor.hint." + touch.hint()), HINT), mouseX, mouseY);
         }
     }
 

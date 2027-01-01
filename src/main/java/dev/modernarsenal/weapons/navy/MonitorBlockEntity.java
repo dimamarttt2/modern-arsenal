@@ -23,6 +23,10 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.util.Mth;
+import java.util.OptionalInt;
 import dev.modernarsenal.MAConfig;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -105,6 +109,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private static final int[] PAUSES = {0, 5, 10, 20, 40};
     /** Blocks to the edge of the scope. */
     private static final int[] RANGES = {125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    /** The widest scale of the map alone, and how many warm things are shown. */
+    private static final int MAP_WIDEST = 4, MOST_HOT = 64;
     private static final int USUAL = 3, SONAR = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
     /** Chunks of land painted a tick, while someone looks at the picture and while nobody does; pieces of the map sent at once. */
@@ -139,6 +145,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private boolean triggerHeld;
     private long triggerUntil = Long.MIN_VALUE;
     private final Terrain terrain = new Terrain();
+    /** A point of the land the guns are laid on, null for none. */
+    private Vec3 point;
     /** Up to which change of the map each viewer has it. */
     private final Map<ServerPlayer, Integer> told = new HashMap<>();
 
@@ -385,8 +393,36 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** The channels are its cameras: the land in front of their lenses goes on the map. */
     private void survey(ServerLevel level) {
         if (!mapped || stations().isEmpty()) return;
-        List<Terrain.Camera> cameras = channels().map(c -> new Terrain.Camera(c.eyeInWorld(), c.lookInWorld())).toList();
-        if (!cameras.isEmpty()) terrain.look(level, cameras, told.isEmpty() ? CHUNKS_UNSEEN : CHUNKS, MAConfig.MAP_RANGE.get());
+        List<Terrain.Camera> cameras = cameras();
+        if (!cameras.isEmpty()) terrain.look(level, cameras, told.isEmpty() ? CHUNKS_UNSEEN : CHUNKS, MAConfig.MAP_RANGE.get(), !told.isEmpty());
+    }
+
+    private List<Terrain.Camera> cameras() {
+        return channels().map(c -> new Terrain.Camera(c.eyeInWorld(), c.lookInWorld(),
+                (c.thermalOnly() ? 0 : Terrain.DAY) | (c.hasThermal() ? Terrain.THERMAL : 0))).toList();
+    }
+
+    /** Living things and vehicles before the thermal channels. */
+    private List<MonitorView.Ground.Hot> warm(ServerLevel level, Vec3 centre) {
+        List<Terrain.Camera> thermal = cameras().stream().filter(c -> (c.sight() & Terrain.THERMAL) != 0).toList();
+        List<MonitorView.Ground.Hot> warm = new ArrayList<>();
+        if (!mapped || thermal.isEmpty()) return warm;
+        double range = Math.min(RANGES[range()], MAConfig.MAP_RANGE.get());
+        SubLevel body = Sable.HELPER.getContaining(level, worldPosition);
+        UUID own = body == null ? null : body.getUniqueId();
+        for (RadarTargets.Target target : RadarTargets.all(level)) {
+            if (!Hulls.joined(target.body(), own)) warm(warm, thermal, centre, target.at(), range, true);
+        }
+        level.getEntitiesOfClass(LivingEntity.class, new AABB(centre, centre).inflate(range, level.getHeight(), range), LivingEntity::isAlive)
+                .forEach(e -> warm(warm, thermal, centre, e.position(), range, false));
+        return warm;
+    }
+
+    private static void warm(List<MonitorView.Ground.Hot> out, List<Terrain.Camera> thermal, Vec3 centre, Vec3 at, double range, boolean vehicle) {
+        double east = at.x - centre.x, south = at.z - centre.z;
+        if (out.size() < MOST_HOT && Math.hypot(east, south) <= range && thermal.stream().anyMatch(c -> c.sees(at.x, at.z))) {
+            out.add(new MonitorView.Ground.Hot((float) east, (float) south, vehicle));
+        }
     }
 
     double azimuth(Contact c) {
@@ -403,7 +439,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     /** The largest scale: only radars see far. */
     private int widest() {
-        return shown.stream().anyMatch(s -> s instanceof RadarBlockEntity) ? RANGES.length - 1 : SONAR;
+        return shown.stream().anyMatch(s -> s instanceof RadarBlockEntity) ? RANGES.length - 1 : mapped && !stations().isEmpty() ? MAP_WIDEST : SONAR;
     }
 
     /** One contact for each vehicle, from the station that knows the most of it. */
@@ -494,7 +530,9 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         if (!receivers.isEmpty()) sources.add(new MonitorView.Source(MonitorView.Station.LASER, true, 0, 0, aligns(), null));
         return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
                 channels().filter(OpticsModuleBlockEntity::armed).map(OpticsModuleBlockEntity::awaits).filter(Objects::nonNull).findFirst().orElse(null),
-                chosen == null ? 0 : ids.getOrDefault(chosen, 0), new MonitorView.Ground(centre.x, centre.z, !stations().isEmpty(), mapped), arms(), sources, marks);
+                chosen == null ? 0 : ids.getOrDefault(chosen, 0), new MonitorView.Ground(centre.x, centre.z, !stations().isEmpty(), mapped,
+                        channels().filter(OpticsModuleBlockEntity::hasThermal).map(c -> c.thermalPalette().ordinal()).findFirst().orElse(0), point != null,
+                        point == null ? 0 : Mth.floor(point.x), point == null ? 0 : Mth.floor(point.z), warm((ServerLevel) level, centre)), arms(), sources, marks);
     }
 
     private List<MonitorView.Arms> arms() {
@@ -549,7 +587,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private void choose(long now) {
         if (contacts.containsKey(chosen)) chosenSeen = now;
         else if (chosen != null && now - chosenSeen > FORGET) pick(null);
-        if (!auto || contacts.containsKey(chosen)) return;
+        if (!auto || point != null || contacts.containsKey(chosen)) return;
         Vec3 centre = centre();
         contacts.values().stream().filter(c -> c.at != null && c.kind.target() && !friends.contains(c.source))
                 .min(Comparator.comparingDouble(c -> c.at.distanceToSqr(centre))).ifPresent(c -> pick(c.source));
@@ -557,6 +595,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     private void pick(UUID source) {
         chosen = source;
+        if (source != null) point = null;
         chosenSeen = level.getGameTime();
         for (Sensor s : shown) if (s instanceof RadarBlockEntity radar) radar.choose(source);
         // the latest word counts: a point set with binoculars before it is let go
@@ -575,6 +614,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     /** The target as a tracking radar has it, else where it was last found: then the guns only turn there. */
     private Sensor.Fix aimed() {
+        // a point of the land stands still and is known as it is
+        if (point != null) return new Sensor.Fix(point, Vec3.ZERO, true);
         Contact c = target();
         if (c == null || c.at == null || friends.contains(chosen)) return null;
         Sensor.Fix known = null;
@@ -599,12 +640,20 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     }
 
     /** A touch of the screen. */
-    void act(MonitorAsk.Act act, int arg) {
+    void act(MonitorAsk.Act act, int arg, int far) {
         switch (act) {
             case ZOOM -> zoom = arg == 0 ? FITTED : Math.clamp(range() + arg, 0, widest());
             case FILTER -> filters ^= 1 << Math.clamp(arg, 0, Filter.values().length - 1);
             case AUTO -> auto = !auto;
             case MAP -> mapped = !mapped;
+            case MARK -> {
+                OptionalInt height = terrain.height(arg, far);
+                if (height.isEmpty()) return;
+                pick(null);
+                point = new Vec3(arg + 0.5, height.getAsInt() + 1, far + 0.5);
+                channels().filter(channel -> !channel.manned()).forEach(OpticsModuleBlockEntity::clearDesignation);
+            }
+            case UNMARK -> point = null;
             case CHOOSE -> {
                 UUID source = ids.entrySet().stream().filter(e -> e.getValue() == arg).map(Map.Entry::getKey).findFirst().orElse(null);
                 Contact c = source == null ? null : contacts.get(source);

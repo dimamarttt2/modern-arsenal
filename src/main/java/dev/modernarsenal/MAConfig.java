@@ -100,8 +100,8 @@ public final class MAConfig {
         server.pop();
         server.push("monitor");
         MAP_RANGE = server
-                .comment("How far the optics channels of a monitor draw the land on its map, blocks. Only loaded chunks are drawn.")
-                .defineInRange("mapRange", 768.0, 32.0, 4000.0);
+                .comment("How far the optics channels of a monitor draw the land on its map, blocks. Chunks that are not loaded are drawn as last saved.")
+                .defineInRange("mapReach", 2000.0, 32.0, 4000.0);
         server.pop();
         server.push("power");
         POWER_ENABLED = server

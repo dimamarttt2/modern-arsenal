@@ -14,18 +14,22 @@ public record MonitorTerrain(BlockPos pos, int change, List<Tile> tiles) impleme
     /** Blocks to a cell and cells to the side of a tile, as powers of two. */
     public static final int CELL = Terrain.CELL, SIDE = Terrain.SIDE;
 
+    /** What has seen a cell, and whether it is warm. */
+    public static final int DAY = Terrain.DAY, THERMAL = Terrain.THERMAL, HOT = Terrain.HOT;
+
     /** {@code at} packs its place as a chunk's, {@code colours} are packed map colours, 0 where nothing was seen. */
-    public record Tile(long at, byte[] colours) {}
+    public record Tile(long at, byte[] colours, byte[] flags) {}
 
     public static final Type<MonitorTerrain> TYPE = new Type<>(ModernArsenal.id("monitor_terrain"));
     public static final StreamCodec<FriendlyByteBuf, MonitorTerrain> CODEC = StreamCodec.ofMember(
             (terrain, buf) -> buf.writeBlockPos(terrain.pos).writeVarInt(terrain.change)
-                    .writeCollection(terrain.tiles, (b, tile) -> b.writeLong(tile.at).writeBytes(tile.colours)),
+                    .writeCollection(terrain.tiles, (b, tile) -> b.writeLong(tile.at).writeBytes(tile.colours).writeBytes(tile.flags)),
             buf -> new MonitorTerrain(buf.readBlockPos(), buf.readVarInt(), buf.readList(b -> {
                 long at = b.readLong();
-                byte[] colours = new byte[Terrain.TILE * Terrain.TILE];
+                byte[] colours = new byte[Terrain.TILE * Terrain.TILE], flags = new byte[Terrain.TILE * Terrain.TILE];
                 b.readBytes(colours);
-                return new Tile(at, colours);
+                b.readBytes(flags);
+                return new Tile(at, colours, flags);
             })));
 
     @Override
