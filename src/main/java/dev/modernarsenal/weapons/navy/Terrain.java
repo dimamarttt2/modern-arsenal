@@ -47,12 +47,15 @@ final class Terrain extends SavedData {
     private static final double CONE = Math.cos(Math.toRadians(35));
     /** Places for a chunk looked at in a tick, loaded or not; chunks being read from the save at once. */
     private static final int PLACES = 4096, READS = 64;
+    private static final double NEAR = 32;
 
     /** A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both. */
     record Camera(Vec3 eye, Vec3 way, int sight) {
 
         boolean sees(double x, double z) {
             double dx = x - eye.x, dz = z - eye.z;
+            // the ground under the vehicle is known whichever way the lens looks
+            if (dx * dx + dz * dz < NEAR * NEAR) return true;
             return dx * way.x + dz * way.z >= CONE * Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z));
         }
     }
@@ -78,7 +81,7 @@ final class Terrain extends SavedData {
     private final LinkedHashMap<Long, Tile> tiles = new LinkedHashMap<>();
     private int changes;
     /** The square of chunks around the first camera gone round now, and the place on it. */
-    private int ring, place;
+    private int ring, place = -1;
     /** Chunks asked of the save, and how many of them have not answered. */
     private final Set<Long> asked = new HashSet<>();
     private int reading;
@@ -126,7 +129,7 @@ final class Terrain extends SavedData {
         Vec3 middle = cameras.getFirst().eye();
         int most = (int) Math.ceil(range / 16), again = chunks / 4;
         for (int i = 0; i < PLACES && chunks > 0; i++) {
-            if (++place >= 8 * ring) {
+            if (++place >= Math.max(1, 8 * ring)) {
                 place = 0;
                 ring = ring >= most ? 0 : ring + 1;
             }

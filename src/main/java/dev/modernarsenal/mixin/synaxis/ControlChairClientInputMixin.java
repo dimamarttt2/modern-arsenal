@@ -19,7 +19,8 @@ public abstract class ControlChairClientInputMixin {
 
     @Inject(method = "onCapturedMouseButton(III)Z", at = @At("HEAD"), cancellable = true)
     private static void modernarsenal$monitor(int button, int action, int modifiers, CallbackInfoReturnable<Boolean> cir) {
-        if (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && action == GLFW.GLFW_PRESS && Monitors.touch()) cir.setReturnValue(true);
+        if (action == GLFW.GLFW_PRESS && (button == GLFW.GLFW_MOUSE_BUTTON_RIGHT && Monitors.touch()
+                || button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE && Monitors.grab())) cir.setReturnValue(true);
     }
 
     @Redirect(method = "directionValue", at = @At(value = "INVOKE",

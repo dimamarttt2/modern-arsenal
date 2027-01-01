@@ -79,6 +79,11 @@ public final class Monitors {
     /** The button has not been let go since a touch. */
     private static boolean held;
     private static Shown firing;
+    /** The glass whose map is held by the wheel, with where it was last pointed at. */
+    private static Look grabbed;
+    private static boolean dragged;
+    /** The crosshair may shake this much, units of the picture, and the press is still a click. */
+    private static final double SLIP = 3;
     /** The picture on the tablet in hand, of its own shape, and of which monitor. */
     private static Shown hand;
     private static BlockPos handOf;
@@ -304,6 +309,33 @@ public final class Monitors {
                 && !(mc.level.getBlockEntity(hit.getBlockPos()) instanceof MonitorBlockEntity own && own.mainPos().equals(look.main));
     }
 
+    /** The wheel pressed on the glass takes hold of the map, which then follows the crosshair. */
+    public static boolean grab() {
+        if (grabbed != null) return true;
+        grabbed = look();
+        dragged = false;
+        return grabbed != null;
+    }
+
+    private static void drag() {
+        Minecraft mc = Minecraft.getInstance();
+        boolean down = mc.options.keyPickItem.isDown() || GLFW.glfwGetMouseButton(mc.getWindow().getWindow(), GLFW.GLFW_MOUSE_BUTTON_MIDDLE) == GLFW.GLFW_PRESS;
+        if (!down || mc.screen != null || mc.level == null
+                || !(mc.level.getBlockEntity(grabbed.main) instanceof MonitorBlockEntity monitor)) {
+            // a click that moved nothing brings the own vehicle back to the middle
+            if (!dragged && mc.screen == null) grabbed.shown.console.centre();
+            grabbed = null;
+            return;
+        }
+        double[] at = pointed(monitor, grabbed.shown);
+        if (at == null) return;
+        double dx = at[0] - grabbed.at[0], dy = at[1] - grabbed.at[1];
+        if (!dragged && Math.hypot(dx, dy) < SLIP) return;
+        dragged = true;
+        grabbed.shown.console.pan(dx, dy);
+        grabbed = new Look(grabbed.shown, grabbed.main, at);
+    }
+
     /** A right click on the glass. It counts once however long it is held, but for the trigger, which stays pulled. */
     public static boolean touch() {
         if (held) return false;
@@ -334,6 +366,10 @@ public final class Monitors {
     /** Where the game's own pick misses the glass: out of the hand's reach and past the cells of a tilted screen. */
     private static void onUse(InputEvent.InteractionKeyMappingTriggered event) {
         Minecraft mc = Minecraft.getInstance();
+        if (event.isPickBlock() && grab()) {
+            event.setCanceled(true);
+            return;
+        }
         if (!event.isUseItem() || mc.player.isShiftKeyDown() || mc.player.getMainHandItem().is(OffsetFeature.ADJUSTER.get())
                 || mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK && mc.level.getBlockState(hit.getBlockPos()).getBlock() instanceof MonitorBlock
                 || look() == null) return;
@@ -398,6 +434,7 @@ public final class Monitors {
     // --- drawing ---
 
     private static void onFrame(RenderFrameEvent.Pre event) {
+        if (grabbed != null) drag();
         if (SHOWN.isEmpty() && hand == null) return;
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
