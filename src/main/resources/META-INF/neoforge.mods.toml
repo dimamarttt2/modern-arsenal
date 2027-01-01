@@ -50,6 +50,10 @@ requiredMods = ["create_tweaked_controllers"]
 config = "mixins.modernarsenal.cbcms.json"
 requiredMods = ["cbcmoreshells"]
 
+[[mixins]]
+config = "mixins.modernarsenal.createaddition.json"
+requiredMods = ["createaddition"]
+
 [[dependencies.${mod_id}]]
 modId = "neoforge"
 type = "required"

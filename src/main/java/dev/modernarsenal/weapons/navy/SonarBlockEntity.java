@@ -9,7 +9,6 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.block.state.BlockState;
@@ -230,18 +229,18 @@ public class SonarBlockEntity extends PoweredSensor {
 
     @Override
     MonitorView.Source source(double heading) {
-        return new MonitorView.Source(sort(), works(), 0, pause(), auto);
+        return new MonitorView.Source(sort(), works(), 0, pause(), auto, fault());
+    }
+
+    @Override
+    protected MonitorView.Fault fault() {
+        return !powered() ? MonitorView.Fault.POWER : !wet() ? MonitorView.Fault.DRY : !charged() ? MonitorView.Fault.CHARGE : null;
     }
 
     @Override
     void report(Consumer<MonitorBlockEntity.Contact> out, long now) {
         contacts.forEach((source, c) -> out.accept(new MonitorBlockEntity.Contact(source, MonitorBlockEntity.Kind.valueOf(c.kind.name()),
                 c.way, c.echo, null, c.echo == null ? -1 : c.depth, c.loud, (int) (now - (c.echo == null ? c.tick : c.echoed)))));
-    }
-
-    @Override
-    protected CustomPacketPayload view(boolean open) {
-        return SonarView.of(this, open);
     }
 
     @Override

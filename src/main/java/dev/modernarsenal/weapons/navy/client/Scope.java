@@ -1,8 +1,6 @@
 package dev.modernarsenal.weapons.navy.client;
 
 import com.mojang.math.Axis;
-import dev.modernarsenal.MAConfig;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
@@ -80,13 +78,6 @@ final class Scope {
         if (Math.abs(degrees) <= 2) return Component.translatable(key + "ahead");
         if (Math.abs(degrees) >= 178) return Component.translatable(key + "astern");
         return Component.translatable(key + (degrees > 0 ? "right" : "left"), Math.abs(degrees));
-    }
-
-    /** How full the energy store is, ending at {@code right}; nothing where stations need no energy. */
-    static void charge(GuiGraphics g, Font font, int right, int y, float charge) {
-        if (!MAConfig.POWER_ENABLED.get()) return;
-        String text = "⚡ " + Math.round(charge * 100) + "%";
-        g.drawString(font, text, right - font.width(text), y, charge < 0.2f ? 0xFFFFB040 : 0xFF6FA58A, false);
     }
 
     private Scope() {}

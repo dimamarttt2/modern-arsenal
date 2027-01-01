@@ -5,7 +5,6 @@ import dev.modernarsenal.optics.bus.PortRegistration;
 import dev.modernarsenal.synaxis.BlockPlantPort;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
@@ -107,19 +106,10 @@ public class RadarBlockEntity extends PoweredSensor {
         }
     }
 
-    /** The target the bus port gives first; asked for again, it is let go. */
-    void choose(int id) {
-        chosen = chosen == id ? 0 : id;
-    }
-
-    /** The vehicle chosen on a monitor, null for none. */
+    /** The vehicle chosen on a monitor, which the bus port gives first; null for none. */
     void choose(UUID vehicle) {
         Contact c = vehicle == null ? null : contacts.get(vehicle);
         chosen = c == null ? 0 : c.id;
-    }
-
-    int chosen() {
-        return chosen;
     }
 
     /** The chosen one first, then the nearest. */
@@ -233,16 +223,16 @@ public class RadarBlockEntity extends PoweredSensor {
     }
 
     @Override
+    protected MonitorView.Fault fault() {
+        return !MAConfig.RADAR_ENABLED.get() ? MonitorView.Fault.BANNED : switched() && !powered() ? MonitorView.Fault.POWER : null;
+    }
+
+    @Override
     void report(Consumer<MonitorBlockEntity.Contact> out, long now) {
         Vec3 from = inWorld();
         contacts.forEach((vehicle, c) -> out.accept(new MonitorBlockEntity.Contact(vehicle,
                 tracks() ? MonitorBlockEntity.Kind.valueOf(c.kind.name()) : MonitorBlockEntity.Kind.FOUND,
                 c.at.subtract(from), c.at, tracks() ? c.velocity : null, -1, 1, (int) (now - c.tick))));
-    }
-
-    @Override
-    protected CustomPacketPayload view(boolean open) {
-        return RadarView.of(this, open);
     }
 
     @Override

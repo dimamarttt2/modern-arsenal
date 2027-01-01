@@ -15,7 +15,7 @@ import java.util.List;
 
 /**
  * {@code on} switches the radar when it changes; {@code contact} picks one of {@code contacts}, 0 is the one chosen on
- * the display, else the nearest. Of that one: {@code azimuth} from the bow mark (+ right, degrees), {@code distance}
+ * a monitor, else the nearest. Of that one: {@code azimuth} from the bow mark (+ right, degrees), {@code distance}
  * (-1 without one), level world {@code direction}. A tracking radar adds {@code kind} (0 air, 1 ship, 2 ground, -1 none),
  * {@code height} over the radar, and in the world {@code position} and {@code velocity}, blocks a second. {@code charge}: energy, 0..1.
  */
@@ -64,7 +64,7 @@ final class RadarPort extends BlockPlantPort<RadarBlockEntity> {
         if (name.equals("contact")) memory.contact = (int) real(value);
         if (!name.equals("on")) return;
         boolean on = bool(value);
-        // a wire that says nothing new leaves the switch to the display
+        // a wire that says nothing new leaves the switch to the monitor
         if (memory.on == null ? on : memory.on != on) blockEntity.turnOn(on);
         memory.on = on;
     }

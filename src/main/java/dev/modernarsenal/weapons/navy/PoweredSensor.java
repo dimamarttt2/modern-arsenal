@@ -7,6 +7,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.energy.EnergyStorage;
+import net.neoforged.neoforge.energy.IEnergyStorage;
 
 /** A sensor that runs on FE: any generator, wire or cable fills its store from any side. */
 public abstract class PoweredSensor extends Sensor {
@@ -37,11 +38,15 @@ public abstract class PoweredSensor extends Sensor {
         }
     }
 
-    final Store store = new Store();
+    private final Store store = new Store();
     private boolean powered;
 
     protected PoweredSensor(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+    }
+
+    public IEnergyStorage energy() {
+        return store;
     }
 
     /** FE it takes a tick while it works. */

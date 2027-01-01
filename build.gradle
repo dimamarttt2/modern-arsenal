@@ -70,6 +70,7 @@ def compatJars = [
         'xaeroworldmap-neoforge-*.jar',
         'create-1.21.1-*.jar',
         'create_tweaked_controllers-*.jar',
+        'createaddition-*.jar',
         'create-aeronautics-bundled-*.jar',
         'sable-neoforge-*.jar',
         'createbigcannons-*.jar',

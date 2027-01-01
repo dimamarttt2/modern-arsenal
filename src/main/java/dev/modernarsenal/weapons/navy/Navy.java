@@ -3,8 +3,6 @@ package dev.modernarsenal.weapons.navy;
 import dev.modernarsenal.registry.MARegistries;
 import dev.modernarsenal.registry.TabSection;
 import dev.modernarsenal.weapons.navy.client.Monitors;
-import dev.modernarsenal.weapons.navy.client.RadarScreen;
-import dev.modernarsenal.weapons.navy.client.SonarScreen;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
@@ -60,14 +58,10 @@ public final class Navy {
         TabSection.NAVY.items.addAll(RADAR_ITEMS);
         TabSection.NAVY.items.add(MONITOR_ITEM);
         modBus.addListener((RegisterCapabilitiesEvent e) -> {
-            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, RADAR_BE.get(), (radar, side) -> radar.store);
-            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SONAR_BE.get(), (sonar, side) -> sonar.store);
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, RADAR_BE.get(), (radar, side) -> radar.energy());
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SONAR_BE.get(), (sonar, side) -> sonar.energy());
         });
         modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1")
-                .playToClient(SonarView.TYPE, SonarView.CODEC, (view, context) -> SonarScreen.show(view))
-                .playToServer(SonarAsk.TYPE, SonarAsk.CODEC, SonarAsk::handle)
-                .playToClient(RadarView.TYPE, RadarView.CODEC, (view, context) -> RadarScreen.show(view))
-                .playToServer(RadarAsk.TYPE, RadarAsk.CODEC, RadarAsk::handle)
                 .playToClient(MonitorView.TYPE, MonitorView.CODEC, (view, context) -> Monitors.show(view))
                 .playToServer(MonitorAsk.TYPE, MonitorAsk.CODEC, MonitorAsk::handle));
     }

@@ -31,8 +31,11 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
 
     public enum Station { SEARCH, TRACK, SONAR, WARNER }
 
+    /** What keeps a station from working; {@code CHARGE} only from pinging. */
+    public enum Fault { POWER, DRY, CHARGE, BANNED }
+
     /** {@code on}: it sees now; {@code azimuth} of its own bow mark; {@code pause} in ticks before the next ping, {@code auto}: it pings by itself. */
-    public record Source(Station station, boolean on, float azimuth, int pause, boolean auto) {}
+    public record Source(Station station, boolean on, float azimuth, int pause, boolean auto, @Nullable Fault fault) {}
 
     /** {@code distance} -1 for a direction alone, {@code speed} -1 when neither it nor the {@code height} is known, {@code depth} -1 likewise. */
     public record Mark(int id, MonitorBlockEntity.Kind kind, boolean friend, float azimuth, float distance, float height, float speed,
@@ -47,7 +50,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
             b.writeVarInt(a.channel).writeUtf(a.title).writeBoolean(a.armed).writeBoolean(a.battery).writeBoolean(a.several).writeBoolean(a.busy);
             b.writeCollection(a.weapons, (c, w) -> c.writeUtf(w.name).writeUtf(w.block).writeVarInt(w.rounds).writeVarInt(said(w.state)).writeBoolean(w.fires).writeBoolean(w.cannon));
         });
-        buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth).writeBoolean(s.auto));
+        buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth).writeBoolean(s.auto).writeVarInt(s.fault == null ? 0 : s.fault.ordinal() + 1));
         buf.writeCollection(view.marks, (b, m) -> {
             b.writeVarInt(m.id).writeEnum(m.kind).writeVarInt(m.age).writeBoolean(m.friend).writeFloat(m.azimuth).writeFloat(m.distance);
             b.writeFloat(m.height).writeFloat(m.speed).writeFloat(m.depth).writeFloat(m.strength);
@@ -62,7 +65,11 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
                 }))), buf.readList(b -> {
                 Station station = b.readEnum(Station.class);
                 int pause = b.readVarInt();
-                return new Source(station, b.readBoolean(), b.readFloat(), pause, b.readBoolean());
+                boolean on = b.readBoolean();
+                float azimuth = b.readFloat();
+                boolean auto = b.readBoolean();
+                int fault = b.readVarInt();
+                return new Source(station, on, azimuth, pause, auto, fault == 0 ? null : Fault.values()[fault - 1]);
             }), buf.readList(b -> {
                 int id = b.readVarInt();
                 MonitorBlockEntity.Kind kind = b.readEnum(MonitorBlockEntity.Kind.class);

@@ -62,7 +62,7 @@ final class SonarPort extends BlockPlantPort<SonarBlockEntity> {
         if (name.equals("contact")) memory.contact = (int) real(value);
         if (name.equals("auto")) {
             boolean auto = bool(value);
-            // a wire at rest leaves the key on the display alone
+            // a wire at rest leaves the key on the monitor alone
             if (auto != memory.auto) blockEntity.auto(auto);
             memory.auto = auto;
         }

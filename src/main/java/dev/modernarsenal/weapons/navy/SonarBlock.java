@@ -2,10 +2,8 @@ package dev.modernarsenal.weapons.navy;
 
 import com.mojang.serialization.MapCodec;
 import dev.modernarsenal.offset.OffsetBlock;
-import dev.modernarsenal.settings.SettingsPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -21,7 +19,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import java.util.Map;
 
-/** The sonar's dome, hung under a hull. Right-click opens its display, sneaking its settings. */
+/** The sonar's dome, hung under a hull. Its picture is on a monitor, sneaking right-click names it. */
 public class SonarBlock extends OffsetBlock {
 
     public static final MapCodec<SonarBlock> CODEC = simpleCodec(SonarBlock::new);
@@ -55,10 +53,6 @@ public class SonarBlock extends OffsetBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof SonarBlockEntity sonar) {
-            if (player.isShiftKeyDown()) SettingsPacket.open(server, pos);
-            else sonar.show(server);
-        }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return Sensor.use(level, pos, player);
     }
 }

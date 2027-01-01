@@ -101,7 +101,7 @@ Copycats+ и FramedBlocks меняют эффективную прочность
 |---|---|---|---|
 | `createdieselgenerators` | Diesel Generators 1.3.15 | дизель, топливо | Данные: модуль «двигатель», расход топлива |
 | `tfmg` | TFMG 1.3.3a | сталь, нефть, двигатели, взрывчатка | Данные: общие теги |
-| `createaddition` | Create Crafts & Additions 1.7.0 | электричество: генератор и провода питают РЛС и гидролокатор (docs/NAVY.md) | FE через NeoForge, своего кода нет |
+| `createaddition` | Create Crafts & Additions 1.7.0 | электричество: генератор и провода питают РЛС и гидролокатор (docs/NAVY.md) | FE через NeoForge; миксины `IWireNode`, чтобы провод шёл прямо к станции |
 | `createpropulsion` | Create Propulsion 1.1.5 | двигатели для Sable | Данные: модуль «двигатель» |
 | `aeroengineering` | AeroEngine 1.3.0 | авиадвигатели | Данные |
 | `aeroworks` | Aeroworks 1.5.0 | авиа-детали, есть связь с drivebywire | Нет |

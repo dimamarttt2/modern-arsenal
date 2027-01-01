@@ -3,7 +3,6 @@ package dev.modernarsenal.weapons.navy;
 import dev.modernarsenal.optics.bus.PortRegistration;
 import dev.modernarsenal.synaxis.BlockPlantPort;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.level.block.state.BlockState;
@@ -95,11 +94,6 @@ public class WarnerBlockEntity extends Sensor {
         // apart from the vehicle the radar stands on: that one may be seen as well
         signals.forEach((radar, s) -> out.accept(new MonitorBlockEntity.Contact(new UUID(radar.getBlockPos().asLong(), s.id),
                 MonitorBlockEntity.Kind.valueOf(s.kind.name()), s.way, null, null, -1, s.strength, (int) (now - s.tick))));
-    }
-
-    @Override
-    protected CustomPacketPayload view(boolean open) {
-        return RadarView.of(this, open);
     }
 
     @Override

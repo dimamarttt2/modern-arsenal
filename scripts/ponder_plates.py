@@ -241,7 +241,6 @@ write("navy/power", 7, 4, {
     (4, 2, 4): facing(MA + "radar_search", "north"),
     (3, 3, 4): facing("createaddition:connector", "down"),
     (5, 1, 1): IRON, (5, 2, 1): facing(MA + "radar_track", "north"),
-    (4, 2, 1): facing("createaddition:connector", "east"),
 })
 write("navy/monitor", 9, 5, {
     (1, 1, 7): IRON, (1, 2, 7): IRON, (1, 3, 7): facing(MA + "radar_search", "north"),

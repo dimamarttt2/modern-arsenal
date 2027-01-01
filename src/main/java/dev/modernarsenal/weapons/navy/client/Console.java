@@ -16,6 +16,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 /** A monitor's picture and its keys, the same on the glass and in the window: drawn to any size, touched at a point of it. */
@@ -211,15 +212,21 @@ final class Console {
             String name = s.station().name().toLowerCase(Locale.ROOT);
             MutableComponent text = Component.translatable(KEY + "station." + name + (column ? "" : ".short"));
             if (s.pause() > 0) text.append(" " + (s.pause() + 19) / 20);
+            else if (column && s.fault() != null) text.append(" · ").append(fault(s.fault()));
             else if (column) text.append(" · ").append(Component.translatable(KEY + (s.station() == MonitorView.Station.SONAR && s.on() ? "ping" : s.on() ? "on" : "off")));
             boolean sonar = s.station() == MonitorView.Station.SONAR;
             int left = column ? x : x + cell * each, first = !column ? each - 1 : sonar ? wide - AUTO - 1 : wide;
-            add(left, y, first, text, s.on() ? TEXT : WARN, s.on(), MonitorAsk.Act.STATION, i, "station." + name);
+            add(left, y, first, text, s.on() ? TEXT : WARN, s.on(), MonitorAsk.Act.STATION, i,
+                    s.fault() != null ? "fault." + s.fault().name().toLowerCase(Locale.ROOT) : "station." + name);
             if (sonar) add(left + first + 1, y, column ? AUTO : each - 1, Component.translatable(KEY + "auto"), s.auto() ? TEXT : DIM, s.auto(), MonitorAsk.Act.PINGING, i, "auto");
             cell += sonar ? 2 : 1;
             if (column) y += bar;
         }
         return column ? y : y + bar;
+    }
+
+    private static Component fault(MonitorView.Fault fault) {
+        return Component.translatable(KEY + "fault." + fault.name().toLowerCase(Locale.ROOT));
     }
 
     private boolean has(MonitorView.Station... any) {
@@ -351,7 +358,11 @@ final class Console {
         // the own vehicle, bow up
         g.fill(cx - 1, cy - 4, cx + 1, cy + 4, TEXT);
         g.fill(cx - 2, cy - 1, cx + 2, cy + 4, TEXT);
-        if (!sees) g.drawCenteredString(font, Component.translatable(KEY + (view.sources().isEmpty() ? "none" : "silent")), cx, cy - r / 2, WARN);
+        if (!sees) {
+            Component why = view.sources().stream().map(MonitorView.Source::fault).filter(Objects::nonNull).findFirst().map(Console::fault)
+                    .orElseGet(() -> Component.translatable(KEY + (view.sources().isEmpty() ? "none" : "silent")));
+            g.drawCenteredString(font, why, cx, cy - r / 2, WARN);
+        }
         for (MonitorView.Mark m : view.marks()) mark(g, font, m, cx, cy, r, range);
     }
 

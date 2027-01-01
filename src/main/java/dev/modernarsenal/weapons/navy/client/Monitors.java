@@ -145,8 +145,8 @@ public final class Monitors {
     private static MonitorView sample() {
         return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 0, 1, null, 1, List.of(new MonitorView.Arms(0, "1", true, false, false, false,
                 List.of(new MonitorView.Weapon("", "block.modernarsenal.atgm_tube_spike_er", 1, true, false, Readiness.READY)))), List.of(
-                new MonitorView.Source(MonitorView.Station.SEARCH, true, 0, 0, false), new MonitorView.Source(MonitorView.Station.TRACK, true, 0, 0, false),
-                new MonitorView.Source(MonitorView.Station.SONAR, true, 0, 0, false)), List.of(
+                new MonitorView.Source(MonitorView.Station.SEARCH, true, 0, 0, false, null), new MonitorView.Source(MonitorView.Station.TRACK, true, 0, 0, false, null),
+                new MonitorView.Source(MonitorView.Station.SONAR, true, 0, 0, false, null)), List.of(
                 new MonitorView.Mark(1, Kind.AIR, false, 28, 780, 120, 46, -1, 1, 0),
                 new MonitorView.Mark(2, Kind.SHIP, false, -48, 610, 0, 9, -1, 1, 0),
                 new MonitorView.Mark(3, Kind.SUBMARINE, false, 130, 260, 0, -1, 14, 1, 0),

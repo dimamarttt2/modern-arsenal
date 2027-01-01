@@ -2,6 +2,7 @@ package dev.modernarsenal.ponder;
 
 import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
 import dev.modernarsenal.optics.block.LinkType;
+import dev.modernarsenal.optics.OpticsRegistries;
 import dev.modernarsenal.optics.item.ConnectorTool;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
@@ -100,11 +101,11 @@ final class NavyScenes {
                 .text("Hang the sonar under the hull. Its dome has to be in the water");
         scene.idle(90);
         scene.overlay().showText(80).attachKeyFrame().pointAt(bow).placeNearTarget()
-                .text("The yellow mark looks to the bow: the display counts directions from it");
+                .text("The yellow mark looks to the bow: the monitor counts directions from it");
         scene.idle(90);
-        scene.overlay().showControls(dome, Pointing.UP, 50).rightClick();
+        scene.overlay().showControls(dome, Pointing.UP, 50).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
         scene.overlay().showText(80).attachKeyFrame().pointAt(dome).placeNearTarget()
-                .text("Right-click opens the display. Your ship is in its middle, the bow is up");
+                .text("It has no display of its own: link it to a monitor with the connector. Your ship is in the middle of the picture, the bow is up");
         scene.idle(90);
 
         ElementLink<WorldSectionElement> target = scene.world().showIndependentSection(ship, Direction.DOWN);
@@ -113,21 +114,21 @@ final class NavyScenes {
         scene.world().moveSection(target, new Vec3(0, 0, -2), 70);
         scene.overlay().showLine(PonderPalette.BLUE, dome, other, 80);
         scene.overlay().showText(90).attachKeyFrame().colored(PonderPalette.BLUE).pointAt(other).placeNearTarget()
-                .text("A ship that moves makes noise. The display shows a line towards it: only the direction, not how far it is");
+                .text("A ship that moves makes noise. The monitor shows a line towards it: only the direction, not how far it is");
         scene.idle(100);
         Vec3 stands = other.add(0, 0, -1);
         scene.overlay().showText(80).attachKeyFrame().pointAt(stands).placeNearTarget()
-                .text("A ship that stands still is silent, and the display stays empty");
+                .text("A ship that stands still is silent, and the monitor stays empty");
         scene.idle(90);
 
         scene.overlay().showLine(PonderPalette.OUTPUT, dome, stands, 100);
         scene.effects().emitParticles(dome, scene.effects().simpleParticleEmitter(ParticleTypes.BUBBLE, new Vec3(0.2, 0.05, 0)), 6, 20);
         scene.overlay().showOutline(PonderPalette.OUTPUT, ship, util.select().fromTo(5, 2, 1, 5, 3, 4), 100);
         scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.OUTPUT).pointAt(stands).placeNearTarget()
-                .text("Space on the display sends a ping. It finds silent ships as well, up to 320 blocks away: a dot with the distance and the depth");
+                .text("The sonar's key on the monitor sends a ping. It finds silent ships as well, up to 320 blocks away: a dot with the distance and the depth");
         scene.idle(120);
         scene.overlay().showText(80).pointAt(dome).placeNearTarget()
-                .text("The Auto key, here or on a monitor, makes the sonar ping by itself, one ping after another");
+                .text("The Auto key next to it makes the sonar ping by itself, one ping after another");
         scene.idle(90);
         scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.RED).pointAt(dome).placeNearTarget()
                 .text("But every sonar within 640 blocks hears where the ping came from. Listening gives nothing away");
@@ -154,9 +155,9 @@ final class NavyScenes {
         scene.overlay().showText(80).attachKeyFrame().pointAt(antenna).placeNearTarget()
                 .text("Put the search radar as high as you can: it sees only what nothing stands in front of");
         scene.idle(90);
-        scene.overlay().showControls(antenna, Pointing.DOWN, 50).rightClick();
+        scene.overlay().showControls(antenna, Pointing.DOWN, 50).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
         scene.overlay().showText(80).attachKeyFrame().pointAt(antenna).placeNearTarget()
-                .text("Right-click opens the display. The radar is silent at first: Space switches it on");
+                .text("It has no display of its own: link it to a monitor with the connector. The radar is silent at first, its key on the monitor switches it on");
         scene.idle(60);
         radiate(scene, radar);
         scene.idle(40);
@@ -203,9 +204,9 @@ final class NavyScenes {
         scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.INPUT).pointAt(dish).placeNearTarget()
                 .text("The tracking radar looks only ahead, 60° to each side of its yellow mark. Put it on a turret to turn it");
         scene.idle(110);
-        scene.overlay().showControls(dish, Pointing.DOWN, 50).rightClick();
+        scene.overlay().showControls(dish, Pointing.DOWN, 50).rightClick().withItem(OpticsRegistries.OPTICS_CONNECTOR.toStack());
         scene.overlay().showText(70).attachKeyFrame().pointAt(dish).placeNearTarget()
-                .text("Right-click opens the display, Space switches the radar on");
+                .text("Link it to a monitor with the connector: the picture is there, and so is the key that switches the radar on");
         scene.idle(50);
         radiate(scene, radar);
         scene.idle(30);
@@ -222,7 +223,7 @@ final class NavyScenes {
         }
         scene.idle(15);
         scene.overlay().showText(80).attachKeyFrame().independent(20)
-                .text("Click a target in the list of the display to choose it");
+                .text("Click a target on the monitor to choose it");
         scene.idle(90);
         scene.world().showSection(util.select().position(luacuit), Direction.DOWN);
         scene.idle(15);
@@ -250,9 +251,8 @@ final class NavyScenes {
         scene.idle(15);
         radiate(scene, radar);
         scene.overlay().showLine(PonderPalette.OUTPUT, ear, dish, 100);
-        scene.overlay().showControls(ear, Pointing.DOWN, 50).rightClick();
         scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.OUTPUT).pointAt(ear).placeNearTarget()
-                .text("It hears a radar from twice the range that radar sees at, and beeps. The display shows a line towards it");
+                .text("It hears a radar from twice the range that radar sees at, and beeps. A monitor linked to it shows a line towards the radar");
         scene.idle(120);
         scene.overlay().showLine(PonderPalette.RED, ear, dish, 100);
         for (int i = 0; i < 5; i++) {
@@ -457,20 +457,20 @@ final class NavyScenes {
 
         scene.world().showSection(util.select().fromTo(5, 1, 1, 5, 2, 1), Direction.DOWN);
         scene.idle(5);
-        scene.world().showSection(util.select().position(3, 3, 4).add(util.select().position(4, 2, 1)), Direction.DOWN);
+        scene.world().showSection(util.select().position(3, 3, 4), Direction.DOWN);
         scene.idle(15);
         scene.world().setKineticSpeed(shaft, 160);
-        scene.overlay().showBigLine(PonderPalette.OUTPUT, util.vector().of(3.5, 3.3, 4.5), util.vector().of(4.6, 2.5, 1.5), 100);
+        scene.overlay().showBigLine(PonderPalette.OUTPUT, util.vector().of(3.5, 3.3, 4.5), dish, 100);
         radiate(scene, far);
         scene.overlay().showText(100).attachKeyFrame().pointAt(dish).placeNearTarget()
-                .text("If the generator is elsewhere on the vehicle, put a connector on each and join them with a wire");
+                .text("If the generator is elsewhere on the vehicle, put a connector on the generator and lead the wire from it straight to the radar. A copper spool will do");
         scene.idle(110);
 
         scene.world().setKineticSpeed(shaft, 0);
         scene.world().modifyBlockEntity(radar, RadarBlockEntity.class, r -> r.charge(false));
         scene.world().modifyBlockEntity(far, RadarBlockEntity.class, r -> r.charge(false));
         scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.RED).pointAt(antenna).placeNearTarget()
-                .text("Without energy the antenna stops, and the display says why. The radar comes back by itself when the energy does");
+                .text("Without energy the antenna stops, and the monitor says why. The radar comes back by itself when the energy does");
         scene.idle(110);
         scene.overlay().showText(100).attachKeyFrame().pointAt(alternator).placeNearTarget()
                 .text("A sonar is fed the same way. It needs next to nothing to listen, 2 FE a tick, but every ping takes 2000 FE at once");

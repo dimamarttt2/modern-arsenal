@@ -3,10 +3,8 @@ package dev.modernarsenal.weapons.navy;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import dev.modernarsenal.offset.OffsetBlock;
-import dev.modernarsenal.settings.SettingsPacket;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.StringRepresentable;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -27,7 +25,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.Locale;
 import java.util.Map;
 
-/** A search or tracking radar, or the receiver that hears them. Right-click opens its display, sneaking its settings. */
+/** A search or tracking radar, or the receiver that hears them. Its picture is on a monitor, sneaking right-click names it. */
 public class RadarBlock extends OffsetBlock {
 
     public enum Mode implements StringRepresentable {
@@ -91,10 +89,6 @@ public class RadarBlock extends OffsetBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof Sensor station) {
-            if (player.isShiftKeyDown()) SettingsPacket.open(server, pos);
-            else station.show(server);
-        }
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        return Sensor.use(level, pos, player);
     }
 }
