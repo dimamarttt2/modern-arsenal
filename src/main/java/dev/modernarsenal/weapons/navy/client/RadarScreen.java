@@ -153,7 +153,7 @@ public final class RadarScreen extends Screen {
         if (radar()) Scope.charge(g, font, x + LIST, y, view.charge());
         y += 14;
         List<RadarView.Mark> marks = view.marks();
-        if (marks.isEmpty()) g.drawWordWrap(font, Component.translatable(KEY + (view.on() ? "empty." + mode : view.switched() ? "no_power.hint" : "off.hint")), x, y, LIST, view.switched() && !view.on() ? WARN : DIM);
+        if (marks.isEmpty()) g.drawWordWrap(font, Component.translatable(KEY + (view.on() ? "empty." + mode : view.switched() ? "no_power.hint" : "off.hint")), x, y, LIST, view.switched() && !view.on() ? RadarPicture.WARN : DIM);
         for (RadarView.Mark m : marks.subList(0, rows())) {
             int colour = RadarPicture.colour(m.kind());
             if (m.id() == view.chosen()) g.fill(x, y - 2, x + LIST, y + ROW - 4, GRID);
