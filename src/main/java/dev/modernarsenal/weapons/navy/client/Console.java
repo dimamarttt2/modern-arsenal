@@ -27,7 +27,7 @@ final class Console {
     private static final String KEY = "screen.modernarsenal.monitor.";
     private static final int BACK = 0xFF07110F, PANE = 0xFF0B1A17, EDGE = 0xFF35685A, GRID = 0xFF1D433A, DIM = 0xFF7DA79A, TEXT = 0xFFCDF5E6,
             WARN = 0xFFFF7A5A, FRIEND = 0xFF6BE07A;
-    private static final int LINE = 10, ROW = 21, CELL = 52;
+    private static final int LINE = 10, ROW = 21, CELL = 38;
     /** A pane beside the scope from this width, more than one line of words from this height. */
     private static final int PANE_LEAST = 90, WORDS_LEAST = 200;
 
@@ -116,19 +116,19 @@ final class Console {
         int pane = wide - high >= PANE_LEAST ? wide - high : 0, scope = wide - pane;
         bar = window ? 13 : 19;
         near = window ? 7 : 20;
-        boolean open = armory && !view.arms().isEmpty();
-        scale(font, scope, window);
+        // beside the scope the weapons are at hand and the marks are asked for; without room for both it is the other way round
+        boolean open = armory != pane > 0 && !view.arms().isEmpty();
+        scale(font, scope, window, open);
         int end = high - 2;
         if (pane > 0) {
             g.fill(scope, 0, wide, high, PANE);
             // the keys keep to the bottom, what is read is above them
             int first = buttons.size();
-            int y = open ? 0 : stations(scope + 4, 0, pane - 8, true);
-            y = keys(scope + 4, y == 0 ? 0 : y + 2, pane - 8, true);
-            int foot = high - 2 - y;
-            buttons.subList(first, buttons.size()).replaceAll(b -> new Button(b.x, b.y + foot, b.wide, b.high, b.text, b.colour, b.lit, b.touch));
-            if (open) weapons(g, font, scope + 4, 4, pane - 8, foot - 3, px, py);
-            else list(g, font, scope + 4, 4, pane - 8, foot - 3);
+            stations(scope + 4, 0, pane - 8, true);
+            keys(scope + 4, 0, pane - 8, true);
+            int foot = grid(first, scope + 4, pane - 8, high - 2);
+            int y = list(g, font, scope + 4, 4, pane - 8, foot - 3, open);
+            if (open) weapons(g, font, scope + 4, y, pane - 8, foot - 3, px, py);
         } else {
             int lines = high >= WORDS_LEAST ? 3 : 1;
             int y = end = high - lines * LINE - 2 * bar - 2;
@@ -159,7 +159,7 @@ final class Console {
     }
 
     /** The scale on the left, the way to the window on the right. */
-    private void scale(Font font, int wide, boolean window) {
+    private void scale(Font font, int wide, boolean window, boolean open) {
         Component range = distance(view.range());
         int middle = Math.max(font.width(range) + 6, 40);
         add(1, 1, 13, Component.literal("+"), TEXT, false, MonitorAsk.Act.ZOOM, -1, "closer");
@@ -170,7 +170,7 @@ final class Console {
         if (view.arms().isEmpty()) return;
         Component arms = Component.translatable(KEY + "arms", view.ready(), view.guns());
         int room = font.width(arms) + 6;
-        add(wide - (window ? 1 : 15) - room, 1, room, arms, view.ready() > 0 ? FRIEND : TEXT, armory, null, 0, "arms");
+        add(wide - (window ? 1 : 15) - room, 1, room, arms, view.ready() > 0 ? FRIEND : TEXT, open, null, 0, "arms");
     }
 
     /** What the channel's loading arms can bring, as the channel itself tells every client. */
@@ -254,12 +254,23 @@ final class Console {
         if (left > 0) g.drawString(font, Component.translatable(KEY + "more", left), x, end - 8, DIM, false);
     }
 
-    /** In a grid, or in a single row; a sonar has a second key, to ping by itself. Returns where they end. */
-    private int stations(int x, int y, int wide, boolean grid) {
+    /** Puts the keys added since {@code first} four to a row, ending at {@code end}. Returns where they start. */
+    private int grid(int first, int x, int wide, int end) {
+        List<Button> keys = buttons.subList(first, buttons.size());
+        int row = Math.max(2, wide / CELL), each = wide / row, top = end - (keys.size() + row - 1) / row * bar;
+        for (int i = 0; i < keys.size(); i++) {
+            Button k = keys.get(i);
+            keys.set(i, new Button(x + i % row * each, top + i / row * bar, each - 1, bar - 1, k.text, k.colour, k.lit, k.touch));
+        }
+        return top;
+    }
+
+    /** In a single row, to be laid out anew beside the scope; a sonar has a second key, to ping by itself. Returns where they end. */
+    private int stations(int x, int y, int wide, boolean beside) {
         List<MonitorView.Source> all = view.sources();
-        if (all.isEmpty()) return grid ? y : y + bar;
-        int most = grid ? 7 : 5;
-        int cells = grid ? Math.max(2, wide / CELL) : all.stream().limit(most).mapToInt(s -> s.station() == MonitorView.Station.SONAR ? 2 : 1).sum();
+        if (all.isEmpty()) return y + bar;
+        int most = beside ? 7 : 5;
+        int cells = all.stream().limit(most).mapToInt(s -> s.station() == MonitorView.Station.SONAR ? 2 : 1).sum();
         int each = wide / cells, cell = 0;
         for (int i = 0; i < Math.min(all.size(), most); i++) {
             MonitorView.Source s = all.get(i);
@@ -267,10 +278,6 @@ final class Console {
             MutableComponent text = Component.translatable(KEY + "station." + name + ".short");
             if (s.pause() > 0) text.append(" " + (s.pause() + 19) / 20);
             boolean sonar = s.station() == MonitorView.Station.SONAR, laser = s.station() == MonitorView.Station.LASER;
-            if (grid && cell + (sonar ? 2 : 1) > cells) {
-                cell = 0;
-                y += bar;
-            }
             int left = x + cell * each;
             add(left, y, each - 1, text, lit(s) ? TEXT : laser ? DIM : WARN, lit(s), MonitorAsk.Act.STATION, i,
                     s.fault() != null ? "fault." + s.fault().name().toLowerCase(Locale.ROOT) : "station." + name);
@@ -323,11 +330,12 @@ final class Console {
         return new Button(0, 0, 0, 0, Component.translatable(KEY + name), colour, lit, new Touch(act, arg, name));
     }
 
-    /** Two lines for each mark; a touch chooses it. */
-    private void list(GuiGraphics g, Font font, int x, int y, int wide, int end) {
+    /** Two lines for each mark, or for the chosen one alone; a touch chooses it. Returns where they end. */
+    private int list(GuiGraphics g, Font font, int x, int y, int wide, int end, boolean chosen) {
         if (view.sources().isEmpty()) {
-            g.drawWordWrap(font, Component.translatable(KEY + "none.hint"), x, y, wide, DIM);
-            return;
+            Component hint = Component.translatable(KEY + "none.hint");
+            g.drawWordWrap(font, hint, x, y, wide, DIM);
+            return y + font.wordWrapHeight(hint, wide) + 2;
         }
         for (MonitorView.Source s : view.sources()) {
             if (s.fault() == null || y + LINE > end) continue;
@@ -347,6 +355,7 @@ final class Console {
             y += LINE + 2;
         }
         for (MonitorView.Mark m : view.marks()) {
+            if (chosen && m.id() != view.chosen()) continue;
             if (y + ROW > end) break;
             if (m.id() == view.chosen()) g.fill(x - 2, y - 1, x + wide + 2, y + ROW - 2, GRID);
             int colour = colour(m);
@@ -356,6 +365,7 @@ final class Console {
             rows.add(new Button(x - 2, y - 1, wide + 4, ROW - 1, Component.empty(), 0, false, new Touch(MonitorAsk.Act.CHOOSE, m.id(), "choose")));
             y += ROW;
         }
+        return y;
     }
 
     /** The chosen mark is a friend, and no gun turns to it. */

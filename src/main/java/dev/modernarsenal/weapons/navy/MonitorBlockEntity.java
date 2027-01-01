@@ -54,7 +54,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** What a mark is, in the order of danger. */
     public enum Kind {
         HELD(Filter.SIGNALS), TORPEDO(Filter.UNDERWATER), BEAM(Filter.SIGNALS), LASER(Filter.SIGNALS), PING(Filter.UNDERWATER), TRACK(Filter.SIGNALS), SUBMARINE(Filter.UNDERWATER),
-        AIR(Filter.AIR), SHIP(Filter.SURFACE), GROUND(Filter.SURFACE), FOUND(Filter.SURFACE), SEARCH(Filter.SIGNALS), OWN_TORPEDO(Filter.UNDERWATER);
+        AIR(Filter.AIR), SHIP(Filter.UNDERWATER), GROUND(Filter.SURFACE), FOUND(Filter.SURFACE), SEARCH(Filter.SIGNALS), OWN_TORPEDO(Filter.UNDERWATER);
 
         final Filter filter;
 
@@ -84,10 +84,15 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         /** Whether these stations give it something to choose from: only then it has a key, and only then it hides anything. */
         public boolean useful(Collection<MonitorView.Station> stations) {
             return switch (this) {
-                case AIR, SURFACE -> stations.contains(MonitorView.Station.SEARCH) || stations.contains(MonitorView.Station.TRACK);
-                case UNDERWATER -> stations.contains(MonitorView.Station.SONAR);
+                case AIR, SURFACE -> radar(stations);
+                // ships and what is under them
+                case UNDERWATER -> radar(stations) || stations.contains(MonitorView.Station.SONAR);
                 case SIGNALS -> stations.contains(MonitorView.Station.WARNER);
             };
+        }
+
+        private static boolean radar(Collection<MonitorView.Station> stations) {
+            return stations.contains(MonitorView.Station.SEARCH) || stations.contains(MonitorView.Station.TRACK);
         }
     }
 
