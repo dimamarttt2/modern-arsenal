@@ -540,8 +540,10 @@ final class Console {
             double far = Math.hypot(hot.east(), hot.south()) / range * r;
             int x = Scope.x(ox, azimuth, far), y = Scope.y(oy, azimuth, far);
             if (!within(x, y, cx, cy, r)) continue;
-            int half = hot.vehicle() ? 2 : 1;
-            g.fill(x - half, y - 1, x + half, y + 1, Ground.heat(thermal, 0.95f));
+            // as large as it is on the map, but never lost in it
+            int half = hot.vehicle() ? Math.max(3, Math.round(2 * r / range)) : Math.max(2, Math.round(0.5f * r / range));
+            g.fill(x - half - 1, y - half - 1, x + half + 1, y + half + 1, BACK);
+            g.fill(x - half, y - half, x + half, y + half, Ground.heat(thermal, 0.95f));
         }
         if (!view.ground().aimed()) return;
         double east = view.ground().aimX() - scopeEast, south = view.ground().aimZ() - scopeSouth, blocks = Math.hypot(east, south);
