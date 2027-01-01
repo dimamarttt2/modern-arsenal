@@ -42,6 +42,12 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
     private static final double FONT = 19, STROKE = 1.5;
     /** A dial drawn in screen heights turns as in the 2.5x sights such dials are made for, which show 23.5 degrees. */
     private static final double DIAL_ZOOM = 2.24;
+    /**
+     * Picture sights paint with this sign of the game's font, a round dab: its radius and its centre's place from the
+     * text's point, pixels per unit of size, as fitted to a screenshot of such a sight.
+     */
+    private static final String DAB = "\u2512";
+    private static final double DAB_RADIUS = 6.6, DAB_X = 0.75, DAB_Y = 1.7;
     /** How far from the centre texts may be under a round eyepiece: parts of the screen, thousandths. */
     private static final double EYEPIECE = 0.47, DISPLAY = 100;
     private static final double RADIAN = 180 / Math.PI;
@@ -316,7 +322,7 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
                 if (broken(b, 4, "line")) continue;
                 if (l[0] == l[2] && l[1] == l[3]) continue;
                 boolean mils = b.flag("thousandth", false);
-                line(mils, b.flag("move", false), turn(b, (l[0] + l[2]) / 2, (l[1] + l[3]) / 2, mils), l[0], l[1], l[2], l[3]);
+                line(mils, b.flag("move", false), turn(b, (l[0] + l[2]) / 2, (l[1] + l[3]) / 2, mils), 1, tint(b), l[0], l[1], l[2], l[3]);
             }
             for (Blk b : root.all("drawQuads", "quad")) {
                 if (broken(b, 2, "tl", "tr", "br", "bl")) continue;
@@ -330,8 +336,7 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
                 double[] points = new double[8];
                 for (int i = 0; i < 8; i++) points[i] = q[i / 2][i % 2] * k;
                 boolean mils = b.flag("thousandth", false);
-                JsonObject f = together("fills", 1, mils, b.flag("move", false), turn(b, c[0], c[1], mils));
-                if (f != null) f.getAsJsonArray("fills").add(array(points));
+                fill(points, mils, b.flag("move", false), turn(b, c[0], c[1], mils), tint(b));
             }
             for (Blk b : root.all("drawCircles", "circle")) {
                 double[] pos = b.numbers("pos", 0, 0), part = b.numbers("segment", 0, 360);
@@ -355,6 +360,7 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
                 f.addProperty("width", own(b.flag("thousandth", false), b.number("size", 1) * stroke));
                 // theirs go counterclockwise from below, ours clockwise from above
                 if (Math.abs(part[1] - part[0]) < 360) f.add("arc", array(180 - Math.max(part[0], part[1]), 180 - Math.min(part[0], part[1])));
+                tinted(f, tint(b));
                 limited(f);
             }
             for (Blk b : root.all("drawTexts", "text")) {
@@ -362,13 +368,70 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
                 if (s.isBlank()) continue;
                 double[] pos = b.numbers("pos", 0, 0);
                 double k = unit(b);
+                if (s.equals(DAB)) {
+                    dab(b, pos[0] * k, pos[1] * k);
+                    continue;
+                }
                 JsonObject f = placed(b, "text", pos[0], pos[1]);
                 f.addProperty("text", label(s));
                 f.addProperty("size", own(b.flag("thousandth", false), b.number("size", 1) * font));
                 f.addProperty("align", align((int) b.number("align", 0)));
                 f.add("at", array(pos[0] * k, pos[1] * k));
+                tinted(f, tint(b));
                 limited(f);
             }
+        }
+
+        /** The dab as a polygon of its area, of more corners the larger it is. */
+        private void dab(Blk b, double x, double y) {
+            boolean mils = b.flag("thousandth", false), moves = b.flag("move", false);
+            double size = b.number("size", 1), px = mils ? 1 / (mil * zoom[0]) : 1;
+            double r = size * DAB_RADIUS * px, cx = x + size * DAB_X * px, cy = y + size * DAB_Y * px;
+            int n = size * DAB_RADIUS < 10 ? 8 : size * DAB_RADIUS < 30 ? 14 : 26;
+            double out = r * Math.sqrt(2 * Math.PI / n / Math.sin(2 * Math.PI / n));
+            String turn = turn(b, x / unit(b), y / unit(b), mils);
+            Blk.Color tint = tint(b);
+            for (int i = 1; i + 1 < n; i += 2) {
+                double[] points = new double[8];
+                int[] corners = {0, i, i + 1, Math.min(i + 2, n - 1)};
+                for (int j = 0; j < 4; j++) {
+                    double a = 2 * Math.PI * (corners[j] + 0.5) / n;
+                    points[2 * j] = cx + out * Math.cos(a);
+                    points[2 * j + 1] = cy + out * Math.sin(a);
+                }
+                if (quads++ >= MAX_QUADS) dropped++;
+                else fill(points, mils, moves, turn, tint);
+            }
+        }
+
+        /** A filled quad, in its own colour or the sight's. */
+        private void fill(double[] points, boolean mils, boolean moves, String turn, Blk.Color tint) {
+            JsonObject group = together("fills", 1, mils, moves, turn, tint == null ? -1 : tint.alpha());
+            if (group == null) return;
+            if (!group.has("colors")) {
+                group.add("colors", new JsonArray());
+                if (tint != null) faded(group, tint.alpha());
+            }
+            group.getAsJsonArray("fills").add(array(points));
+            group.getAsJsonArray("colors").add(tint == null ? "" : tint.hex());
+        }
+
+        /** The colour a figure has of its own, null: the sight's. */
+        private Blk.Color tint(Blk b) {
+            double[] c = Blk.numbers(b.text("color", ""));
+            return c.length < 3 ? null : new Blk.Color(String.format("#%02X%02X%02X", channel(c[0]), channel(c[1]), channel(c[2])),
+                    c.length < 4 ? 255 : channel(c[3]));
+        }
+
+        private void tinted(JsonObject figure, Blk.Color tint) {
+            if (tint == null) return;
+            figure.addProperty("color", tint.hex());
+            faded(figure, tint.alpha());
+        }
+
+        private static void faded(JsonObject figure, int alpha) {
+            if (alpha < 255) figure.addProperty("opacity", alpha / 255.0);
+            else figure.remove("opacity");
         }
 
         /** Whether a figure lacks a point; it is counted as left out. */
@@ -437,18 +500,22 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
         }
 
         private void line(boolean mils, boolean moves, String turn, double size, double x0, double y0, double x1, double y1) {
+            line(mils, moves, turn, size, null, x0, y0, x1, y1);
+        }
+
+        private void line(boolean mils, boolean moves, String turn, double size, Blk.Color tint, double x0, double y0, double x1, double y1) {
             if (lines++ >= MAX_LINES) {
                 dropped++;
                 return;
             }
-            JsonObject group = together("lines", size, mils, moves, turn);
+            JsonObject group = together("lines", size, mils, moves, turn, tint);
             double k = mils ? 1 : SCREEN;
             if (group != null) group.getAsJsonArray("lines").add(array(x0 * k, y0 * k, x1 * k, y1 * k));
         }
 
         /** The element of all lines or filled quads drawn alike, null when there are too many different ones. */
-        private JsonObject together(String type, double size, boolean mils, boolean moves, String turn) {
-            String key = type + size + " " + mils + " " + moves + " " + turn;
+        private JsonObject together(String type, double size, boolean mils, boolean moves, String turn, Object colour) {
+            String key = type + size + " " + mils + " " + moves + " " + turn + " " + colour;
             JsonObject group = alike.get(key);
             if (group != null) return group;
             if (figures++ >= MAX_FIGURES) {
@@ -458,6 +525,7 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
             group = figure(type);
             group.addProperty("width", own(mils, size * stroke));
             place(group, mils, moves, turn);
+            if (colour instanceof Blk.Color tint) tinted(group, tint);
             group.add(type, new JsonArray());
             add(group);
             alike.put(key, group);

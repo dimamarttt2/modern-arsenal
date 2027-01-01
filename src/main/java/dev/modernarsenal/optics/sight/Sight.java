@@ -480,7 +480,7 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
                     points[i * each + j] = row.get(j).getAsFloat();
                 }
             }
-            return new SightBulk(points, type == Type.FILLS);
+            return new SightBulk(points, type == Type.FILLS, colors(o, rows.size()));
         }
 
         /** Splits a text at its {formula:format} holes; returns what follows the last. */
@@ -565,6 +565,20 @@ public record Sight(Map<String, String> names, String crew, List<Double> zoom, b
                 if (f[i].length < least || f[i].length > most) throw bad(key + "[" + i + "] has " + f[i].length + " numbers");
             }
             return f;
+        }
+
+        /** "colors" beside "fills": one for each quad, "" for the element's own. */
+        private int[] colors(JsonObject o, int rows) {
+            if (!o.has("colors")) return null;
+            JsonArray list = array(o, "colors");
+            if (list.size() != rows) throw bad("colors: one for each row");
+            int[] out = new int[rows];
+            boolean any = false;
+            for (int i = 0; i < rows; i++) {
+                String c = list.get(i).getAsString();
+                if (!c.isEmpty()) any |= (out[i] = color(c)) != 0;
+            }
+            return any ? out : null;
         }
 
         private JsonArray array(JsonObject o, String key) {

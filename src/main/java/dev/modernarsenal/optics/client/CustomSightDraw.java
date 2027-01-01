@@ -398,11 +398,12 @@ final class CustomSightDraw implements SightPainter {
         Baked baked = BAKED.get(bulk);
         if (baked == null || !bulk.filled() && Math.abs(baked.half / half - 1) > WIDTH_ERROR) {
             if (baked != null) baked.buffer.close();
-            baked = bake(bulk, half);
+            baked = bake(bulk, half, SightOverlay.ink(color == 0 ? palette : color));
             BAKED.put(bulk, baked);
         }
         g.flush();
-        int c = SightOverlay.ink(color == 0 ? palette : color);
+        // baked with their own colours, the figures are not tinted again
+        int c = bulk.colored() ? 0xFFFFFF : SightOverlay.ink(color == 0 ? palette : color);
         RenderSystem.enableBlend();
         blend();
         RenderSystem.disableDepthTest();
@@ -425,19 +426,24 @@ final class CustomSightDraw implements SightPainter {
                 GlStateManager.SourceFactor.ONE, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA);
     }
 
-    private static Baked bake(SightBulk bulk, double half) {
+    /** @param usual the colour of figures that have none of their own, where others do */
+    private static Baked bake(SightBulk bulk, double half, int usual) {
         float[] p = bulk.points();
         VertexBuffer buffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
         try (ByteBufferBuilder memory = new ByteBufferBuilder(bulk.count() * 4 * DefaultVertexFormat.POSITION_COLOR.getVertexSize())) {
             BufferBuilder quads = new BufferBuilder(memory, VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             if (bulk.filled()) {
-                for (int i = 0; i + 8 <= p.length; i += 8) corners(quads, p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7]);
+                for (int i = 0; i + 8 <= p.length; i += 8) {
+                    int own = bulk.color(i / 8);
+                    int c = !bulk.colored() ? -1 : 0xFF000000 | (own == 0 ? usual : own);
+                    corners(quads, c, p[i], p[i + 1], p[i + 2], p[i + 3], p[i + 4], p[i + 5], p[i + 6], p[i + 7]);
+                }
             } else {
                 for (int i = 0; i + 4 <= p.length; i += 4) {
                     float x0 = p[i], y0 = p[i + 1], x1 = p[i + 2], y1 = p[i + 3];
                     double length = Math.max(1e-6, Math.hypot(x1 - x0, y1 - y0));
                     float nx = (float) (-(y1 - y0) / length * half), ny = (float) ((x1 - x0) / length * half);
-                    corners(quads, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
+                    corners(quads, -1, x0 + nx, y0 + ny, x1 + nx, y1 + ny, x1 - nx, y1 - ny, x0 - nx, y0 - ny);
                 }
             }
             buffer.bind();
@@ -447,8 +453,8 @@ final class CustomSightDraw implements SightPainter {
         return new Baked(buffer, half);
     }
 
-    private static void corners(BufferBuilder quads, float... xy) {
-        for (int i = 0; i < 8; i += 2) quads.addVertex(xy[i], xy[i + 1], 0).setColor(0xFFFFFFFF);
+    private static void corners(BufferBuilder quads, int argb, float... xy) {
+        for (int i = 0; i < 8; i += 2) quads.addVertex(xy[i], xy[i + 1], 0).setColor(argb);
     }
 
     static void release(Sight sight) {

@@ -35,7 +35,8 @@ public interface SightPainter {
                 at[j] = x + p[i + j] * cos - p[i + j + 1] * sin;
                 at[j + 1] = y + p[i + j] * sin + p[i + j + 1] * cos;
             }
-            if (bulk.filled()) shape(at, color, alpha);
+            int own = bulk.color(i / at.length);
+            if (bulk.filled()) shape(at, own == 0 ? color : own, alpha);
             else line(at[0], at[1], at[2], at[3], width, color, alpha);
         }
     }

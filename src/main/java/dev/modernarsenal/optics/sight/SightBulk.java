@@ -8,11 +8,26 @@ public final class SightBulk {
 
     private final float[] points;
     private final boolean filled;
+    private final int[] colors;
 
-    /** @param points four numbers a line, eight a filled quad */
-    SightBulk(float[] points, boolean filled) {
+    /**
+     * @param points four numbers a line, eight a filled quad
+     * @param colors one for each figure, 0: the element's; null: all the element's
+     */
+    SightBulk(float[] points, boolean filled, int[] colors) {
         this.points = points;
         this.filled = filled;
+        this.colors = colors;
+    }
+
+    /** Whether some figures have colours of their own. */
+    public boolean colored() {
+        return colors != null;
+    }
+
+    /** The figure's own colour, 0: none. */
+    public int color(int figure) {
+        return colors == null ? 0 : colors[figure];
     }
 
     public float[] points() {

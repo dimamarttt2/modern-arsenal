@@ -13,6 +13,9 @@ final class Blk {
 
     record Param(String name, String value) {}
 
+    /** {@code #RRGGBB} and the alpha, 0 to 255. */
+    record Color(String hex, int alpha) {}
+
     private static final int MAX_DEPTH = 16, MAX_ENTRIES = 3_000_000;
     /** A comment, a text (some editors leave typographic quotes) or anything else, so that // in a text stays. */
     private static final Pattern COMMENTS = Pattern.compile("//[^\\n]*|/\\*.*?\\*/|\"[^\"\\n]*\"", Pattern.DOTALL);
