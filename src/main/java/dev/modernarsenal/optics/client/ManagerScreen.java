@@ -114,10 +114,10 @@ public final class ManagerScreen extends Screen {
         return (width - panelWidth()) / 2 + column * (columnWidth() + GAP);
     }
 
-    /** The preview of a channel's sight stands under the channels, when the screen is tall enough for it; 0 when not. */
+    /** The preview of a channel's sight stands under the channels of a sight, when the screen is tall enough for it; 0 when not. */
     private int previewHeight() {
         int tall = columnWidth() * 9 / 16;
-        return height - FOOT - TOP - tall - 4 >= 4 * ROW ? tall : 0;
+        return !data.monitor() && height - FOOT - TOP - tall - 4 >= 4 * ROW ? tall : 0;
     }
 
     private int visibleRows(int column) {
@@ -150,7 +150,7 @@ public final class ManagerScreen extends Screen {
         weaponName = nameBox(weaponName, columnLeft(WEAPONS), y, w);
         channelSettings = addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.manager.channel_settings"),
                 b -> edit(Op.CHANNEL_SETTINGS, ItemStack.EMPTY, 0, "")).bounds(columnLeft(ROUNDS), y - 1, w, 18).build());
-        addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.manager.sight_settings"),
+        addRenderableWidget(Button.builder(Component.translatable("optics.modernarsenal.manager." + (data.monitor() ? "monitor_settings" : "sight_settings")),
                 b -> edit(Op.SIGHT_SETTINGS, ItemStack.EMPTY, 0, "")).bounds(columnLeft(ROUNDS), 5, w, 18).build());
         fillNames(false);
     }

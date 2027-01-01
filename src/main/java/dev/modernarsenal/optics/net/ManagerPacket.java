@@ -3,6 +3,7 @@ package dev.modernarsenal.optics.net;
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.SightBlockEntity;
+import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
 import dev.modernarsenal.optics.loader.Loaders;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -20,7 +21,7 @@ import java.util.List;
  * The manager of a sight, server to client: its channels, their weapons and the rounds of each weapon, all in order.
  * {@code open}: opens the screen; without it only an open one is refreshed.
  */
-public record ManagerPacket(BlockPos sight, boolean open, List<Channel> channels) implements CustomPacketPayload {
+public record ManagerPacket(BlockPos sight, boolean open, boolean monitor, List<Channel> channels) implements CustomPacketPayload {
 
     /** {@code device}: its name on the bus; {@code loaded}: its block is there. */
     public record Channel(BlockPos pos, String title, String device, boolean loaded, List<Weapon> weapons) {}
@@ -41,7 +42,7 @@ public record ManagerPacket(BlockPos sight, boolean open, List<Channel> channels
             channels.add(station.settings(level).map(m -> new Channel(station.module(), m.title(), m.deviceName(), true, weapons(level, m)))
                     .orElse(new Channel(station.module(), "", "", false, List.of())));
         }
-        PacketDistributor.sendToPlayer(player, new ManagerPacket(sight.getBlockPos(), open, channels));
+        PacketDistributor.sendToPlayer(player, new ManagerPacket(sight.getBlockPos(), open, sight instanceof MonitorBlockEntity, channels));
     }
 
     private static List<Weapon> weapons(ServerLevel level, OpticsModuleBlockEntity module) {
@@ -58,7 +59,7 @@ public record ManagerPacket(BlockPos sight, boolean open, List<Channel> channels
     }
 
     private static ManagerPacket read(RegistryFriendlyByteBuf buf) {
-        return new ManagerPacket(buf.readBlockPos(), buf.readBoolean(), buf.readList(b ->
+        return new ManagerPacket(buf.readBlockPos(), buf.readBoolean(), buf.readBoolean(), buf.readList(b ->
                 new Channel(b.readBlockPos(), b.readUtf(), b.readUtf(), b.readBoolean(), b.readList(w ->
                         new Weapon(w.readBlockPos(), w.readUtf(), w.readUtf(), w.readBoolean(), w.readList(r ->
                                 new Round(ItemStack.STREAM_CODEC.decode(buf), r.readVarInt())))))));
@@ -67,6 +68,7 @@ public record ManagerPacket(BlockPos sight, boolean open, List<Channel> channels
     private void write(RegistryFriendlyByteBuf buf) {
         buf.writeBlockPos(sight);
         buf.writeBoolean(open);
+        buf.writeBoolean(monitor);
         buf.writeCollection(channels, (b, c) -> {
             b.writeBlockPos(c.pos);
             b.writeUtf(c.title);

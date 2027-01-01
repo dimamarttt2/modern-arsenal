@@ -1420,5 +1420,6 @@
   "modernarsenal.ponder.monitor_map.text_8": "A tablet is a monitor to carry. Right-click the monitor with it to link it...",
   "modernarsenal.ponder.monitor_map.text_9": "...then right-click anywhere else: the same picture and the same keys in your hands, as long as the vehicle is loaded",
   "screen.modernarsenal.monitor.hint.mark": "Lay the guns on this point: %s",
-  "screen.modernarsenal.monitor.hint.unmark": "Let the point go"
+  "screen.modernarsenal.monitor.hint.unmark": "Let the point go",
+  "optics.modernarsenal.manager.monitor_settings": "Monitor settings"
 }

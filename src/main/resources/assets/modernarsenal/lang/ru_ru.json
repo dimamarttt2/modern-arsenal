@@ -1420,5 +1420,6 @@
   "modernarsenal.ponder.monitor_map.text_8": "Планшет — это переносной монитор. Нажмите им ПКМ по монитору, чтобы связать...",
   "modernarsenal.ponder.monitor_map.text_9": "...а потом ПКМ в любом другом месте: та же картина и те же кнопки у вас в руках, пока техника загружена",
   "screen.modernarsenal.monitor.hint.mark": "Навести орудия в эту точку: %s",
-  "screen.modernarsenal.monitor.hint.unmark": "Снять точку"
+  "screen.modernarsenal.monitor.hint.unmark": "Снять точку",
+  "optics.modernarsenal.manager.monitor_settings": "Настройки монитора"
 }
