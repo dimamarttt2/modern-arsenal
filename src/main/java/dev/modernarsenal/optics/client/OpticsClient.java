@@ -64,6 +64,8 @@ public final class OpticsClient {
 
     public static void init(IEventBus modBus) {
         modBus.addListener((RegisterKeyMappingsEvent e) -> { e.register(CYCLE); e.register(WEAPON); e.register(THERMAL); e.register(PALETTE); e.register(SYSTEMS); });
+        modBus.addListener((net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent e) ->
+                e.registerItem(dev.modernarsenal.weapons.navy.client.HeldTablet.EXTENSIONS, dev.modernarsenal.weapons.navy.Navy.TABLET.get()));
         modBus.addListener((RegisterGuiLayersEvent e) -> {
             e.registerAboveAll(SightOverlay.ID, SightOverlay::render);
             e.registerAboveAll(ConnectorOverlay.HUD, ConnectorOverlay::renderHud);

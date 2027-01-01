@@ -1406,7 +1406,7 @@
   "item.modernarsenal.tablet.tooltip.condition1": "При ПКМ по монитору",
   "item.modernarsenal.tablet.tooltip.behaviour1": "_Связывается_ с ним.",
   "item.modernarsenal.tablet.tooltip.condition2": "При ПКМ в другом месте",
-  "item.modernarsenal.tablet.tooltip.behaviour2": "Открывает _окно монитора_, пока техника загружена.",
+  "item.modernarsenal.tablet.tooltip.behaviour2": "Открывает _окно монитора_, пока техника загружена. В руках показывает картину на своём экране.",
   "screen.modernarsenal.monitor.map": "Карта",
   "screen.modernarsenal.monitor.hint.map": "Местность, которую увидели привязанные каналы оптики: показать или спрятать",
   "modernarsenal.ponder.monitor_map.header": "Карта с каналов оптики и планшет",

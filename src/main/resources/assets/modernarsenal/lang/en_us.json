@@ -1406,7 +1406,7 @@
   "item.modernarsenal.tablet.tooltip.condition1": "When R-Clicked on a monitor",
   "item.modernarsenal.tablet.tooltip.behaviour1": "_Links_ to it.",
   "item.modernarsenal.tablet.tooltip.condition2": "When R-Clicked elsewhere",
-  "item.modernarsenal.tablet.tooltip.behaviour2": "Opens the _monitor's window_, as long as the vehicle is loaded.",
+  "item.modernarsenal.tablet.tooltip.behaviour2": "Opens the _monitor's window_, as long as the vehicle is loaded. Held, it shows the picture on its own screen.",
   "screen.modernarsenal.monitor.map": "Map",
   "screen.modernarsenal.monitor.hint.map": "The land the linked optics channels have seen: show it or hide it",
   "modernarsenal.ponder.monitor_map.header": "Map from optics channels and the tablet",

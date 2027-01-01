@@ -64,7 +64,7 @@ import java.util.Map;
 public final class Monitors {
 
     /** The shorter side of a screen of one block, in units of the picture; a larger one has more of them, but not in proportion. */
-    private static final int SIZE = 168, SHARP = 4, MOST_PIXELS = 1536;
+    private static final int SIZE = 168, HAND_WIDE = 258, SHARP = 4, MOST_PIXELS = 1536;
     private static final long REDRAW = 40, ZOOMING = 15, UNSEEN = 500, SILENT = 3000;
     /** How far the glass is worked from, blocks; ticks between pulls of a held trigger; the width of a hint. */
     private static final int REACH = 7, AGAIN = 4, HINT = 200;
@@ -77,17 +77,30 @@ public final class Monitors {
     /** The button has not been let go since a touch. */
     private static boolean held;
     private static Shown firing;
+    /** The picture on the tablet in hand, of its own shape, and of which monitor. */
+    private static Shown hand;
+    private static BlockPos handOf;
 
     private static final class Shown {
 
-        private final Console console = new Console();
+        private final Console console;
         private final Glass glass = new Glass();
         private final ResourceLocation id;
         private int wide = 1, high = 1;
+        /** Units of a picture that is not of a screen of blocks, 0 for one that is. */
+        private int fixedWide, fixedHigh;
         private long said, seen, drawn;
 
         private Shown(BlockPos monitor) {
+            console = new Console();
             id = ModernArsenal.id("monitor/" + Long.toHexString(monitor.asLong()));
+        }
+
+        private Shown(Ground ground) {
+            console = new Console(ground);
+            id = ModernArsenal.id("monitor/tablet");
+            fixedWide = HAND_WIDE;
+            fixedHigh = SIZE;
         }
 
         /** Units of the picture along a side of so many blocks. */
@@ -96,11 +109,11 @@ public final class Monitors {
         }
 
         private int width() {
-            return units(wide);
+            return fixedWide > 0 ? fixedWide : units(wide);
         }
 
         private int height() {
-            return units(high);
+            return fixedHigh > 0 ? fixedHigh : units(high);
         }
     }
 
@@ -132,6 +145,7 @@ public final class Monitors {
 
     public static void init() {
         NeoForge.EVENT_BUS.addListener(Monitors::onFrame);
+        NeoForge.EVENT_BUS.addListener(HeldTablet::onRenderHand);
         NeoForge.EVENT_BUS.addListener(Monitors::onTick);
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Monitors::onUse);
         // ahead of the control chair, which takes the wheel for its bindings
@@ -143,6 +157,31 @@ public final class Monitors {
         shown.console.view(view);
         shown.said = System.currentTimeMillis();
         if (Minecraft.getInstance().screen instanceof MonitorScreen screen) screen.update(view);
+    }
+
+    /** The picture for a tablet linked to the monitor at {@code link}, null while nothing comes from it. */
+    static ResourceLocation held(BlockPos link) {
+        Minecraft mc = Minecraft.getInstance();
+        Shown glass = SHOWN.get(link);
+        BlockPos of = link;
+        // the screen may have grown since: the link then leads to its main block
+        if (glass == null && mc.level.getBlockEntity(link) instanceof MonitorBlockEntity monitor) glass = SHOWN.get(of = monitor.mainPos());
+        if (glass == null) return null;
+        if (hand == null || !of.equals(handOf)) {
+            drop();
+            hand = new Shown(glass.console.ground);
+            handOf = of.immutable();
+        }
+        hand.console.view(glass.console.view());
+        hand.seen = System.currentTimeMillis();
+        return hand.drawn == 0 ? null : hand.id;
+    }
+
+    private static void drop() {
+        if (hand == null) return;
+        if (hand.drawn != 0) Minecraft.getInstance().getTextureManager().release(hand.id);
+        hand.glass.close();
+        hand = null;
     }
 
     public static void map(MonitorTerrain terrain) {
@@ -342,11 +381,13 @@ public final class Monitors {
     // --- drawing ---
 
     private static void onFrame(RenderFrameEvent.Pre event) {
-        if (SHOWN.isEmpty()) return;
+        if (SHOWN.isEmpty() && hand == null) return;
         Minecraft mc = Minecraft.getInstance();
         long now = System.currentTimeMillis();
         SHOWN.values().removeIf(shown -> {
             if (mc.level != null && now - shown.said <= SILENT) return false;
+            // its land goes with it
+            if (hand != null && hand.console.ground == shown.console.ground) drop();
             if (shown.drawn != 0) mc.getTextureManager().release(shown.id);
             shown.glass.close();
             shown.console.ground.close();
@@ -359,6 +400,11 @@ public final class Monitors {
             if (shown.drawn == 0) mc.getTextureManager().register(shown.id, shown.glass);
             shown.drawn = now;
             draw(mc, shown, look != null && look.shown == shown ? look.at : null);
+        }
+        if (hand != null && now - hand.seen <= UNSEEN && now - hand.drawn >= (hand.console.zooms() ? ZOOMING : REDRAW)) {
+            if (hand.drawn == 0) mc.getTextureManager().register(hand.id, hand.glass);
+            hand.drawn = now;
+            draw(mc, hand, null);
         }
     }
 
