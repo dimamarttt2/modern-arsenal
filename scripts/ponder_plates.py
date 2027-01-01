@@ -241,6 +241,16 @@ write("navy/monitor", 9, 5, {
     **{(x, y, 6): facing(MA + "monitor", "south") for x in (4, 5, 6) for y in (2, 3)},
     (7, 1, 2): IRON, (7, 2, 2): channel("optics_module"),
 })
+write("navy/monitor_guns", 9, 5, {
+    (3, 1, 4): facing("synaxis:dynamic_revolute_motor", "up"),
+    **{(x, 2, z): IRON for x in range(2, 5) for z in range(3, 6)},
+    (2, 3, 4): facing("synaxis:dynamic_revolute_motor", "east"),
+    (3, 3, 4): (CBC + "fixed_cannon_mount", {"facing": "up", "rotation": "north", "assembly_powered": "false", "fire_powered": "false"},
+                {"id": CBC + "fixed_cannon_mount", "CannonYaw": 180.0}),
+    **cannon(4),
+    (7, 1, 3): IRON, (7, 2, 3): facing(MA + "radar_track", "north"),
+    (7, 1, 7): IRON, (7, 2, 7): IRON, (7, 2, 6): facing(MA + "monitor", "south"),
+})
 # the missile behind the breech is loaded, the one over the barrel flies out of it
 write("atgm/gun_launched", 7, 4, {
     (3, 1, 3): IRON,

@@ -8,8 +8,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.List;
 
-/** What a monitor shows; {@code guns} is how many channels are laid on the {@code chosen} mark. */
-public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int guns, int chosen,
+/** What a monitor shows; {@code guns} is how many channels and {@code arms}, guns without one, are laid on
+ * the {@code chosen} mark, {@code ready} how many of the arms can fire. */
+public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int guns, int arms, int ready, int chosen,
                           List<Source> sources, List<Mark> marks) implements CustomPacketPayload {
 
     static final int MOST = 32;
@@ -27,14 +28,14 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
     public static final StreamCodec<FriendlyByteBuf, MonitorView> CODEC = StreamCodec.ofMember((view, buf) -> {
         buf.writeBlockPos(view.pos).writeFloat(view.heading).writeFloat(view.range).writeBoolean(view.fitted);
         buf.writeByte(view.filters).writeBoolean(view.auto);
-        buf.writeVarInt(view.guns).writeVarInt(view.chosen);
+        buf.writeVarInt(view.guns).writeVarInt(view.arms).writeVarInt(view.ready).writeVarInt(view.chosen);
         buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth).writeBoolean(s.auto));
         buf.writeCollection(view.marks, (b, m) -> {
             b.writeVarInt(m.id).writeEnum(m.kind).writeVarInt(m.age).writeBoolean(m.friend).writeFloat(m.azimuth).writeFloat(m.distance);
             b.writeFloat(m.height).writeFloat(m.speed).writeFloat(m.depth).writeFloat(m.strength);
         });
     }, buf -> new MonitorView(buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readByte(), buf.readBoolean(),
-            buf.readVarInt(), buf.readVarInt(), buf.readList(b -> {
+            buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readVarInt(), buf.readList(b -> {
                 Station station = b.readEnum(Station.class);
                 int pause = b.readVarInt();
                 return new Source(station, b.readBoolean(), b.readFloat(), pause, b.readBoolean());

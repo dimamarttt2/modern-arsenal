@@ -172,6 +172,7 @@ final class Console {
             keys.add(key("nearest", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
             if (view.chosen() != 0) keys.add(key("friend", FRIEND, friend, MonitorAsk.Act.FRIEND, 0));
         }
+        if (view.arms() > 0 && view.chosen() != 0) keys.add(key("fire", view.ready() > 0 ? WARN : DIM, view.ready() > 0, MonitorAsk.Act.FIRE, 0));
         if (keys.isEmpty()) return y;
         int row = Math.min(keys.size(), wide < 200 ? 3 : 6), each = wide / row;
         for (int i = 0; i < keys.size(); i++) {
@@ -193,6 +194,13 @@ final class Console {
         }
         if (view.chosen() != 0 && view.guns() > 0) {
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "guns", view.guns()).getString(), wide), x, y, WARN, false);
+            y += LINE + 2;
+        }
+        if (view.chosen() != 0 && view.arms() > 0) {
+            // without a tracking radar there is no speed, and no lead
+            boolean tracked = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.speed() >= 0);
+            Component text = tracked ? Component.translatable(KEY + "ready", view.ready(), view.arms()) : Component.translatable(KEY + "untracked");
+            g.drawString(font, font.plainSubstrByWidth(text.getString(), wide), x, y, view.ready() > 0 ? FRIEND : DIM, false);
             y += LINE + 2;
         }
         for (MonitorView.Mark m : view.marks()) {

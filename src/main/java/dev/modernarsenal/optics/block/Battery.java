@@ -5,17 +5,10 @@ import dev.modernarsenal.mount.Seat;
 import dev.modernarsenal.optics.GazeMode;
 import dev.modernarsenal.optics.GunLimits;
 import dev.modernarsenal.optics.ballistics.GunLayer;
-import dev.modernarsenal.optics.ballistics.Shot;
-import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.api.SubLevelHelper;
-import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.ClipContext;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import org.jetbrains.annotations.Nullable;
 import org.joml.Vector3f;
 
@@ -38,8 +31,6 @@ final class Battery {
     static final byte NONE = 0, LAYING = 1, READY = 2, OUT = 3, BLOCKED = 4;
 
     private static final double ON_TARGET = Math.toRadians(0.5);
-    /** A block of the own vehicle this close ahead of the muzzle holds the fire. */
-    private static final double CLEAR = 24;
 
     private static final class Gunner {
         GunLayer layer;
@@ -133,7 +124,7 @@ final class Battery {
         if (!aim.reaches() || !mount.full && Math.abs(yaw) > ON_TARGET
                 || outside(mount.limits(true), mount.yaw(1), yaw) || outside(mount.limits(false), mount.pitch(1), pitch)) return OUT;
         if (Math.abs(yaw) > ON_TARGET || Math.abs(pitch) > ON_TARGET) return LAYING;
-        return blocked(level, cannon, layer, aim.dir()) ? BLOCKED : READY;
+        return layer.blocked(level, aim.dir()) ? BLOCKED : READY;
     }
 
     /** Whether the angle asked for, the one now plus what is left to turn, lies past the stops. */
@@ -142,18 +133,6 @@ final class Battery {
         float middle = (range.min() + range.max()) / 2;
         float wanted = middle + Mth.wrapDegrees((float) (now + Math.toDegrees(left)) - middle);
         return wanted < range.min() - 0.5F || wanted > range.max() + 0.5F;
-    }
-
-    /** A superstructure of the own vehicle ahead of the muzzle. */
-    private static boolean blocked(ServerLevel level, BlockPos cannon, GunLayer layer, Vec3 dir) {
-        Shot shot = layer.shot();
-        Vec3 muzzle = layer.pivot(level).add(dir.scale(Math.max(shot.reach(), 1.5) + 0.5));
-        var hit = level.clip(new ClipContext(muzzle, muzzle.add(dir.scale(CLEAR)), ClipContext.Block.COLLIDER,
-                ClipContext.Fluid.NONE, CollisionContext.empty()));
-        if (hit.getType() != HitResult.Type.BLOCK || Seat.at(level, hit.getBlockPos()).isPresent()) return false;
-        SubLevel own = Sable.HELPER.getContaining(level, cannon), there = Sable.HELPER.getContaining(level, hit.getBlockPos());
-        // a mount standing in the world has the world's blocks for its own
-        return own == null ? there == null : there != null && SubLevelHelper.getConnectedChain(own).contains(there);
     }
 
     private void publish(byte[] next) {

@@ -411,7 +411,7 @@ final class OpticsChannelScenes {
         }
     }
 
-    private static void turn(SceneBuilder scene, ElementLink<WorldSectionElement> turret, ElementLink<WorldSectionElement> gun, double yaw, int ticks) {
+    static void turn(SceneBuilder scene, ElementLink<WorldSectionElement> turret, ElementLink<WorldSectionElement> gun, double yaw, int ticks) {
         scene.world().rotateSection(turret, 0, yaw, 0, ticks);
         scene.world().rotateSection(gun, 0, yaw, 0, ticks);
     }

@@ -52,6 +52,7 @@ import dev.modernarsenal.mount.MountPart;
 import dev.modernarsenal.synaxis.PlantPorts;
 import dev.modernarsenal.weapons.Bullets;
 import dev.modernarsenal.weapons.CoaxFire;
+import dev.modernarsenal.weapons.GunTrigger;
 import dev.modernarsenal.compat.cbc.client.CbcShellsClient;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.loading.FMLEnvironment;
@@ -88,6 +89,12 @@ public final class CbcCompat implements CompatModule {
         CoaxMount.registerCannons(AbstractMountedCannonContraption.class::isInstance);
         MountPart.KINDS.add(new MountedCannon());
         Mount.registerCannons(CbcHeldCannon.KIND);
+        GunTrigger.KNOWN.add((level, pos, on) -> {
+            if (!(CoaxFire.contraptionAt(level, pos) instanceof PitchOrientedContraptionEntity entity)
+                    || !(entity.getContraption() instanceof AbstractMountedCannonContraption cannon)) return false;
+            cannon.onRedstoneUpdate(level, entity, true, on ? 15 : 0, entity.getController());
+            return true;
+        });
         PlantPorts.register(CBCBlockEntities.CANNON_MOUNT, CannonMountBlockEntity.class, CannonMountPort::new);
         PlantPorts.register(CBCBlockEntities.FIXED_CANNON_MOUNT, FixedCannonMountBlockEntity.class, CannonMountPort::new);
         NeoForge.EVENT_BUS.addListener(CbcCompat::openSettings);

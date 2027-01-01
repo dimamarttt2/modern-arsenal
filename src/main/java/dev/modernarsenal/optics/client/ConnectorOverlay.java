@@ -184,7 +184,7 @@ public final class ConnectorOverlay {
         if (level == null || stack.isEmpty()) return;
         if (OpticsConnectorItem.tool(stack.get()) == ConnectorTool.RADAR) {
             BlockPos picked = OpticsConnectorItem.pickedMonitor(stack.get()), pos = picked != null ? picked : hovered();
-            if (pos != null && level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) monitor(level, monitor.main());
+            if (pos != null && level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) monitor(level, monitor.main(), OpticsConnectorItem.pickedArm(stack.get()));
             return;
         }
         if (OpticsConnectorItem.tool(stack.get()) == ConnectorTool.ATGM) launchers(level, stack.get());
@@ -207,14 +207,21 @@ public final class ConnectorOverlay {
         }
     }
 
-    /** The whole screen with its stations and the channels it lays; without links, nothing but the screen. */
-    private static void monitor(Level level, MonitorBlockEntity monitor) {
+    /** The whole screen with its stations, the channels and the guns it lays; the gun in hand has its bearings shown. */
+    private static void monitor(Level level, MonitorBlockEntity monitor, BlockPos active) {
         BlockPos far = monitor.mainPos().relative(monitor.right(), monitor.wide() - 1).above(monitor.high() - 1);
         Outliner.getInstance().showAABB("monitor", box(level, monitor.getBlockPos()).minmax(box(level, far))).colored(WHITE).lineWidth(OUTLINE);
         for (BlockPos pos : monitor.stations()) if (level.isLoaded(pos)) outline(level, "station" + pos.asLong(), pos, ConnectorTool.RADAR.color);
         for (BlockPos pos : monitor.guns()) if (level.isLoaded(pos)) outline(level, "laid" + pos.asLong(), pos, color(LinkType.TURRET_BEARING));
+        for (BlockPos pos : monitor.arms()) {
+            if (!level.isLoaded(pos)) continue;
+            outline(level, "arm" + pos.asLong(), pos, color(LinkType.CANNON));
+            if (!pos.equals(active)) continue;
+            for (BlockPos bearing : monitor.bearings(pos)) if (level.isLoaded(bearing)) outline(level, "turns" + bearing.asLong(), bearing, color(LinkType.GUN_BEARING));
+        }
         BlockPos hovered = hovered();
-        if (hovered != null && (level.getBlockEntity(hovered) instanceof Station || level.getBlockEntity(hovered) instanceof OpticsModuleBlockEntity)) outline(level, "hover", hovered, WHITE);
+        if (hovered != null && (level.getBlockEntity(hovered) instanceof Station || OpticsConnectorItem.accepts(level, LinkType.GUN_BEARING, hovered)
+                || OpticsConnectorItem.accepts(level, LinkType.MACHINE_GUN, hovered) || level.getBlockEntity(hovered) instanceof OpticsModuleBlockEntity)) outline(level, "hover", hovered, WHITE);
     }
 
     /** The launchers joined so far, or those joined to the one looked at. */

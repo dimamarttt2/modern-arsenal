@@ -460,6 +460,11 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
         return Math.toRadians(turret ? Mth.wrapDegrees(target - yaw) : target - pitch);
     }
 
+    /** When it was last laid by {@link #lay}. */
+    public long laidTick() {
+        return laidTick;
+    }
+
     private Sector yawDrive() {
         float min = full ? (float) setting(Setting.YAW_MIN) : 0, max = full ? (float) setting(Setting.YAW_MAX) : 0;
         // the greater limit first: the arc goes through the rear

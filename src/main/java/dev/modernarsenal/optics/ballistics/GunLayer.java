@@ -8,7 +8,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.CollisionContext;
 
 import java.util.HashMap;
 import java.util.List;
@@ -40,6 +43,8 @@ public final class GunLayer {
     /** A load with fewer charges of the same round is taken once it has stood this long. */
     private static final int SETTLE_TICKS = 60;
     private static final int RESOLVE_TICKS = 10;
+    /** A block of the own vehicle this close ahead of the muzzle holds the fire. */
+    private static final double CLEAR = 24;
 
     private static final Map<ServerLevel, Map<BlockPos, GunLayer>> LAYERS = new WeakHashMap<>();
 
@@ -306,6 +311,17 @@ public final class GunLayer {
         SubLevel own = body(level);
         List<SubLevel> crew = own == null ? List.of() : List.copyOf(SubLevelHelper.getConnectedChain(own));
         return Ballistics.fall(level, model, muzzle, axis.scale(shot.speed()), crew);
+    }
+
+    /** A superstructure of the own vehicle ahead of the muzzle, with the barrel along {@code dir}; the shot has to be known. */
+    public boolean blocked(ServerLevel level, Vec3 dir) {
+        Vec3 muzzle = pivot(level).add(dir.scale(Math.max(shot().reach(), 1.5) + 0.5));
+        var hit = level.clip(new ClipContext(muzzle, muzzle.add(dir.scale(CLEAR)), ClipContext.Block.COLLIDER,
+                ClipContext.Fluid.NONE, CollisionContext.empty()));
+        if (hit.getType() != HitResult.Type.BLOCK || Seat.at(level, hit.getBlockPos()).isPresent()) return false;
+        SubLevel own = body(level), there = Sable.HELPER.getContaining(level, hit.getBlockPos());
+        // a gun standing in the world has the world's blocks for its own
+        return own == null ? there == null : there != null && SubLevelHelper.getConnectedChain(own).contains(there);
     }
 
     /** A solver of its own, for a caller that lays for other points than the sights: each keeps its last solution. */

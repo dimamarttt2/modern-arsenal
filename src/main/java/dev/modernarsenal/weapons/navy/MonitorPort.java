@@ -14,8 +14,9 @@ import java.util.List;
 
 /**
  * The target chosen on a monitor: {@code target} says there is one and it is seen, {@code azimuth} from the bow (+ right,
- * degrees), {@code distance} -1 when only the direction is known, world {@code position} and {@code velocity}. The input
- * {@code auto} switches the choice of the nearest target by itself.
+ * degrees), {@code distance} -1 when only the direction is known, world {@code position} and {@code velocity}. {@code ready}: a gun
+ * laid without a channel is on it. The input {@code auto} switches the choice of the nearest target by itself,
+ * {@code fire} holds the trigger of those guns, and each fires while it is ready.
  */
 final class MonitorPort extends BlockPlantPort<MonitorBlockEntity> {
 
@@ -24,8 +25,8 @@ final class MonitorPort extends BlockPlantPort<MonitorBlockEntity> {
     }
 
     private static final ComponentTypeId TYPE = ComponentTypeId.of("modernarsenal:plant/monitor");
-    private static final ComponentSchema SCHEMA = ComponentSchema.of(List.of(PortDef.input("auto", SignalType.BOOLEAN)),
-            List.of(PortDef.output("contacts", SignalType.REAL), PortDef.output("target", SignalType.BOOLEAN),
+    private static final ComponentSchema SCHEMA = ComponentSchema.of(List.of(PortDef.input("auto", SignalType.BOOLEAN), PortDef.input("fire", SignalType.BOOLEAN)),
+            List.of(PortDef.output("contacts", SignalType.REAL), PortDef.output("target", SignalType.BOOLEAN), PortDef.output("ready", SignalType.BOOLEAN),
                     PortDef.output("azimuth", SignalType.REAL), PortDef.output("distance", SignalType.REAL),
                     PortDef.output("position", SignalType.VEC3), PortDef.output("velocity", SignalType.VEC3)));
 
@@ -53,6 +54,8 @@ final class MonitorPort extends BlockPlantPort<MonitorBlockEntity> {
     @Override
     public void applyInput(String name, SignalValue value) {
         boolean on = bool(value);
+        if (name.equals("fire")) blockEntity.trigger(on);
+        if (!name.equals("auto")) return;
         // a wire at rest leaves the button on the glass alone
         if (on != memory.auto) blockEntity.auto(on);
         memory.auto = on;
@@ -64,6 +67,7 @@ final class MonitorPort extends BlockPlantPort<MonitorBlockEntity> {
         Vec3 at = c == null ? null : c.at();
         return switch (name) {
             case "contacts" -> new SignalValue.Real(blockEntity.contacts().size());
+            case "ready" -> new SignalValue.Bool(blockEntity.ready() > 0);
             case "target" -> new SignalValue.Bool(c != null);
             case "azimuth" -> new SignalValue.Real(c == null ? 0 : blockEntity.azimuth(c));
             case "distance" -> new SignalValue.Real(at == null ? -1 : at.distanceTo(blockEntity.centre()));

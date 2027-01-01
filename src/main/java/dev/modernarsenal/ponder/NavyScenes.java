@@ -1,5 +1,6 @@
 package dev.modernarsenal.ponder;
 
+import dev.modernarsenal.optics.block.LinkType;
 import dev.modernarsenal.optics.item.ConnectorTool;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
@@ -23,6 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import static dev.modernarsenal.ponder.OpticsChannelScenes.connect;
 import static dev.modernarsenal.ponder.OpticsChannelScenes.marks;
 import static dev.modernarsenal.ponder.OpticsChannelScenes.run;
+import static dev.modernarsenal.ponder.OpticsChannelScenes.turn;
 
 /** What ships fire at each other and find each other with. */
 final class NavyScenes {
@@ -337,6 +339,71 @@ final class NavyScenes {
         scene.overlay().showControls(middle, Pointing.DOWN, 70).rightClick();
         scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
                 .text("Touch the glass with a right-click: a mark to choose the target, keys to change the scale, switch a radar on or send a ping. An empty place opens it in a window");
+        scene.idle(120);
+        scene.markAsFinished();
+    }
+
+    /** A turret on Synaxis motors, without a sight. */
+    static void monitorGuns(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("monitor_guns", "A radar lays a gun without a sight");
+        scene.configureBasePlate(0, 0, 9);
+        scene.scaleSceneView(0.75F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos turretMotor = util.grid().at(3, 1, 4), gunMotor = util.grid().at(2, 3, 4), mount = util.grid().at(3, 3, 4);
+        BlockPos radar = util.grid().at(7, 2, 3), monitor = util.grid().at(7, 2, 6);
+        Vec3 turretSide = util.vector().blockSurface(turretMotor, Direction.WEST), gunSide = util.vector().blockSurface(gunMotor, Direction.WEST);
+        Vec3 weapon = util.vector().blockSurface(mount, Direction.NORTH), antenna = util.vector().centerOf(radar);
+        Vec3 glass = util.vector().of(7.5, 2.5, 6.8), air = util.vector().of(0.5, 3, 0.5);
+        scene.world().showSection(util.select().fromTo(7, 1, 7, 7, 2, 7).add(util.select().position(monitor)), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(7, 1, 3, 7, 2, 3), Direction.DOWN);
+        scene.idle(10);
+        scene.world().showSection(util.select().position(turretMotor), Direction.DOWN);
+        scene.idle(5);
+        ElementLink<WorldSectionElement> turret = scene.world().showIndependentSection(util.select().fromTo(2, 2, 3, 4, 2, 5).add(util.select().position(gunMotor)), Direction.DOWN);
+        scene.world().configureCenterOfRotation(turret, util.vector().centerOf(3, 2, 4));
+        scene.idle(5);
+        ElementLink<WorldSectionElement> gun = scene.world().showIndependentSection(util.select().position(mount).add(util.select().fromTo(3, 4, 0, 3, 4, 5)), Direction.DOWN);
+        scene.world().configureCenterOfRotation(gun, util.vector().centerOf(mount));
+        scene.idle(15);
+        scene.overlay().showText(90).attachKeyFrame().pointAt(weapon).placeNearTarget()
+                .text("A turret on Synaxis motors, without a sight or an optics channel: a monitor can lay it by itself");
+        scene.idle(100);
+
+        LinkMarks marks = marks(scene, Vec3.ZERO);
+        run(scene, () -> marks.tool(ConnectorTool.OPTICS));
+        ToolScenes.change(scene, air, () -> marks.tool(ConnectorTool.RADAR));
+        connect(scene, glass, Pointing.DOWN, () -> marks.monitor(new AABB(monitor)));
+        connect(scene, antenna, Pointing.DOWN, () -> marks.station(radar));
+        radiate(scene, radar);
+        scene.overlay().showText(80).attachKeyFrame().pointAt(antenna).placeNearTarget()
+                .text("With the connector in its radar mode select the monitor and link a tracking radar...");
+        scene.idle(90);
+        connect(scene, weapon, Pointing.RIGHT, () -> marks.link(LinkType.CANNON, mount, 1));
+        scene.overlay().showText(70).attachKeyFrame().pointAt(weapon).placeNearTarget()
+                .text("...then the assembled gun: the block of its cannon mount");
+        scene.idle(80);
+        connect(scene, turretSide, Pointing.UP, () -> marks.link(LinkType.GUN_BEARING, turretMotor, 1));
+        connect(scene, gunSide, Pointing.UP, () -> marks.link(LinkType.GUN_BEARING, gunMotor, 1));
+        scene.overlay().showText(90).attachKeyFrame().pointAt(gunSide).placeNearTarget()
+                .text("...and the motors that turn it. A machine gun with drives and a gun on a full mount need no motors");
+        scene.idle(100);
+        connect(scene, glass, Pointing.DOWN, marks::clear);
+
+        scene.overlay().showControls(glass, Pointing.DOWN, 40).rightClick();
+        scene.overlay().showText(100).attachKeyFrame().pointAt(glass).placeNearTarget()
+                .text("Choose a target on the glass: the gun follows it, ahead of it by the flight of the shell");
+        turn(scene, turret, gun, 35, 30);
+        scene.world().rotateSection(gun, 8, 0, 0, 30);
+        scene.idle(45);
+        turn(scene, turret, gun, -50, 50);
+        scene.idle(65);
+        scene.overlay().showText(100).attachKeyFrame().pointAt(antenna).placeNearTarget()
+                .text("Only a tracking radar knows how a target moves. By a search radar or a sonar the gun turns to it, but does not fire");
+        scene.idle(110);
+        scene.overlay().showText(110).attachKeyFrame().colored(PonderPalette.GREEN).pointAt(glass).placeNearTarget()
+                .text("Hold the Fire key of the monitor or give its bus input \"fire\" a signal: every gun shoots while it is on target");
         scene.idle(120);
         scene.markAsFinished();
     }

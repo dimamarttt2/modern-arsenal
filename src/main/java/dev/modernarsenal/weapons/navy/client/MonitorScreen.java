@@ -9,10 +9,11 @@ import net.minecraft.network.chat.Component;
 /** A monitor in a window: the same picture and keys, with a word on what each does. */
 final class MonitorScreen extends Screen {
 
-    private static final int EDGE = 0xFF35685A, MOST_HIGH = 300, PANE = 170, HINT = 180;
+    private static final int EDGE = 0xFF35685A, MOST_HIGH = 300, PANE = 170, HINT = 180, AGAIN = 4;
 
     private final Console console = new Console();
     private int wide, high, left, top;
+    private int firing = -1;
 
     MonitorScreen(MonitorView view) {
         super(Component.translatable("block.modernarsenal.monitor"));
@@ -55,8 +56,21 @@ final class MonitorScreen extends Screen {
         Console.Touch touch = console.at(mouseX - left, mouseY - top);
         if (touch == null || touch.act() == null) return super.mouseClicked(mouseX, mouseY, button);
         console.send(touch);
+        firing = touch.act() == MonitorAsk.Act.FIRE ? 0 : -1;
         Monitors.click();
         return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        firing = -1;
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    /** The trigger stays pulled while its key is held. */
+    @Override
+    public void tick() {
+        if (firing >= 0 && ++firing % AGAIN == 0) console.send(new Console.Touch(MonitorAsk.Act.FIRE, 0, "fire"));
     }
 
     @Override

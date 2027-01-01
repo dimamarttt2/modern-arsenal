@@ -129,6 +129,13 @@ public class RadarBlockEntity extends Station {
         return tracks() && contacts.values().stream().anyMatch(c -> Hulls.joined(c.body, vehicle));
     }
 
+    /** Where a tracked vehicle is at this very tick and how it moves; null when it is not held now. */
+    RadarGun.Target held(UUID vehicle) {
+        Contact c = tracks() && on() ? contacts.get(vehicle) : null;
+        long old = c == null ? 0 : level.getGameTime() - c.moved;
+        return c == null || old > LOOK ? null : new RadarGun.Target(c.at.add(c.velocity.scale(old / 20.0)), c.velocity, true);
+    }
+
     /** Where the antenna looks at a moment, degrees clockwise from north. */
     public static float beam(double time) {
         return (float) (time % ROUND * 360 / ROUND);
