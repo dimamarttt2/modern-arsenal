@@ -371,7 +371,7 @@ final class NavyScenes {
         scene.idle(110);
         connect(scene, middle, Pointing.DOWN, marks::clear);
         scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
-                .text("It sees a cone of 70 degrees and only what is in plain view: behind hills the map stays blank. From a mast or an aircraft it sees more");
+                .text("It draws the whole sector of 70 degrees it faces, the nearest land first, as far as the world is loaded");
         scene.idle(120);
         scene.overlay().showText(80).pointAt(middle).placeNearTarget()
                 .text("What was seen stays on the map. Turn the channel or drive on, and the map grows");

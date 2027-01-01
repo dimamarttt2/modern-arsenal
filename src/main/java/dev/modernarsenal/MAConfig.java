@@ -100,7 +100,7 @@ public final class MAConfig {
         server.pop();
         server.push("monitor");
         MAP_RANGE = server
-                .comment("How far the optics channels of a monitor draw the land on its map, blocks. Only loaded chunks are seen.")
+                .comment("How far the optics channels of a monitor draw the land on its map, blocks. Only loaded chunks are drawn.")
                 .defineInRange("mapRange", 768.0, 32.0, 4000.0);
         server.pop();
         server.push("power");

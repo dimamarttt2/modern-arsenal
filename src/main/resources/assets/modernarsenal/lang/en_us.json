@@ -1412,7 +1412,7 @@
   "modernarsenal.ponder.monitor_map.header": "Map from optics channels and the tablet",
   "modernarsenal.ponder.monitor_map.text_1": "An optics channel linked to a monitor is a camera as well: the land in front of its lens is drawn under the marks",
   "modernarsenal.ponder.monitor_map.text_2": "Link it in the optics and sight mode of the connector: first the monitor, then the channel. It needs no gun and no bearings",
-  "modernarsenal.ponder.monitor_map.text_3": "It sees a cone of 70 degrees and only what is in plain view: behind hills the map stays blank. From a mast or an aircraft it sees more",
+  "modernarsenal.ponder.monitor_map.text_3": "It draws the whole sector of 70 degrees it faces, the nearest land first, as far as the world is loaded",
   "modernarsenal.ponder.monitor_map.text_4": "What was seen stays on the map. Turn the channel or drive on, and the map grows",
   "modernarsenal.ponder.monitor_map.text_5": "The Map key shows the land and hides it",
   "modernarsenal.ponder.monitor_map.text_6": "A tablet is a monitor to carry. Right-click the monitor with it to link it...",

@@ -107,8 +107,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private static final int[] RANGES = {125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     private static final int USUAL = 3, SONAR = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
-    /** Rays over the land a tick, while someone looks at the picture and while nobody does; pieces of the map sent at once. */
-    private static final int RAYS = 16, RAYS_UNSEEN = 4, TILES = 64;
+    /** Chunks of land painted a tick, while someone looks at the picture and while nobody does; pieces of the map sent at once. */
+    private static final int CHUNKS = 8, CHUNKS_UNSEEN = 2, TILES = 64;
     public static final int MOST_LINKS = 16;
     /** What lases from closer than this to another is the same one, seen by two receivers. */
     private static final double SAME_LASER = Math.cos(Math.toRadians(15));
@@ -382,11 +382,11 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         return body == null ? at : body.logicalPose().transformPosition(at);
     }
 
-    /** The channels are its cameras, each in its turn: the land in front of their lenses goes on the map. */
+    /** The channels are its cameras: the land in front of their lenses goes on the map. */
     private void survey(ServerLevel level) {
         if (!mapped || stations().isEmpty()) return;
-        stations().get((int) (level.getGameTime() % stations().size())).settings(level).ifPresent(channel ->
-                terrain.look(level, channel.eyeInWorld(), channel.lookInWorld(), told.isEmpty() ? RAYS_UNSEEN : RAYS, MAConfig.MAP_RANGE.get()));
+        List<Terrain.Camera> cameras = channels().map(c -> new Terrain.Camera(c.eyeInWorld(), c.lookInWorld())).toList();
+        if (!cameras.isEmpty()) terrain.look(level, cameras, told.isEmpty() ? CHUNKS_UNSEEN : CHUNKS, MAConfig.MAP_RANGE.get());
     }
 
     double azimuth(Contact c) {

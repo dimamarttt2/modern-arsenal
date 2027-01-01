@@ -19,7 +19,7 @@ import java.util.Map;
 
 /**
  * The land as the channels of a monitor have seen it: packed map colours by cells of the world, remembered until the
- * monitor is unloaded. Each look throws a few rays from a lens over the land; what hills hide stays blank.
+ * monitor is unloaded. Loaded chunks in the sectors before the lenses are painted whole, the nearest first, over and over.
  */
 final class Terrain {
 
@@ -27,10 +27,19 @@ final class Terrain {
     static final int CELL = 1, SIDE = 4;
     static final int TILE = 1 << SIDE;
     private static final int MOST = 4096, STEP = 1 << CELL;
-    /** Half the cone a channel maps in, degrees: wider than its sight, as a survey camera's. */
-    private static final double CONE = Math.toRadians(35);
-    /** Spreads the rays evenly, wherever it is stopped. */
-    private static final double GOLDEN = 0.6180339887;
+    /** Half the sector a channel maps, as a cosine: wider than its sight, as a survey camera's. */
+    private static final double CONE = Math.cos(Math.toRadians(35));
+    /** Places for a chunk looked at in a tick, loaded or not. */
+    private static final int PLACES = 256;
+
+    /** A channel's lens in the world. */
+    record Camera(Vec3 eye, Vec3 way) {
+
+        private boolean sees(int x, int z) {
+            double dx = x - eye.x, dz = z - eye.z;
+            return dx * way.x + dz * way.z >= CONE * Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z));
+        }
+    }
 
     private static final class Tile {
 
@@ -41,32 +50,48 @@ final class Terrain {
     /** By the last change, the latest at the end. */
     private final LinkedHashMap<Long, Tile> tiles = new LinkedHashMap<>();
     private int changes;
-    private double spread;
+    /** The square of chunks around the first camera gone round now, and the place on it. */
+    private int ring, place;
 
-    void look(ServerLevel level, Vec3 eye, Vec3 way, int rays, double range) {
-        double flat = Math.hypot(way.x, way.z), sin = Math.sin(CONE);
-        double half = flat <= sin ? Math.PI : Math.asin(sin / flat), middle = Math.atan2(way.z, way.x);
-        for (int i = 0; i < rays; i++) {
-            spread = (spread + GOLDEN) % 1;
-            ray(level, eye, way, middle + half * (2 * spread - 1), range);
+    /** Paints up to so many chunks that lie before any of the cameras. */
+    void look(ServerLevel level, List<Camera> cameras, int chunks, double range) {
+        Vec3 middle = cameras.getFirst().eye();
+        int most = (int) Math.ceil(range / 16);
+        for (int i = 0; i < PLACES && chunks > 0; i++) {
+            if (++place >= 8 * ring) {
+                place = 0;
+                ring = ring >= most ? 0 : ring + 1;
+            }
+            int along = ring == 0 ? 0 : place % (2 * ring), side = ring == 0 ? 0 : place / (2 * ring);
+            int x = (Mth.floor(middle.x) >> 4) + switch (side) {
+                case 0 -> along - ring;
+                case 1 -> ring;
+                case 2 -> ring - along;
+                default -> -ring;
+            };
+            int z = (Mth.floor(middle.z) >> 4) + switch (side) {
+                case 0 -> -ring;
+                case 1 -> along - ring;
+                case 2 -> ring;
+                default -> ring - along;
+            };
+            if (Math.hypot(x * 16 + 8 - middle.x, z * 16 + 8 - middle.z) > range) continue;
+            LevelChunk chunk = level.getChunkSource().getChunkNow(x, z);
+            if (chunk != null && paint(level, chunk, cameras)) chunks--;
         }
     }
 
-    private void ray(ServerLevel level, Vec3 eye, Vec3 way, double angle, double range) {
-        double dx = Math.cos(angle), dz = Math.sin(angle), least = Math.cos(CONE), highest = Double.NEGATIVE_INFINITY;
+    /** False when no camera sees any of it. */
+    private boolean paint(ServerLevel level, LevelChunk chunk, List<Camera> cameras) {
+        boolean seen = false;
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        LevelChunk chunk = null;
-        for (double d = STEP; d < range; d += STEP) {
-            int x = Mth.floor(eye.x + dx * d), z = Mth.floor(eye.z + dz * d);
-            if (chunk == null || chunk.getPos().x != x >> 4 || chunk.getPos().z != z >> 4) chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-            if (chunk == null) return;
-            int top = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15);
-            double up = top + 1 - eye.y, slope = up / d;
-            if (slope < highest) continue;
-            highest = slope;
-            if ((dx * d * way.x + up * way.y + dz * d * way.z) / Math.sqrt(d * d + up * up) < least) continue;
-            put(x >> CELL, z >> CELL, colour(level, chunk, pos.set(x, top, z)));
+        for (int dx = 0; dx < 16; dx += STEP) for (int dz = 0; dz < 16; dz += STEP) {
+            int x = chunk.getPos().getMinBlockX() + dx, z = chunk.getPos().getMinBlockZ() + dz;
+            if (cameras.stream().noneMatch(c -> c.sees(x, z))) continue;
+            seen = true;
+            put(x >> CELL, z >> CELL, colour(level, chunk, pos.set(x, chunk.getHeight(Heightmap.Types.WORLD_SURFACE, dx, dz), z)));
         }
+        return seen;
     }
 
     /** As on a map: lit by the slope to the north, water by its depth. */
