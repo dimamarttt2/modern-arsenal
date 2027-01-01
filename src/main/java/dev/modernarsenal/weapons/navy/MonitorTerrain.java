@@ -14,8 +14,9 @@ public record MonitorTerrain(BlockPos pos, int change, List<Tile> tiles) impleme
     /** Blocks to a cell and cells to the side of a tile, as powers of two. */
     public static final int CELL = Terrain.CELL, SIDE = Terrain.SIDE;
 
-    /** What has seen a cell, and whether it is warm. */
+    /** What saw a cell last and how, and whether it is warm. */
     public static final int DAY = Terrain.DAY, THERMAL = Terrain.THERMAL, HOT = Terrain.HOT;
+    public static final int PALETTE = Terrain.PALETTE, TELEVISION = Terrain.TELEVISION;
 
     /** {@code at} packs its place as a chunk's, {@code colours} are packed map colours, 0 where nothing was seen. */
     public record Tile(long at, byte[] colours, byte[] flags) {}

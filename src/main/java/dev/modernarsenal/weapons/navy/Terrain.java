@@ -42,6 +42,8 @@ final class Terrain extends SavedData {
     static final int TILE = 1 << SIDE;
     /** What has seen a cell, and whether it is warm. */
     static final int DAY = 1, THERMAL = 2, HOT = 4;
+    /** How it looked to whoever saw it last: the thermal palette, two bits from {@code PALETTE}; a television day channel. */
+    static final int PALETTE = 3, TELEVISION = 32;
     private static final int MOST = 16384, STEP = 1 << CELL;
     /** Half the sector a channel maps, as a cosine: wider than its sight, as a survey camera's. */
     private static final double CONE = Math.cos(Math.toRadians(35));
@@ -49,14 +51,29 @@ final class Terrain extends SavedData {
     private static final int PLACES = 4096, READS = 64;
     private static final double NEAR = 32;
 
-    /** A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both. */
-    record Camera(Vec3 eye, Vec3 way, int sight) {
+    /** A channel's lens in the world; {@code sight} is {@link #DAY}, {@link #THERMAL} or both, {@code look} the rest of a cell's flags. */
+    record Camera(Vec3 eye, Vec3 way, int sight, int look) {
 
         boolean sees(double x, double z) {
             double dx = x - eye.x, dz = z - eye.z;
             // the ground under the vehicle is known whichever way the lens looks
             if (dx * dx + dz * dz < NEAR * NEAR) return true;
             return dx * way.x + dz * way.z >= CONE * Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z));
+        }
+
+        /** The cosine of the angle from where it looks to a point. */
+        private double ahead(double x, double z) {
+            double dx = x - eye.x, dz = z - eye.z;
+            return (dx * way.x + dz * way.z) / Math.sqrt((dx * dx + dz * dz) * (way.x * way.x + way.z * way.z) + 1e-9);
+        }
+
+        /** Of those with this sight that see a point, the one looking most straight at it; null for none. */
+        static Camera best(List<Camera> cameras, int sight, double x, double z) {
+            Camera best = null;
+            for (Camera c : cameras) {
+                if ((c.sight & sight) != 0 && c.sees(x, z) && (best == null || c.ahead(x, z) > best.ahead(x, z))) best = c;
+            }
+            return best;
         }
     }
 
@@ -237,9 +254,10 @@ final class Terrain extends SavedData {
     private void paint(ServerLevel level, int chunkX, int chunkZ, Columns columns, List<Camera> cameras) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         // whole: a chunk read from the save is not read again for the columns past a sector's edge
-        int seen = 0;
-        for (Camera camera : cameras) if (camera.sees(chunkX * 16 + 8, chunkZ * 16 + 8)) seen |= camera.sight;
-        if (seen == 0) return;
+        Camera day = Camera.best(cameras, DAY, chunkX * 16 + 8, chunkZ * 16 + 8);
+        Camera thermal = Camera.best(cameras, THERMAL, chunkX * 16 + 8, chunkZ * 16 + 8);
+        if (day == null && thermal == null) return;
+        int seen = (day == null ? 0 : DAY | day.look & TELEVISION) | (thermal == null ? 0 : THERMAL | thermal.look & 3 << PALETTE);
         for (int dx = 0; dx < 16; dx += STEP) for (int dz = 0; dz < 16; dz += STEP) {
             int x = chunkX * 16 + dx, z = chunkZ * 16 + dz;
             int sight = seen;
@@ -272,7 +290,6 @@ final class Terrain extends SavedData {
         if (tile != null) {
             if (tile.heights[at] != height) setDirty();
             tile.heights[at] = height;
-            flags |= tile.flags[at] & (DAY | THERMAL);
             if (tile.colours[at] == colour && tile.flags[at] == flags) return;
             if (tile.change != changes) tiles.remove(key);
         } else tile = new Tile();

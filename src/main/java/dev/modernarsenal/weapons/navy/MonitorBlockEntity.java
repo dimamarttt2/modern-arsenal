@@ -415,7 +415,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         scouts.entrySet().removeIf(s -> s.getKey().isRemoved() || level.getGameTime() - s.getValue().at() > SCOUT_TICKS);
         // binoculars go first: the map grows around whoever looks
         List<Terrain.Camera> cameras = new ArrayList<>();
-        scouts.forEach((player, scout) -> cameras.add(new Terrain.Camera(player.getEyePosition(), scout.look(), Terrain.DAY)));
+        scouts.forEach((player, scout) -> cameras.add(new Terrain.Camera(player.getEyePosition(), scout.look(), Terrain.DAY, 0)));
         cameras.addAll(cameras());
         boolean watched = !told.isEmpty() || !scouts.isEmpty();
         if (!cameras.isEmpty()) terrain(level).look(level, cameras, watched ? CHUNKS : CHUNKS_UNSEEN, MAConfig.MAP_RANGE.get(), watched);
@@ -432,7 +432,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     private List<Terrain.Camera> cameras() {
         return channels().map(c -> new Terrain.Camera(c.eyeInWorld(), c.lookInWorld(),
-                (c.thermalOnly() ? 0 : Terrain.DAY) | (c.hasThermal() ? Terrain.THERMAL : 0))).toList();
+                (c.thermalOnly() ? 0 : Terrain.DAY) | (c.hasThermal() ? Terrain.THERMAL : 0),
+                (c.thermalPalette().ordinal() << Terrain.PALETTE) | (c.reticle(false).television() ? Terrain.TELEVISION : 0))).toList();
     }
 
     /** Living things and vehicles before the thermal channels. */
@@ -446,26 +447,30 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         UUID own = body == null ? null : body.getUniqueId();
         int cells = MOST_CELLS;
         for (RadarTargets.Target target : RadarTargets.all(level)) {
-            if (Hulls.joined(target.body(), own) || !seen(warm, thermal, centre, target.at(), range)) continue;
+            Terrain.Camera by = Hulls.joined(target.body(), own) ? null : seenBy(warm, thermal, centre, target.at(), range);
+            if (by == null) continue;
             Silhouette shape = Silhouette.of(target.body(), target.at(), level.getGameTime(), Math.min(cells, MOST_CELLS / 4));
             cells -= shape.cells().length / 2;
-            warm.add(hot(centre, target.at(), (float) Math.max(target.box().getXsize(), target.box().getZsize()), shape.dot(), shape.cells()));
+            warm.add(hot(by, centre, target.at(), (float) Math.max(target.box().getXsize(), target.box().getZsize()), shape.dot(), shape.cells()));
         }
         level.getEntitiesOfClass(LivingEntity.class, new AABB(centre, centre).inflate(range, level.getHeight(), range), LivingEntity::isAlive)
                 // the nearest first, should there be more than are told
                 .stream().sorted(Comparator.comparingDouble(e -> e.distanceToSqr(centre)))
                 .forEach(e -> {
-                    if (seen(warm, thermal, centre, e.position(), range)) warm.add(hot(centre, e.position(), e.getBbWidth(), 0, new short[0]));
+                    Terrain.Camera by = seenBy(warm, thermal, centre, e.position(), range);
+                    if (by != null) warm.add(hot(by, centre, e.position(), e.getBbWidth(), 0, new short[0]));
                 });
         return warm;
     }
 
-    private static boolean seen(List<MonitorView.Ground.Hot> out, List<Terrain.Camera> thermal, Vec3 centre, Vec3 at, double range) {
-        return out.size() < MOST_HOT && Math.hypot(at.x - centre.x, at.z - centre.z) <= range && thermal.stream().anyMatch(c -> c.sees(at.x, at.z));
+    /** The thermal channel a warm thing is shown by, null when it is not shown. */
+    private static Terrain.Camera seenBy(List<MonitorView.Ground.Hot> out, List<Terrain.Camera> thermal, Vec3 centre, Vec3 at, double range) {
+        boolean near = out.size() < MOST_HOT && Math.hypot(at.x - centre.x, at.z - centre.z) <= range;
+        return near ? Terrain.Camera.best(thermal, Terrain.THERMAL, at.x, at.z) : null;
     }
 
-    private static MonitorView.Ground.Hot hot(Vec3 centre, Vec3 at, float size, int dot, short[] shape) {
-        return new MonitorView.Ground.Hot((float) (at.x - centre.x), (float) (at.z - centre.z), size, dot, shape);
+    private static MonitorView.Ground.Hot hot(Terrain.Camera by, Vec3 centre, Vec3 at, float size, int dot, short[] shape) {
+        return new MonitorView.Ground.Hot((float) (at.x - centre.x), (float) (at.z - centre.z), size, by.look() >> Terrain.PALETTE & 3, dot, shape);
     }
 
     double azimuth(Contact c) {
@@ -574,7 +579,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
                 channels().filter(OpticsModuleBlockEntity::armed).map(OpticsModuleBlockEntity::awaits).filter(Objects::nonNull).findFirst().orElse(null),
                 chosen == null ? 0 : ids.getOrDefault(chosen, 0), new MonitorView.Ground(centre.x, centre.z, !stations().isEmpty() || !terrain((ServerLevel) level).empty(), mapped,
-                        channels().filter(OpticsModuleBlockEntity::hasThermal).map(c -> c.thermalPalette().ordinal()).findFirst().orElse(0), point != null,
+                        point != null,
                         point == null ? 0 : Mth.floor(point.x), point == null ? 0 : Mth.floor(point.z), spot != null,
                         spot == null ? 0 : Mth.floor(spot.x), spot == null ? 0 : Mth.floor(spot.z), warm((ServerLevel) level, centre)), arms(), sources, marks);
     }

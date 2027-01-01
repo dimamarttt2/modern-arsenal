@@ -2,7 +2,6 @@ package dev.modernarsenal.weapons.navy.client;
 
 import com.mojang.math.Axis;
 import dev.modernarsenal.optics.ThermalPalette;
-import dev.modernarsenal.optics.client.SightSession;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import net.minecraft.util.Mth;
 import dev.modernarsenal.optics.block.Readiness;
@@ -518,14 +517,12 @@ final class Console {
         scopeRange = range;
         if (view.ground().shown()) {
             double[] middle = glide.place(view.ground().x(), view.ground().z(), range);
-            ThermalPalette thermal = ThermalPalette.of(view.ground().palette());
             scopeEast = middle[0] + panEast;
             scopeSouth = middle[1] + panSouth;
             scopeX = cx;
             scopeY = cy;
-            boolean tv = view.arms().stream().anyMatch(a -> SightSession.televised(a.module()));
-            ground.draw(g, cx, cy, r, scopeEast, scopeSouth, heading, range, thermal, tv);
-            land(g, font, cx, cy, ox, oy, r, heading, range, thermal);
+            ground.draw(g, cx, cy, r, scopeEast, scopeSouth, heading, range);
+            land(g, font, cx, cy, ox, oy, r, heading, range);
         }
         Scope.ring(g, cx, cy, r, EDGE);
         // what is drawn around the own vehicle stays only while it is in the middle
@@ -569,14 +566,14 @@ final class Console {
     }
 
     /** Warm things and the point the guns are laid on, over the map. */
-    private void land(GuiGraphics g, Font font, int cx, int cy, int ox, int oy, int r, float heading, float range, ThermalPalette thermal) {
+    private void land(GuiGraphics g, Font font, int cx, int cy, int ox, int oy, int r, float heading, float range) {
         for (MonitorView.Ground.Hot hot : view.ground().hot()) {
             float azimuth = (float) Math.toDegrees(Math.atan2(hot.east(), -hot.south())) - heading;
             double far = Math.hypot(hot.east(), hot.south()) / range * r;
             int x = Scope.x(ox, azimuth, far), y = Scope.y(oy, azimuth, far);
             if (!within(x, y, cx, cy, r)) continue;
             float scale = r / range;
-            int colour = Ground.heat(thermal, 0.95f);
+            int colour = Ground.heat(ThermalPalette.of(hot.palette()), 0.95f);
             if (hot.shape().length > 0 && hot.size() * scale >= LEAST_SHAPE) {
                 // what the imager sees of it, pixel by pixel: no sign in its place
                 g.pose().pushPose();

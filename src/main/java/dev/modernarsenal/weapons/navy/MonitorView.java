@@ -19,32 +19,32 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
     static final int MOST = 32;
 
     /** Where the middle of the picture is in the world; {@code mapped}: there are channels to draw the land, {@code shown}: it is asked for.
-     * {@code palette} of the thermal channels; {@code aimed} with the point of the land the guns are laid on; warm things the thermal ones see. */
-    public record Ground(double x, double z, boolean mapped, boolean shown, int palette, boolean aimed, int aimX, int aimZ, boolean spotted, int spotX, int spotZ, List<Hot> hot) {
+     * {@code aimed} with the point of the land the guns are laid on; warm things the thermal ones see. */
+    public record Ground(double x, double z, boolean mapped, boolean shown, boolean aimed, int aimX, int aimZ, boolean spotted, int spotX, int spotZ, List<Hot> hot) {
 
         /** From the middle, blocks. {@code shape}: what it covers from above, squares {@code dot} half blocks across, their places
-         * east and south of itself in turn, half blocks; {@code size} across. */
-        public record Hot(float east, float south, float size, int dot, short[] shape) {}
+         * east and south of itself in turn, half blocks; {@code size} across; {@code palette} of the channel that sees it. */
+        public record Hot(float east, float south, float size, int palette, int dot, short[] shape) {}
 
         private void write(FriendlyByteBuf buf) {
             buf.writeDouble(x).writeDouble(z).writeBoolean(mapped).writeBoolean(shown);
-            buf.writeByte(palette).writeBoolean(aimed).writeInt(aimX).writeInt(aimZ);
+            buf.writeBoolean(aimed).writeInt(aimX).writeInt(aimZ);
             buf.writeBoolean(spotted).writeInt(spotX).writeInt(spotZ);
             buf.writeCollection(hot, (b, h) -> {
                 b.writeFloat(h.east).writeFloat(h.south).writeFloat(h.size);
-                b.writeByte(h.dot).writeVarInt(h.shape.length);
+                b.writeByte(h.palette).writeByte(h.dot).writeVarInt(h.shape.length);
                 for (short s : h.shape) b.writeShort(s);
             });
         }
 
         private static Ground read(FriendlyByteBuf buf) {
-            return new Ground(buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBoolean(), buf.readByte(), buf.readBoolean(),
+            return new Ground(buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
                     buf.readInt(), buf.readInt(), buf.readBoolean(), buf.readInt(), buf.readInt(), buf.readList(b -> {
                         float east = b.readFloat(), south = b.readFloat(), size = b.readFloat();
-                        int dot = b.readByte();
+                        int palette = b.readByte(), dot = b.readByte();
                         short[] shape = new short[b.readVarInt()];
                         for (int i = 0; i < shape.length; i++) shape[i] = b.readShort();
-                        return new Hot(east, south, size, dot, shape);
+                        return new Hot(east, south, size, palette, dot, shape);
                     }));
         }
     }

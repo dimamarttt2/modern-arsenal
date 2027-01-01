@@ -40,9 +40,6 @@ final class Ground {
     private long drawn;
     /** What the map covers: its middle and half its side, blocks. */
     private double midX, midZ, half;
-    private ThermalPalette palette = ThermalPalette.WHITE_HOT;
-    /** The day channels are television cameras: black and white, washed out. */
-    private boolean television;
 
     void take(Iterable<MonitorTerrain.Tile> news) {
         for (MonitorTerrain.Tile tile : news) {
@@ -92,13 +89,10 @@ final class Ground {
     }
 
     /** {@code heading} is what the top of the scope looks at, {@code range} the blocks to its edge. */
-    void draw(GuiGraphics g, int cx, int cy, int r, double x, double z, float heading, float range, ThermalPalette thermal, boolean tv) {
+    void draw(GuiGraphics g, int cx, int cy, int r, double x, double z, float heading, float range) {
         if (tiles.isEmpty()) return;
         long now = System.currentTimeMillis();
         boolean off = Math.max(Math.abs(x - midX), Math.abs(z - midZ)) + range > half;
-        fresh |= thermal != palette || tv != television;
-        palette = thermal;
-        television = tv;
         if (texture == null || off || (fresh || half > range * MARGIN * LOOSE) && now - drawn > REDRAW) {
             midX = x;
             midZ = z;
@@ -160,14 +154,14 @@ final class Ground {
         int day = MapColor.getColorFromPackedId(tile.colours()[cell]), flags = tile.flags()[cell];
         boolean hot = (flags & MonitorTerrain.HOT) != 0, thermal = (flags & MonitorTerrain.THERMAL) != 0;
         if (!thermal || (flags & MonitorTerrain.DAY) != 0 && !hot) {
-            if (!television) return day;
+            if ((flags & MonitorTerrain.TELEVISION) == 0) return day;
             int v = TvView.tone(swap(day)) & 0xFF;
             v = Mth.clamp(v + Math.round(grain * 8), 0, 255);
             return day & 0xFF000000 | v << 16 | v << 8 | v;
         }
         // without heat of its own the land shows how it took up the sun's: by how light it is
         float warmth = hot ? 0.95f : 0.1f + 0.5f * ((day & 0xFF) * 3 + (day >> 8 & 0xFF) * 6 + (day >> 16 & 0xFF)) / 2550 + grain * 0.05f;
-        return swap(heat(palette, warmth));
+        return swap(heat(ThermalPalette.of(flags >> MonitorTerrain.PALETTE & 3), warmth));
     }
 
     /** ARGB to ABGR and back. */

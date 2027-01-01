@@ -61,6 +61,11 @@ public enum SightReticle {
 
     private final String file;
 
+    /** Whether its picture is a television camera's, as the sight's file says too; the monitor's map is painted so. */
+    public boolean television() {
+        return this == ARMATA || this == ARMATA_COMMANDER || this == MERKAVA4_DAY;
+    }
+
     SightReticle() {
         this(null);
     }
