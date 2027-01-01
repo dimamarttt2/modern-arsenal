@@ -893,7 +893,9 @@ public final class SightOverlay {
         if (impact == null || impact.z > -0.01F) return new float[]{0, 0};
         double pxPerTan = (h / 2.0) / Math.tan(Math.toRadians(SightSession.viewFov()) / 2);
         float y = (float) (-impact.y / -impact.z * pxPerTan);
-        return new float[]{0, Math.max(-h, Math.min(h, y))};
+        // a barrel far off the gaze would take the whole reticle and its scales out of the eyepiece
+        float most = h * 0.3F;
+        return new float[]{0, Math.max(-most, Math.min(most, y))};
     }
 
     /**

@@ -1,5 +1,6 @@
 package dev.modernarsenal.optics.block;
 
+import dev.modernarsenal.Loaded;
 import java.util.Locale;
 import java.util.Map;
 import java.util.HashMap;
@@ -45,6 +46,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
@@ -84,9 +86,21 @@ public final class FireControl {
     private static final float IMPACT_STEP = (float) Math.toRadians(0.005);
 
 
-    /** Ranges the world past the loaded chunks (a mod that keeps far terrain): the point hit, or null. */
+    /** Ranges the world past the loaded chunks (a mod that keeps far terrain): the point hit, or null, maybe later. */
     public interface FarRange {
-        Vec3 hit(ServerLevel level, Vec3 from, Vec3 dir, double max);
+        CompletableFuture<Vec3> hit(ServerLevel level, Vec3 from, Vec3 dir, double max);
+    }
+
+    private static CompletableFuture<?> reading;
+
+    /**
+     * Not null when a {@link #cast} since the last call gave no answer because far terrain is still being read: the same
+     * cast after it has one.
+     */
+    public static CompletableFuture<?> takeReading() {
+        CompletableFuture<?> taken = reading;
+        reading = null;
+        return taken;
     }
 
     private static final List<FarRange> FAR = new CopyOnWriteArrayList<>();
@@ -96,6 +110,8 @@ public final class FireControl {
     }
 
     private final OpticsModuleBlockEntity module;
+    /** Counts the points set, so a late answer of the laser does not take the place of a newer one. */
+    private int asked;
     /**
      * The lased point, in the block space of the Sable body that holds {@link #lasedBlock} when it was lased on one,
      * else in the world.
@@ -537,7 +553,14 @@ public final class FireControl {
     /** The laser: the first block or entity on the line of sight, the own vehicle left out; none when nothing. */
     private void lase(ServerLevel level, Vec3 eye, Vec3 look) {
         handRange = -1;
+        takeReading();
         set(Lasers.cast(level, eye, look, crew(level), Lasers.Kind.RANGEFINDER));
+        CompletableFuture<?> far = takeReading();
+        if (far == null) return;
+        int ask = asked;
+        far.thenRunAsync(() -> {
+            if (ask == asked && !module.isRemoved()) lase(level, eye, look);
+        }, level.getServer());
     }
 
     private void trackLock(ServerLevel level) {
@@ -631,6 +654,7 @@ public final class FireControl {
     }
 
     private void set(Hit hit) {
+        asked++;
         lased = hit == null ? null : hit.point();
         lasedBlock = hit == null ? null : hit.block();
         locked = false;
@@ -671,14 +695,20 @@ public final class FireControl {
         for (double d = 0; d < MAX_RANGE; d += SEGMENT) {
             Vec3 from = eye.add(look.scale(Math.max(d, MIN_RANGE)));
             Vec3 to = eye.add(look.scale(Math.min(d + SEGMENT, MAX_RANGE)));
-            // ranging loads nothing: past the loaded world there is no answer
-            if (!level.hasChunkAt(BlockPos.containing(to))) {
+            // ranging loads nothing: past the loaded world only what is kept in memory or read aside answers
+            if (!Loaded.between(level, from, to)) {
                 // past the loaded world: the bodies Sable keeps loaded further out, and far terrain if a mod has it
                 Vec3 far = eye.add(look.scale(MAX_RANGE));
                 BlockHitResult onBody = laseBodies(level, from, far, ignore);
                 Vec3 ground = null;
                 for (FarRange range : FAR) {
-                    ground = range.hit(level, from, look, MAX_RANGE - Math.max(d, MIN_RANGE));
+                    CompletableFuture<Vec3> read = range.hit(level, from, look, MAX_RANGE - Math.max(d, MIN_RANGE));
+                    // a body further on may be behind the land still being read
+                    if (!read.isDone()) {
+                        reading = read;
+                        return null;
+                    }
+                    ground = read.join();
                     if (ground != null) break;
                 }
                 if (onBody != null && (ground == null || eye.distanceTo(bodyPoint(level, onBody)) < eye.distanceTo(ground))) {

@@ -1,5 +1,6 @@
 package dev.modernarsenal.optics.ballistics;
 
+import dev.modernarsenal.Loaded;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.mixinterface.clip_overwrite.ClipContextExtension;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -115,7 +116,7 @@ public final class Ballistics {
             if (!model.alive(vel)) return null;
             Vec3 accel = model.accel(t, pos, vel);
             Vec3 next = pos.add(model.move(vel, accel));
-            if (next.y < level.getMinBuildHeight() || !level.hasChunkAt(BlockPos.containing(next))) return null;
+            if (next.y < level.getMinBuildHeight() || !Loaded.between(level, pos, next)) return null;
             ClipContext clip = new ClipContext(pos, next, ClipContext.Block.COLLIDER, ClipContext.Fluid.ANY,
                     CollisionContext.empty());
             ((ClipContextExtension) (Object) clip).sable$setSubLevelIgnoring(ignore::contains);

@@ -1,5 +1,6 @@
 package dev.modernarsenal.weapons.navy;
 
+import dev.modernarsenal.Loaded;
 import dev.ryanhcode.sable.api.SubLevelHelper;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -62,7 +63,7 @@ final class RadarTargets {
 
     private static Kind kind(ServerLevel level, AABB box, Vec3 at) {
         BlockPos under = BlockPos.containing(at);
-        if (level.isLoaded(under) && box.minY - level.getHeight(Heightmap.Types.MOTION_BLOCKING, under.getX(), under.getZ()) > FLIES) return Kind.AIR;
+        if (Loaded.at(level, under.getX(), under.getZ()) && box.minY - level.getHeight(Heightmap.Types.MOTION_BLOCKING, under.getX(), under.getZ()) > FLIES) return Kind.AIR;
         for (double y = box.minY + 0.2; y <= at.y; y++) if (Water.at(level, new Vec3(at.x, y, at.z))) return Kind.SHIP;
         return Kind.GROUND;
     }

@@ -1,5 +1,6 @@
 package dev.modernarsenal.weapons.navy;
 
+import dev.modernarsenal.Loaded;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.BlockGetter;
@@ -26,7 +27,7 @@ public final class Water {
     /** No land between two points; bodies do not count, and what is not loaded is taken for water. */
     public static boolean open(Level level, Vec3 from, Vec3 to) {
         return BlockGetter.traverseBlocks(from, to, level,
-                (l, pos) -> l.isLoaded(pos) && l.getBlockState(pos).blocksMotion() ? Boolean.FALSE : null, l -> Boolean.TRUE);
+                (l, pos) -> Loaded.at(l, pos.getX(), pos.getZ()) && l.getBlockState(pos).blocksMotion() ? Boolean.FALSE : null, l -> Boolean.TRUE);
     }
 
     /** As {@link #open}, to a hull: past the sea bed to its middle or to the water at its surface. */

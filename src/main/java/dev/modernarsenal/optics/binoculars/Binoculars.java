@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.Optional;
 
 /**
@@ -100,12 +101,17 @@ public final class Binoculars {
 
     /** Lases along {@code look} for every ticked link, or clears what was lased; the answer goes to the action bar. */
     public static void lase(ServerPlayer player, Vec3 look, boolean clear) {
+        lase(player, player.getEyePosition(), look, clear);
+    }
+
+    private static void lase(ServerPlayer player, Vec3 eye, Vec3 look, boolean clear) {
         List<BinocularsLinks.Link> ticked = held(player).map(s -> links(s).ticked()).orElse(List.of());
         if (ticked.isEmpty()) {
             say(player, "unlinked", ChatFormatting.RED);
             return;
         }
-        Vec3 eye = player.getEyePosition();
+        FireControl.takeReading();
+        CompletableFuture<?> far = null;
         Vec3 scriptPoint = null;
         boolean scriptCast = false;
         Vec3 shown = null;
@@ -123,6 +129,7 @@ public final class Binoculars {
                     if (clear) module.clearDesignation();
                     else {
                         Vec3 point = module.designate(level, eye, look, player.getUUID()).orElse(null);
+                        if (far == null) far = FireControl.takeReading();
                         if (point == null) continue;
                         shown = point;
                         int channel = links(held(player).orElseThrow()).indexOf(link.pos()) + 1;
@@ -135,19 +142,27 @@ public final class Binoculars {
                     if (!clear && !scriptCast) {
                         scriptCast = true;
                         scriptPoint = scriptHit(level, player, eye, look);
+                        if (far == null) far = FireControl.takeReading();
                     }
+                    // the script is told once the point is known
+                    if (!clear && scriptPoint == null && far != null) continue;
                     target(level, pos, clear ? null : scriptPoint, eye, player);
                     if (scriptPoint != null && shown == null) shown = scriptPoint;
                 }
                 case MONITOR -> {
                     reached++;
                     if (!clear && shown == null) shown = scriptHit(level, player, eye, look);
+                    if (far == null) far = FireControl.takeReading();
                 }
                 default -> {
                 }
             }
         }
-        if (reached == 0) say(player, "out_of_reach", ChatFormatting.RED);
+        if (far != null) {
+            far.thenRunAsync(() -> {
+                if (!player.hasDisconnected()) lase(player, eye, look, false);
+            }, player.server);
+        } else if (reached == 0) say(player, "out_of_reach", ChatFormatting.RED);
         else if (clear) say(player, "cleared", ChatFormatting.GRAY);
         else if (shown == null) say(player, "no_range", ChatFormatting.YELLOW);
         else PacketDistributor.sendToPlayer(player, new BinocularsRangePacket(Math.round(eye.distanceTo(shown)), guns));

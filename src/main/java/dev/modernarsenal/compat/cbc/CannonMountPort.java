@@ -21,6 +21,7 @@ import dev.modernarsenal.weapons.CoaxFire;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.api.SubLevelHelper;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import java.util.concurrent.CompletableFuture;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -152,9 +153,18 @@ final class CannonMountPort extends BlockPlantPort<BlockEntity> {
          ChairViews.onVehicle(level, this.blockEntity.getBlockPos()).ifPresent(view -> {
             SubLevel own = Sable.HELPER.getContaining(level, this.blockEntity.getBlockPos());
             List<SubLevel> crew = own == null ? List.of() : List.copyOf(SubLevelHelper.getConnectedChain(own));
-            this.m.lased = Lasers.cast(level, view.from(), view.direction(), crew, Lasers.Kind.RANGEFINDER);
-            this.m.stateTick = Long.MIN_VALUE;
+            this.lase(level, view.from(), view.direction(), crew);
          });
+      }
+   }
+
+   private void lase(ServerLevel level, Vec3 from, Vec3 direction, List<SubLevel> crew) {
+      FireControl.takeReading();
+      this.m.lased = Lasers.cast(level, from, direction, crew, Lasers.Kind.RANGEFINDER);
+      this.m.stateTick = Long.MIN_VALUE;
+      CompletableFuture<?> far = FireControl.takeReading();
+      if (far != null) {
+         far.thenRunAsync(() -> this.lase(level, from, direction, crew), level.getServer());
       }
    }
 
