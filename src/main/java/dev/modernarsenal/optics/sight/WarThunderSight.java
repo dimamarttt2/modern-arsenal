@@ -146,7 +146,8 @@ public record WarThunderSight(String json, List<String> notes, List<String> skip
             // the game's own new file has all zeroes there and draws in black
             if (c[3] <= 0) c = new double[]{0, 0, 0, 255};
             opacity = Math.min(1, c[3] / 255);
-            return palette ? "palette" : String.format("#%02X%02X%02X", channel(c[0]), channel(c[1]), channel(c[2]));
+            // by day War Thunder draws these lines black, whatever colour the file names for them
+            return palette ? "palette" : "#000000";
         }
 
         private static int channel(double v) {
