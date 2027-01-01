@@ -57,7 +57,11 @@ public final class Loaders {
                 if (seen.contains(point.getPos()) || !point.isValid()) continue;
                 seen.add(point.getPos());
                 ArmBlockEntity self = (ArmBlockEntity) arm;
-                for (int slot = 0; slot < point.getSlotCount(self); slot++) add(kinds, counts, point.extract(self, slot, true), wanted);
+                for (int slot = 0; slot < point.getSlotCount(self); slot++) {
+                    ItemStack offered = point.extract(self, slot, true);
+                    if (!offered.isEmpty() && point instanceof StockedPoint stocked) offered = offered.copyWithCount(stocked.modernarsenal$stock(slot));
+                    add(kinds, counts, offered, wanted);
+                }
             }
             add(kinds, counts, arm.modernarsenal$held(), wanted);
             LoaderOrder order = arm.modernarsenal$order();

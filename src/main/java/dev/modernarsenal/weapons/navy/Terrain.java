@@ -151,7 +151,15 @@ final class Terrain extends SavedData {
                 if (height(x * 16 + 8, z * 16 + 8).isEmpty()) chunks--;
                 else if (again-- <= 0) continue;
                 paint(level, x, z, columns(chunk), cameras);
-            } else if (saved && reading < READS && asked.add(ChunkPos.asLong(x, z))) read(level, x, z, cameras);
+            } else if (saved && !asked.contains(ChunkPos.asLong(x, z))) {
+                // the walk waits here, or the chunks would fill in by scraps of far rings
+                if (reading >= READS) {
+                    place--;
+                    break;
+                }
+                asked.add(ChunkPos.asLong(x, z));
+                read(level, x, z, cameras);
+            }
         }
     }
 
@@ -225,11 +233,13 @@ final class Terrain extends SavedData {
     /** As on a map: lit by the slope to the north, water by its depth. */
     private void paint(ServerLevel level, int chunkX, int chunkZ, Columns columns, List<Camera> cameras) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
+        // whole: a chunk read from the save is not read again for the columns past a sector's edge
+        int seen = 0;
+        for (Camera camera : cameras) if (camera.sees(chunkX * 16 + 8, chunkZ * 16 + 8)) seen |= camera.sight;
+        if (seen == 0) return;
         for (int dx = 0; dx < 16; dx += STEP) for (int dz = 0; dz < 16; dz += STEP) {
             int x = chunkX * 16 + dx, z = chunkZ * 16 + dz;
-            int sight = 0;
-            for (Camera camera : cameras) if (camera.sees(x, z)) sight |= camera.sight;
-            if (sight == 0) continue;
+            int sight = seen;
             int top = columns.top(dx, dz), y = top;
             BlockState state = columns.block(dx, y, dz);
             while (state.getMapColor(level, pos.set(x, y, z)) == MapColor.NONE && y > level.getMinBuildHeight()) state = columns.block(dx, --y, dz);

@@ -41,6 +41,7 @@ import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.sounds.SoundEvents;
@@ -65,7 +66,7 @@ import java.util.Map;
 public final class Monitors {
 
     /** The shorter side of a screen of one block, in units of the picture; a larger one has more of them, but not in proportion. */
-    private static final int SIZE = 168, HAND_WIDE = 258, SHARP = 4, MOST_PIXELS = 1536;
+    private static final int SIZE = 168, HAND_WIDE = 322, HAND_HIGH = 210, CORNER = 22, SHARP = 4, MOST_PIXELS = 1536;
     private static final long REDRAW = 40, ZOOMING = 15, UNSEEN = 500, SILENT = 3000;
     /** How far the glass is worked from, blocks; ticks between pulls of a held trigger; the width of a hint. */
     private static final int REACH = 7, AGAIN = 4, HINT = 200;
@@ -93,15 +94,16 @@ public final class Monitors {
         private long said, seen, drawn;
 
         private Shown(BlockPos monitor) {
-            console = new Console();
+            console = new Console(GROUNDS.computeIfAbsent(monitor, at -> new Ground()));
             id = ModernArsenal.id("monitor/" + Long.toHexString(monitor.asLong()));
         }
 
         private Shown(Ground ground) {
             console = new Console(ground);
+            console.corner = CORNER;
             id = ModernArsenal.id("monitor/tablet");
             fixedWide = HAND_WIDE;
-            fixedHigh = SIZE;
+            fixedHigh = HAND_HIGH;
         }
 
         /** Units of the picture along a side of so many blocks. */
@@ -153,7 +155,19 @@ public final class Monitors {
         NeoForge.EVENT_BUS.addListener(EventPriority.HIGHEST, Monitors::onScroll);
     }
 
+    /**
+     * The land of every monitor heard of in this world. It outlives the picture: a pause or a stall silences the
+     * monitor, and the server sends a listener only what is new.
+     */
+    private static final Map<BlockPos, Ground> GROUNDS = new HashMap<>();
+    private static Level groundsOf;
+
     public static void show(MonitorView view) {
+        if (Minecraft.getInstance().level != groundsOf) {
+            GROUNDS.values().forEach(Ground::close);
+            GROUNDS.clear();
+            groundsOf = Minecraft.getInstance().level;
+        }
         Shown shown = SHOWN.computeIfAbsent(view.pos(), Shown::new);
         shown.console.view(view);
         shown.said = System.currentTimeMillis();
@@ -389,7 +403,7 @@ public final class Monitors {
         long now = System.currentTimeMillis();
         SHOWN.values().removeIf(shown -> {
             if (mc.level != null && now - shown.said <= SILENT) return false;
-            // its land goes with it
+            // its picture of the land goes, the land is kept
             if (hand != null && hand.console.ground == shown.console.ground) drop();
             if (shown.drawn != 0) mc.getTextureManager().release(shown.id);
             shown.glass.close();

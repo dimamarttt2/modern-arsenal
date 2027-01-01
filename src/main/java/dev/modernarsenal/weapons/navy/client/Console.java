@@ -52,6 +52,8 @@ final class Console {
 
     private final Scope.Glide glide = new Scope.Glide();
     final Ground ground;
+    /** What the raised corners of a held tablet hide of the picture's top corners, units. */
+    int corner;
     /** The map under the scope as last drawn, for a touch of it. */
     private int scopeX, scopeY, scopeR;
     private double scopeEast, scopeSouth;
@@ -165,7 +167,7 @@ final class Console {
             stations(scope + 4, 0, pane - 8, true);
             keys(scope + 4, 0, pane - 8, true);
             int foot = grid(first, scope + 4, pane - 8, high - 2);
-            int y = list(g, font, scope + 4, 4, pane - 8, foot - 3, open);
+            int y = list(g, font, scope + 4, 4 + corner, pane - 8, foot - 3, open);
             if (open) weapons(g, font, scope + 4, y, pane - 8, foot - 3, px, py);
         } else {
             int lines = high >= WORDS_LEAST ? 3 : 1;
@@ -206,9 +208,9 @@ final class Console {
     private void scale(Font font, int wide, boolean window, boolean open) {
         Component range = distance(view.range());
         int middle = Math.max(font.width(range) + 6, 40);
-        add(1, 1, 13, Component.literal("+"), TEXT, false, MonitorAsk.Act.ZOOM, -1, "closer");
-        add(15, 1, middle, range, view.fitted() ? TEXT : DIM, view.fitted(), MonitorAsk.Act.ZOOM, 0, "fit");
-        add(16 + middle, 1, 13, Component.literal("-"), TEXT, false, MonitorAsk.Act.ZOOM, 1,
+        add(1 + corner, 1, 13, Component.literal("+"), TEXT, false, MonitorAsk.Act.ZOOM, -1, "closer");
+        add(15 + corner, 1, middle, range, view.fitted() ? TEXT : DIM, view.fitted(), MonitorAsk.Act.ZOOM, 0, "fit");
+        add(16 + corner + middle, 1, 13, Component.literal("-"), TEXT, false, MonitorAsk.Act.ZOOM, 1,
                 view.range() < (view.ground().mapped() ? 2000 : 500) || has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK) ? "farther" : "farthest");
         if (!window) add(wide - 14, 1, 13, Component.literal("□"), TEXT, false, null, 0, "window");
         if (view.arms().isEmpty()) return;

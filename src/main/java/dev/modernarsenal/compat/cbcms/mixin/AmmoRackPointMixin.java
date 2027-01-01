@@ -4,6 +4,7 @@ import com.cainiao1053.cbcmoreshells.blocks.ammo_rack.AmmoRackBlockEntity;
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmBlockEntity;
 import com.simibubi.create.content.kinetics.mechanicalArm.ArmInteractionPoint;
 import com.simibubi.create.foundation.item.SmartInventory;
+import dev.modernarsenal.optics.loader.StockedPoint;
 import dev.modernarsenal.weapons.atgm.Atgm;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.items.ItemHandlerHelper;
@@ -21,7 +22,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 @Pseudo
 @Mixin(targets = {"com.cainiao1053.cbcmoreshells.blocks.ammo_rack.AmmoRackInteractionPoint",
         "com.qkdream.cbcmsmwcompat.ammorack.RackCompatInteractionPoint"}, remap = false)
-public abstract class AmmoRackPointMixin {
+public abstract class AmmoRackPointMixin implements StockedPoint {
+
+    @Override
+    public int modernarsenal$stock(int slot) {
+        SmartInventory rack = modernarsenal$rack();
+        return rack == null || slot >= rack.getSlots() ? 0 : rack.getStackInSlot(slot).getCount();
+    }
 
     @Inject(method = "extract", at = @At("RETURN"), cancellable = true)
     private void modernarsenal$missiles(ArmBlockEntity arm, int slot, int amount, boolean simulate, CallbackInfoReturnable<ItemStack> cir) {
