@@ -447,15 +447,15 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         int cells = MOST_CELLS;
         for (RadarTargets.Target target : RadarTargets.all(level)) {
             if (Hulls.joined(target.body(), own) || !seen(warm, thermal, centre, target.at(), range)) continue;
-            short[] shape = Silhouette.of(target.body(), target.at(), level.getGameTime(), Math.min(cells, MOST_CELLS / 4));
-            cells -= shape.length / 2;
-            warm.add(hot(centre, target.at(), (float) Math.max(target.box().getXsize(), target.box().getZsize()), shape));
+            Silhouette shape = Silhouette.of(target.body(), target.at(), level.getGameTime(), Math.min(cells, MOST_CELLS / 4));
+            cells -= shape.cells().length / 2;
+            warm.add(hot(centre, target.at(), (float) Math.max(target.box().getXsize(), target.box().getZsize()), shape.dot(), shape.cells()));
         }
         level.getEntitiesOfClass(LivingEntity.class, new AABB(centre, centre).inflate(range, level.getHeight(), range), LivingEntity::isAlive)
                 // the nearest first, should there be more than are told
                 .stream().sorted(Comparator.comparingDouble(e -> e.distanceToSqr(centre)))
                 .forEach(e -> {
-                    if (seen(warm, thermal, centre, e.position(), range)) warm.add(hot(centre, e.position(), e.getBbWidth(), new short[0]));
+                    if (seen(warm, thermal, centre, e.position(), range)) warm.add(hot(centre, e.position(), e.getBbWidth(), 0, new short[0]));
                 });
         return warm;
     }
@@ -464,8 +464,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         return out.size() < MOST_HOT && Math.hypot(at.x - centre.x, at.z - centre.z) <= range && thermal.stream().anyMatch(c -> c.sees(at.x, at.z));
     }
 
-    private static MonitorView.Ground.Hot hot(Vec3 centre, Vec3 at, float size, short[] shape) {
-        return new MonitorView.Ground.Hot((float) (at.x - centre.x), (float) (at.z - centre.z), size, shape);
+    private static MonitorView.Ground.Hot hot(Vec3 centre, Vec3 at, float size, int dot, short[] shape) {
+        return new MonitorView.Ground.Hot((float) (at.x - centre.x), (float) (at.z - centre.z), size, dot, shape);
     }
 
     double azimuth(Contact c) {

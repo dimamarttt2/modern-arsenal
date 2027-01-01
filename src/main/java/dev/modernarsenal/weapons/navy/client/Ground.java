@@ -9,6 +9,7 @@ import com.mojang.blaze3d.vertex.Tesselator;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import dev.modernarsenal.optics.ThermalPalette;
 import dev.modernarsenal.weapons.navy.MonitorTerrain;
+import dev.modernarsenal.optics.client.TvView;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.DynamicTexture;
@@ -30,10 +31,8 @@ final class Ground {
     private static final long REDRAW = 250;
     /** The map reaches this much past the scope, to last while the vehicle moves; a scale this much smaller calls for a finer one. */
     private static final double MARGIN = 1.2, LOOSE = 1.7;
-    /** Dimmed, for the marks to stand out. */
-    private static final int TINT = 0xFF8C9C94;
-    /** Ironbow from cold to hot. */
-    private static final int[] IRON = {0x08051E, 0x2E0F6E, 0x861E8C, 0xD2385A, 0xF57D1E, 0xFFD23C, 0xFFF8DC};
+    /** A little dimmed, for the marks to stand out; no cast of its own, the colours are the channel's. */
+    private static final int TINT = 0xFFD8D8D8;
 
     private final LinkedHashMap<Long, MonitorTerrain.Tile> tiles = new LinkedHashMap<>();
     private DynamicTexture texture;
@@ -42,6 +41,8 @@ final class Ground {
     /** What the map covers: its middle and half its side, blocks. */
     private double midX, midZ, half;
     private ThermalPalette palette = ThermalPalette.WHITE_HOT;
+    /** The day channels are television cameras: black and white, washed out. */
+    private boolean television;
 
     void take(Iterable<MonitorTerrain.Tile> news) {
         for (MonitorTerrain.Tile tile : news) {
@@ -63,28 +64,41 @@ final class Ground {
         return tile != null && tile.colours()[((z >> MonitorTerrain.CELL) & MASK) << MonitorTerrain.SIDE | (x >> MonitorTerrain.CELL) & MASK] != 0;
     }
 
-    /** The colour of this much warmth, 0 to 1, as ARGB. */
+    /** The colour of this much warmth, 0 to 1, as ARGB: the palettes of the thermal shader, to the letter. */
     static int heat(ThermalPalette palette, float heat) {
-        int level = Math.round(Mth.clamp(heat, 0, 1) * 255);
-        if (palette == ThermalPalette.WHITE_HOT) return 0xFF000000 | level << 16 | level << 8 | level;
-        if (palette == ThermalPalette.GREEN) return 0xFF000000 | level / 5 << 16 | level << 8 | level / 4;
-        float at = Mth.clamp(heat, 0, 1) * (IRON.length - 1);
-        int low = Math.min((int) at, IRON.length - 2);
-        return 0xFF000000 | mix(IRON[low], IRON[low + 1], at - low);
+        float t = Mth.clamp(heat, 0, 1);
+        if (palette == ThermalPalette.WHITE_HOT) {
+            float v = 0.16f + 0.84f * (float) Math.pow(t, 0.8);
+            return rgb(v, v, v);
+        }
+        if (palette == ThermalPalette.GREEN) {
+            float v = 0.06f + 0.94f * (float) Math.pow(t, 0.9);
+            return rgb(0.12f * v, v, 0.3f * v);
+        }
+        float a = smooth(0, 0.3f, t), b = smooth(0.25f, 0.55f, t), c = smooth(0.5f, 0.8f, t), d = smooth(0.8f, 1, t);
+        float r = Mth.lerp(d, Mth.lerp(c, Mth.lerp(b, 0.35f * a, 0.85f), 1), 1);
+        float green = Mth.lerp(d, Mth.lerp(c, Mth.lerp(b, 0, 0.1f), 0.6f), 1);
+        float blue = Mth.lerp(d, Mth.lerp(c, Mth.lerp(b, Mth.lerp(a, 0.05f, 0.55f), 0.2f), 0), 0.85f);
+        return rgb(r, green, blue);
     }
 
-    private static int mix(int a, int b, float t) {
-        int r = Math.round(Mth.lerp(t, a >> 16 & 0xFF, b >> 16 & 0xFF)), g = Math.round(Mth.lerp(t, a >> 8 & 0xFF, b >> 8 & 0xFF));
-        return r << 16 | g << 8 | Math.round(Mth.lerp(t, a & 0xFF, b & 0xFF));
+    private static float smooth(float from, float to, float t) {
+        float x = Mth.clamp((t - from) / (to - from), 0, 1);
+        return x * x * (3 - 2 * x);
+    }
+
+    private static int rgb(float r, float g, float b) {
+        return 0xFF000000 | Math.round(r * 255) << 16 | Math.round(g * 255) << 8 | Math.round(b * 255);
     }
 
     /** {@code heading} is what the top of the scope looks at, {@code range} the blocks to its edge. */
-    void draw(GuiGraphics g, int cx, int cy, int r, double x, double z, float heading, float range, ThermalPalette thermal) {
+    void draw(GuiGraphics g, int cx, int cy, int r, double x, double z, float heading, float range, ThermalPalette thermal, boolean tv) {
         if (tiles.isEmpty()) return;
         long now = System.currentTimeMillis();
         boolean off = Math.max(Math.abs(x - midX), Math.abs(z - midZ)) + range > half;
-        fresh |= thermal != palette;
+        fresh |= thermal != palette || tv != television;
         palette = thermal;
+        television = tv;
         if (texture == null || off || (fresh || half > range * MARGIN * LOOSE) && now - drawn > REDRAW) {
             midX = x;
             midZ = z;
@@ -127,21 +141,37 @@ final class Ground {
                     at = key;
                     tile = tiles.get(key);
                 }
-                image.setPixelRGBA(i, j, tile == null ? 0 : pixel(tile, (z & MASK) << MonitorTerrain.SIDE | x & MASK));
+                image.setPixelRGBA(i, j, tile == null ? 0 : pixel(tile, (z & MASK) << MonitorTerrain.SIDE | x & MASK, grain(i, j)));
             }
         }
         texture.upload();
     }
 
+    /** The sensor's grain, -0.5 to 0.5, still from one painting to the next. */
+    private static float grain(int i, int j) {
+        int n = (i * 374761393 + j * 668265263) ^ 0x5bf03635;
+        n = (n ^ n >>> 13) * 1274126177;
+        return (n >>> 24) / 255f - 0.5f;
+    }
+
     /** As the image wants it: ABGR. */
-    private int pixel(MonitorTerrain.Tile tile, int cell) {
+    private int pixel(MonitorTerrain.Tile tile, int cell, float grain) {
         if (tile.colours()[cell] == 0) return 0;
         int day = MapColor.getColorFromPackedId(tile.colours()[cell]), flags = tile.flags()[cell];
         boolean hot = (flags & MonitorTerrain.HOT) != 0, thermal = (flags & MonitorTerrain.THERMAL) != 0;
-        if (!thermal || (flags & MonitorTerrain.DAY) != 0 && !hot) return day;
+        if (!thermal || (flags & MonitorTerrain.DAY) != 0 && !hot) {
+            if (!television) return day;
+            int v = TvView.tone(swap(day)) & 0xFF;
+            v = Mth.clamp(v + Math.round(grain * 8), 0, 255);
+            return day & 0xFF000000 | v << 16 | v << 8 | v;
+        }
         // without heat of its own the land shows how it took up the sun's: by how light it is
-        float warmth = hot ? 0.95f : 0.1f + 0.5f * ((day & 0xFF) * 3 + (day >> 8 & 0xFF) * 6 + (day >> 16 & 0xFF)) / 2550;
-        int argb = heat(palette, warmth);
-        return argb & 0xFF00FF00 | argb >> 16 & 0xFF | (argb & 0xFF) << 16;
+        float warmth = hot ? 0.95f : 0.1f + 0.5f * ((day & 0xFF) * 3 + (day >> 8 & 0xFF) * 6 + (day >> 16 & 0xFF)) / 2550 + grain * 0.05f;
+        return swap(heat(palette, warmth));
+    }
+
+    /** ARGB to ABGR and back. */
+    private static int swap(int c) {
+        return c & 0xFF00FF00 | c >> 16 & 0xFF | (c & 0xFF) << 16;
     }
 }

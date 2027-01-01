@@ -23,7 +23,7 @@ public final class TvView {
     }
 
     /** A colour as the camera shows it, for the previews: the same lift and gain as the shader's. */
-    static int tone(int argb) {
+    public static int tone(int argb) {
         double lum = 0.2126 * (argb >> 16 & 255) + 0.7152 * (argb >> 8 & 255) + 0.0722 * (argb & 255);
         int v = (int) Math.min(255, 0.30 * 255 + 0.80 * lum);
         return 0xFF000000 | v << 16 | v << 8 | v;

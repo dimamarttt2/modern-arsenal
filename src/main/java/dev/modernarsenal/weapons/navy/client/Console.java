@@ -2,6 +2,7 @@ package dev.modernarsenal.weapons.navy.client;
 
 import com.mojang.math.Axis;
 import dev.modernarsenal.optics.ThermalPalette;
+import dev.modernarsenal.optics.client.SightSession;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import net.minecraft.util.Mth;
 import dev.modernarsenal.optics.block.Readiness;
@@ -32,7 +33,7 @@ final class Console {
             WARN = 0xFFFF7A5A, FRIEND = 0xFF6BE07A;
     private static final int LINE = 10, ROW = 21, CELL = 38;
     /** A vehicle narrower than this on the picture is a point, units. */
-    private static final int LEAST_SHAPE = 5;
+    private static final int LEAST_SHAPE = 2;
     /** A pane beside the scope from this width, more than one line of words from this height. */
     private static final int PANE_LEAST = 90, WORDS_LEAST = 200;
 
@@ -522,7 +523,8 @@ final class Console {
             scopeSouth = middle[1] + panSouth;
             scopeX = cx;
             scopeY = cy;
-            ground.draw(g, cx, cy, r, scopeEast, scopeSouth, heading, range, thermal);
+            boolean tv = view.arms().stream().anyMatch(a -> SightSession.televised(a.module()));
+            ground.draw(g, cx, cy, r, scopeEast, scopeSouth, heading, range, thermal, tv);
             land(g, font, cx, cy, ox, oy, r, heading, range, thermal);
         }
         Scope.ring(g, cx, cy, r, EDGE);
@@ -576,22 +578,22 @@ final class Console {
             float scale = r / range;
             int colour = Ground.heat(thermal, 0.95f);
             if (hot.shape().length > 0 && hot.size() * scale >= LEAST_SHAPE) {
+                // what the imager sees of it, pixel by pixel: no sign in its place
                 g.pose().pushPose();
                 g.pose().translate(x, y, 0);
                 g.pose().mulPose(Axis.ZP.rotationDegrees(-heading));
                 // in halves of a block: squares a little over a block wide leave no holes in a turned body
                 g.pose().scale(scale / 2, scale / 2, 1);
                 for (int i = 0; i + 1 < hot.shape().length; i += 2) {
-                    int east = 2 * hot.shape()[i], south = 2 * hot.shape()[i + 1];
-                    g.fill(east, south, east + 3, south + 3, colour);
+                    int east = hot.shape()[i], south = hot.shape()[i + 1];
+                    g.fill(east, south, east + hot.dot(), south + hot.dot(), colour);
                 }
                 g.pose().popPose();
                 continue;
             }
-            // too small to have a shape: a point, still as large as it is on the map
-            int half = Math.max(1, Math.round(hot.size() * scale / 2));
-            g.fill(x - half - 1, y - half - 1, x + half + 1, y + half + 1, BACK);
-            g.fill(x - half, y - half, x + half, y + half, colour);
+            // too small to have a shape: as many pixels as it covers of the map, at least one
+            int side = Math.max(1, Math.round(hot.size() * scale));
+            g.fill(x - side / 2, y - side / 2, x - side / 2 + side, y - side / 2 + side, colour);
         }
         if (view.ground().spotted()) {
             // what the binoculars ranged: a diamond, kept at the rim when it is past the scale

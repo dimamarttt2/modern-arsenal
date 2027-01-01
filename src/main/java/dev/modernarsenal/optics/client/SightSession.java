@@ -362,6 +362,16 @@ public final class SightSession {
         return Math.max(style.minZoom(), Math.min(style.maxZoom(), z));
     }
 
+    /** Whether the day picture of the channel at {@code pos} is a television camera's. */
+    public static boolean televised(BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity m) || m.thermalOnly()) return false;
+        SightReticle reticle = m.reticle(false);
+        if (!reticle.linked()) return SightStyles.get(reticle).tv();
+        CustomSights.Loaded custom = CustomSights.get(link(m, false), false);
+        return custom != null && custom.style().tv();
+    }
+
     static SightStyle style() {
         CustomSights.Loaded custom = custom();
         return custom != null ? custom.style() : SightStyles.get(reticle());

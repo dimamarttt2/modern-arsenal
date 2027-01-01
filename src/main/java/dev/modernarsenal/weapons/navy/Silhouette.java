@@ -8,6 +8,7 @@ import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Collection;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -15,8 +16,11 @@ import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
 
-/** A vehicle as it is seen from above: which blocks of the map it covers. */
-final class Silhouette {
+/**
+ * A vehicle as it is seen from above: the squares {@code dot} half blocks across that cover it, their places east and
+ * south of a point in turn, half blocks.
+ */
+record Silhouette(int dot, short[] cells) {
 
     /** A body's blocks are gone through this often, ticks. */
     private static final int AGAIN = 100;
@@ -25,13 +29,23 @@ final class Silhouette {
 
     private static final Map<SubLevel, Known> KNOWN = new WeakHashMap<>();
 
-    /** East and south of {@code at} in turn, blocks, of every cell the vehicle of {@code body} covers; at most {@code most} cells. */
-    static short[] of(SubLevel body, Vec3 at, long tick, int most) {
+    /**
+     * Of the vehicle of {@code body} about {@code at}, at most {@code most} squares. A small one is gone over four times a
+     * block, for its outline to show however it is turned; a large one once, with wider squares.
+     */
+    static Silhouette of(SubLevel body, Vec3 at, long tick, int most) {
+        Collection<SubLevel> parts = SubLevelHelper.getConnectedChain(body);
+        int columns = 0;
+        for (SubLevel part : parts) columns += columns(part, tick).size();
+        boolean fine = 4 * columns <= most;
+        double[] offsets = fine ? new double[]{-0.25, 0.25} : new double[]{0};
         Set<Long> cells = new LinkedHashSet<>();
-        for (SubLevel part : SubLevelHelper.getConnectedChain(body)) {
+        for (SubLevel part : parts) {
             for (Vec3 column : columns(part, tick)) {
-                Vec3 world = part.logicalPose().transformPosition(column);
-                cells.add(BlockPos.asLong((int) Math.floor(world.x - at.x), 0, (int) Math.floor(world.z - at.z)));
+                for (double dx : offsets) for (double dz : offsets) {
+                    Vec3 world = part.logicalPose().transformPosition(column.add(dx, 0, dz));
+                    cells.add(BlockPos.asLong((int) Math.floor(2 * (world.x - at.x)), 0, (int) Math.floor(2 * (world.z - at.z))));
+                }
             }
         }
         // too many to tell: every so many of them, which keeps the outline
@@ -42,7 +56,7 @@ final class Silhouette {
             out[n++] = (short) BlockPos.getX(cell);
             out[n++] = (short) BlockPos.getZ(cell);
         }
-        return n == out.length ? out : java.util.Arrays.copyOf(out, n);
+        return new Silhouette(fine ? 2 : 3, n == out.length ? out : java.util.Arrays.copyOf(out, n));
     }
 
     /** One point in the middle of every column of the body's own space that has a block. */
@@ -74,6 +88,4 @@ final class Silhouette {
         }
         return Integer.MIN_VALUE;
     }
-
-    private Silhouette() {}
 }
