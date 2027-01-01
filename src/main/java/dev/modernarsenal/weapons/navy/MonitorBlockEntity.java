@@ -1,11 +1,15 @@
 package dev.modernarsenal.weapons.navy;
 
 import dev.modernarsenal.offset.OffsetBlock;
+import dev.modernarsenal.optics.SightSystem;
 import dev.modernarsenal.optics.block.LinkRemap;
+import dev.modernarsenal.optics.block.LinkType;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.Readiness;
 import dev.modernarsenal.optics.block.SightBlockEntity;
 import dev.modernarsenal.optics.bus.PortRegistration;
+import dev.modernarsenal.optics.laser.LaserReceiverBlockEntity;
+import dev.modernarsenal.optics.laser.Lasers;
 import dev.modernarsenal.optics.net.LoaderPacket;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.Sable;
@@ -22,6 +26,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -48,7 +53,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     /** What a mark is, in the order of danger. */
     public enum Kind {
-        HELD(Filter.SIGNALS), TORPEDO(Filter.UNDERWATER), PING(Filter.UNDERWATER), TRACK(Filter.SIGNALS), SUBMARINE(Filter.UNDERWATER),
+        HELD(Filter.SIGNALS), TORPEDO(Filter.UNDERWATER), BEAM(Filter.SIGNALS), LASER(Filter.SIGNALS), PING(Filter.UNDERWATER), TRACK(Filter.SIGNALS), SUBMARINE(Filter.UNDERWATER),
         AIR(Filter.AIR), SHIP(Filter.SURFACE), GROUND(Filter.SURFACE), FOUND(Filter.SURFACE), SEARCH(Filter.SIGNALS), OWN_TORPEDO(Filter.UNDERWATER);
 
         final Filter filter;
@@ -59,7 +64,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
         /** A threat to this very vehicle is never hidden. */
         private boolean shown(int filters) {
-            return this == HELD || this == TORPEDO || filter.in(filters) || this == FOUND && Filter.AIR.in(filters);
+            return this == HELD || this == TORPEDO || this == BEAM || this == LASER || filter.in(filters) || this == FOUND && Filter.AIR.in(filters);
         }
 
         public boolean target() {
@@ -96,6 +101,9 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private static final int USUAL = 3, SONAR = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
     public static final int MOST_LINKS = 16;
+    /** What lases from closer than this to another is the same one, seen by two receivers. */
+    private static final double SAME_LASER = Math.cos(Math.toRadians(15));
+    private static final long LASER_IDS = 0x6c61736572L;
 
     private final PortRegistration port = new PortRegistration();
 
@@ -114,6 +122,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     private final Map<UUID, Integer> ids = new HashMap<>();
     private List<Sensor> shown = List.of();
+    private List<LaserReceiverBlockEntity> receivers = List.of();
     private Map<UUID, Contact> contacts = new LinkedHashMap<>();
     private int counter, fitted = USUAL;
     private UUID chosen;
@@ -183,14 +192,16 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         unsettled = true;
     }
 
-    /** A tilted one stands alone, and so does one moved apart from the rest. */
+    /** One screen is of monitors turned and moved alike. */
     boolean alignedWith(MonitorBlockEntity other) {
-        return facing() == other.facing() && upright() && other.upright()
+        return facing() == other.facing() && Math.abs(turn().dot(other.turn())) > 0.9999f
                 && offsetX() == other.offsetX() && offsetY() == other.offsetY() && offsetZ() == other.offsetZ();
     }
 
-    private boolean upright() {
-        return Math.abs(turn().w) > 0.9999f;
+    /** Whether the next one that way lies in the same plane: a screen leant back grows sideways, one swung aside grows up. */
+    boolean flatTowards(Direction side) {
+        Vector3f way = side.step();
+        return turn().transform(new Vector3f(way)).dot(way) > 0.9999f;
     }
 
     /** Makes one screen of these, row by row from the lower left; what any of them kept goes to the first. */
@@ -302,6 +313,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         follow();
         if ((level.getGameTime() + worldPosition.asLong()) % PICTURE == 0) {
             shown = find(level);
+            receivers = stations().stream().flatMap(s -> linked(s, LinkType.LASER_RECEIVER).stream()).distinct().filter(level::isLoaded)
+                    .map(pos -> level.getBlockEntity(pos) instanceof LaserReceiverBlockEntity r ? r : null).filter(Objects::nonNull).toList();
             gather(level.getGameTime());
             choose(level.getGameTime());
             show(level);
@@ -373,6 +386,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         Map<UUID, Contact> found = new LinkedHashMap<>();
         List<Contact> all = new ArrayList<>();
         shown.forEach(s -> s.report(all::add, now));
+        lasers(all, now);
         all.sort(Comparator.comparingInt(c -> c.at == null ? 2 : c.velocity == null ? 1 : 0));
         int filters = filters();
         for (Contact c : all) if (c.kind.shown(filters)) found.putIfAbsent(c.source, c);
@@ -388,11 +402,37 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         while (fitted > 0 && farthest < 0.4 * RANGES[fitted]) fitted--;
     }
 
+    /** A direction to whatever lases the vehicle, a missile's beam first. */
+    private void lasers(List<Contact> out, long now) {
+        List<Vec3> known = new ArrayList<>();
+        receivers.stream().flatMap(r -> r.contact().stream())
+                .sorted(Comparator.comparing(LaserReceiverBlockEntity.Contact::kind).reversed().thenComparingInt(LaserReceiverBlockEntity.Contact::id)).forEach(c -> {
+                    Vec3 way = c.source().subtract(centre()).normalize();
+                    if (known.stream().anyMatch(k -> k.dot(way) > SAME_LASER)) return;
+                    known.add(way);
+                    int age = (int) (now - c.tick());
+                    out.add(new Contact(new UUID(LASER_IDS, c.id()), c.kind() == Lasers.Kind.MISSILE ? Kind.BEAM : Kind.LASER, way, null, null, -1,
+                            1 - 0.7 * age / LaserReceiverBlockEntity.HOLD, age));
+                });
+    }
+
+    /** The channels with laser receivers; each turns onto a laser or not. */
+    private Stream<OpticsModuleBlockEntity> warned() {
+        return channels().filter(c -> !c.parts(LinkType.LASER_RECEIVER).isEmpty());
+    }
+
+    private boolean aligns() {
+        return warned().anyMatch(c -> c.system(SightSystem.AUTOALIGN));
+    }
+
     private void show(ServerLevel level) {
         MonitorView view = null;
         for (ServerPlayer player : level.players()) {
             if (!LoaderPacket.near(player, worldPosition)) continue;
-            if (view == null) view = view();
+            if (view == null) {
+                view = view();
+                channels().filter(OpticsModuleBlockEntity::hasLoaders).forEach(OpticsModuleBlockEntity::watchLoader);
+            }
             PacketDistributor.sendToPlayer(player, view);
         }
     }
@@ -406,7 +446,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 .limit(MonitorView.MOST).map(c -> new MonitorView.Mark(ids.get(c.source), c.kind, friends.contains(c.source), (float) azimuth(c),
                         c.at == null ? -1 : (float) c.at.distanceTo(centre), c.velocity == null ? 0 : (float) (c.at.y - centre.y),
                         c.velocity == null ? -1 : (float) c.velocity.length(), (float) c.depth, (float) c.strength, c.age)).toList();
-        List<MonitorView.Source> sources = shown.stream().map(s -> s.source(heading)).toList();
+        List<MonitorView.Source> sources = new ArrayList<>(shown.stream().map(s -> s.source(heading)).toList());
+        if (!receivers.isEmpty()) sources.add(new MonitorView.Source(MonitorView.Station.LASER, true, 0, 0, aligns(), null));
         return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
                 channels().filter(OpticsModuleBlockEntity::armed).map(OpticsModuleBlockEntity::awaits).filter(Objects::nonNull).findFirst().orElse(null),
                 chosen == null ? 0 : ids.getOrDefault(chosen, 0), arms(), sources, marks);
@@ -424,9 +465,14 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 boolean cannon = channel.cannon(w) >= 0;
                 if (cannon) cannons++;
                 String block = level.isLoaded(weapons.get(w)) ? level.getBlockState(weapons.get(w)).getBlock().getDescriptionId() : "";
-                shown.add(new MonitorView.Weapon(channel.weaponName(w), block, channel.launcherRounds(w), channel.fires(w), cannon, channel.readiness(w)));
+                boolean along = channel.firesAlong(w);
+                shown.add(new MonitorView.Weapon(channel.weaponName(w), block, channel.launcherRounds(w), along || channel.fires(w),
+                        cannon ? MonitorView.Role.CANNON : along ? MonitorView.Role.ALONG : MonitorView.Role.OTHER, channel.readiness(w)));
             }
-            all.add(new MonitorView.Arms(i, channel.title(), channel.armed(), channel.battery(), cannons > 1, channel.busy(), channel.batteryInterval(), shown));
+            if (channel.ownGun().isPresent()) {
+                shown.add(new MonitorView.Weapon("", channel.getBlockState().getBlock().getDescriptionId(), -1, true, MonitorView.Role.BUILT_IN, channel.ownReadiness()));
+            }
+            all.add(new MonitorView.Arms(i, channel.getBlockPos(), channel.title(), channel.armed(), channel.battery(), cannons > 1, channel.busy(), channel.batteryInterval(), shown));
         }
         return all;
     }
@@ -499,7 +545,8 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** How many weapons can fire now. */
     int ready() {
         return channels().filter(OpticsModuleBlockEntity::armed)
-                .mapToInt(c -> (int) IntStream.range(0, c.weapons().size()).filter(w -> c.readiness(w) == Readiness.READY).count()).sum();
+                .mapToInt(c -> (int) IntStream.range(0, c.weapons().size()).filter(w -> c.readiness(w) == Readiness.READY).count()
+                        + (c.ownReadiness() == Readiness.READY ? 1 : 0)).sum();
     }
 
     /** From the bus. */
@@ -526,7 +573,12 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 }
             }
             case STATION -> {
-                if (arg < 0 || arg >= shown.size()) return;
+                if (arg == shown.size()) {
+                    boolean on = !aligns();
+                    warned().forEach(c -> c.switchGroup(SightSystem.AUTOALIGN, on));
+                    break;
+                }
+                if (arg < 0 || arg > shown.size()) return;
                 if (shown.get(arg) instanceof RadarBlockEntity radar) radar.turnOn(!radar.switched());
                 if (shown.get(arg) instanceof SonarBlockEntity sonar) sonar.ping();
                 return;
@@ -538,8 +590,10 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             case WEAPON -> {
                 OpticsModuleBlockEntity channel = free(arg / MonitorAsk.WEAPONS);
                 int weapon = arg % MonitorAsk.WEAPONS;
-                if (channel == null || weapon < 0 || weapon >= channel.weapons().size()) return;
-                if (channel.battery() && channel.cannon(weapon) >= 0) channel.toggleInBattery(weapon);
+                if (channel == null || weapon < 0 || weapon > channel.weapons().size()) return;
+                // past the list comes the gun the channel is built into
+                if (weapon == channel.weapons().size()) channel.setArmed(!channel.armed());
+                else if (channel.battery() && channel.cannon(weapon) >= 0) channel.toggleInBattery(weapon);
                 else if (channel.fires(weapon)) channel.setArmed(!channel.armed());
                 else {
                     channel.setWeapon(weapon);
@@ -560,6 +614,11 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 OpticsModuleBlockEntity channel = free(arg);
                 if (channel == null) return;
                 channel.setBatteryInterval(IntStream.of(PAUSES).filter(ticks -> ticks > channel.batteryInterval()).findFirst().orElse(0));
+            }
+            case ROUND -> {
+                OpticsModuleBlockEntity channel = free(arg / MonitorAsk.WEAPONS);
+                if (channel != null) channel.askRound(arg % MonitorAsk.WEAPONS);
+                return;
             }
             case PINGING -> {
                 if (arg >= 0 && arg < shown.size() && shown.get(arg) instanceof SonarBlockEntity sonar) sonar.auto(!sonar.auto());

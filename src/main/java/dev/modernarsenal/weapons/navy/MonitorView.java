@@ -19,23 +19,27 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
     static final int MOST = 32;
 
     /** A channel in its place on the list; {@code armed}: it fires; {@code several}: there is something to make a battery of; {@code interval} in ticks between
-     * the guns of that battery, 0 for all at once. */
-    public record Arms(int channel, String title, boolean armed, boolean battery, boolean several, boolean busy, int interval, List<Weapon> weapons) {}
+     * the guns of that battery, 0 for all at once. The client has what its arms load at {@code module}. */
+    public record Arms(int channel, BlockPos module, String title, boolean armed, boolean battery, boolean several, boolean busy, int interval, List<Weapon> weapons) {}
+
+    /** {@code ALONG}: a machine gun that fires along with the chosen weapon; {@code BUILT_IN}: so does the one the channel is a part of. */
+    public enum Role { CANNON, ALONG, BUILT_IN, OTHER }
 
     /** {@code name} given by the player or empty, {@code block} the key of the block's, {@code rounds} -1 when not a launcher, {@code state} null while it has nothing to do. */
-    public record Weapon(String name, String block, int rounds, boolean fires, boolean cannon, @Nullable Readiness state) {}
+    public record Weapon(String name, String block, int rounds, boolean fires, Role role, @Nullable Readiness state) {}
 
     /** How many weapons the trigger fires. */
     public int guns() {
         return (int) arms.stream().filter(Arms::armed).flatMap(a -> a.weapons.stream()).filter(Weapon::fires).count();
     }
 
-    public enum Station { SEARCH, TRACK, SONAR, WARNER }
+    public enum Station { SEARCH, TRACK, SONAR, WARNER, LASER }
 
     /** What keeps a station from working; {@code CHARGE} only from pinging. */
     public enum Fault { POWER, DRY, CHARGE, BANNED }
 
-    /** {@code on}: it sees now; {@code azimuth} of its own bow mark; {@code pause} in ticks before the next ping, {@code auto}: it pings by itself. */
+    /** {@code on}: it sees now; {@code azimuth} of its own bow mark; {@code pause} in ticks before the next ping, {@code auto}: it pings by itself.
+     * {@code LASER} stands for all laser receivers of the channels, {@code auto}: turrets turn onto what they see. */
     public record Source(Station station, boolean on, float azimuth, int pause, boolean auto, @Nullable Fault fault) {}
 
     /** {@code distance} -1 for a direction alone, {@code speed} -1 when neither it nor the {@code height} is known, {@code depth} -1 likewise. */
@@ -48,8 +52,8 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
         buf.writeByte(view.filters).writeBoolean(view.auto);
         buf.writeVarInt(view.busy).writeVarInt(view.ready).writeVarInt(said(view.awaits)).writeVarInt(view.chosen);
         buf.writeCollection(view.arms, (b, a) -> {
-            b.writeVarInt(a.channel).writeUtf(a.title).writeBoolean(a.armed).writeBoolean(a.battery).writeBoolean(a.several).writeBoolean(a.busy).writeVarInt(a.interval);
-            b.writeCollection(a.weapons, (c, w) -> c.writeUtf(w.name).writeUtf(w.block).writeVarInt(w.rounds).writeVarInt(said(w.state)).writeBoolean(w.fires).writeBoolean(w.cannon));
+            b.writeVarInt(a.channel).writeBlockPos(a.module).writeUtf(a.title).writeBoolean(a.armed).writeBoolean(a.battery).writeBoolean(a.several).writeBoolean(a.busy).writeVarInt(a.interval);
+            b.writeCollection(a.weapons, (c, w) -> c.writeUtf(w.name).writeUtf(w.block).writeVarInt(w.rounds).writeVarInt(said(w.state)).writeBoolean(w.fires).writeEnum(w.role));
         });
         buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth).writeBoolean(s.auto).writeVarInt(s.fault == null ? 0 : s.fault.ordinal() + 1));
         buf.writeCollection(view.marks, (b, m) -> {
@@ -58,11 +62,11 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
         });
     }, buf -> new MonitorView(buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readByte(), buf.readBoolean(),
             buf.readVarInt(), buf.readVarInt(), waits(buf.readVarInt()), buf.readVarInt(), buf.readList(b ->
-                new Arms(b.readVarInt(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readList(c -> {
+                new Arms(b.readVarInt(), b.readBlockPos(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readList(c -> {
                     String name = c.readUtf(), block = c.readUtf();
                     int rounds = c.readVarInt();
                     Readiness state = waits(c.readVarInt());
-                    return new Weapon(name, block, rounds, c.readBoolean(), c.readBoolean(), state);
+                    return new Weapon(name, block, rounds, c.readBoolean(), c.readEnum(Role.class), state);
                 }))), buf.readList(b -> {
                 Station station = b.readEnum(Station.class);
                 int pause = b.readVarInt();

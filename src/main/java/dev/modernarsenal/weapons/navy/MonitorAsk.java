@@ -17,11 +17,11 @@ public record MonitorAsk(BlockPos pos, Act act, int arg) implements CustomPacket
      * {@code PINGING} makes the sonar in this place ping by itself or stop; {@code FIRE} pulls
      * the trigger of the guns for a moment; {@code WEAPON} chooses one, or takes it into the battery and out of it;
      * {@code BATTERY} and {@code ARM} switch those of the channel in this place, {@code INTERVAL} takes its next
-     * pause between the guns of the battery.
+     * pause between the guns of the battery; {@code ROUND} has its arms load one of the kind of this number, 0 calls them off.
      */
-    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM, INTERVAL }
+    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM, INTERVAL, ROUND }
 
-    /** {@link Act#WEAPON}'s argument: the channel's place times this, and the weapon's. */
+    /** The argument of {@link Act#WEAPON} and {@link Act#ROUND}: the channel's place times this, and the weapon's or the round's. */
     public static final int WEAPONS = 64;
 
     public static final Type<MonitorAsk> TYPE = new Type<>(ModernArsenal.id("monitor_ask"));

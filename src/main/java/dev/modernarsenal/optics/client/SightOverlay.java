@@ -322,7 +322,7 @@ public final class SightOverlay {
             g.renderItemDecorations(font, round.item(), 0, 0);
             g.pose().popPose();
         }
-        g.drawString(font, kind(round.stats()), (int) x + LOADED_ITEM, (int) y + 4, on ? 0xFF107020 : 0xFF50D060, false);
+        g.drawString(font, round.stats().kind().getString(), (int) x + LOADED_ITEM, (int) y + 4, on ? 0xFF107020 : 0xFF50D060, false);
     }
 
     /** The loading's share, run on between the server's updates; full only once the weapon can fire. */
@@ -386,17 +386,7 @@ public final class SightOverlay {
     }
 
     private static String[] line(String digit, String name, RoundStats stats) {
-        return new String[]{digit, ChatFormatting.stripFormatting(name), kind(stats), figure(stats.pierce()), figure(stats.blast()), figure(Math.round(stats.speed() * 20))};
-    }
-
-    /** The short name of a round's kind in the player's language; the letter itself is what scripts and sight files know. */
-    private static String kind(RoundStats stats) {
-        return switch (stats.letter()) {
-            case "Б" -> Component.translatable("optics.modernarsenal.round.kind.ap").getString();
-            case "К" -> Component.translatable("optics.modernarsenal.round.kind.heat").getString();
-            case "О" -> Component.translatable("optics.modernarsenal.round.kind.he").getString();
-            default -> stats.letter();
-        };
+        return new String[]{digit, ChatFormatting.stripFormatting(name), stats.kind().getString(), figure(stats.pierce()), figure(stats.blast()), figure(Math.round(stats.speed() * 20))};
     }
 
     private static String figure(float value) {
@@ -416,7 +406,7 @@ public final class SightOverlay {
         Font font = Minecraft.getInstance().font;
         String[] names = new String[count];
         int kinds = 0;
-        for (int i = 0; i < count; i++) if (loader.loaded(i) != null) kinds = Math.max(kinds, font.width(kind(loader.loaded(i).stats())));
+        for (int i = 0; i < count; i++) if (loader.loaded(i) != null) kinds = Math.max(kinds, font.width(loader.loaded(i).stats().kind().getString()));
         int room = LOADED_ITEM + kinds + 4;
         int width = 0;
         for (int i = 0; i < count; i++) {

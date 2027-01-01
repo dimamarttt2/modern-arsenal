@@ -297,6 +297,8 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     /** Bit i: the station's i-th linked cannon is left out of the battery. */
     private int batterySkip;
     private final Battery guns = new Battery(this);
+    /** What the machine guns that turn by themselves wait for while a monitor gives the order. */
+    private final Map<BlockPos, Readiness> gunStates = new HashMap<>();
     private boolean safe;
     private final Trigger trigger = new Trigger(this);
     /** Bit i: the station's cannon i carries machine guns. Worked out on the server, synced for the settings screen. */
@@ -1110,13 +1112,31 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     /** What its weapons wait for, null for nothing or while it has no target of a monitor. */
     @Nullable
     public Readiness awaits() {
-        return trigger.awaits();
+        Readiness waits = trigger.awaits();
+        return waits != null ? waits : gunStates.values().stream().filter(s -> s != Readiness.READY).findFirst().orElse(null);
     }
 
     /** Of the weapon at this place of the list, null while it does not fire for a monitor. */
     @Nullable
     public Readiness readiness(int weapon) {
-        return trigger.state(weapon);
+        List<BlockPos> weapons = weapons();
+        Readiness own = weapon < weapons.size() ? gunStates.get(weapons.get(weapon)) : null;
+        return own != null ? own : trigger.state(weapon);
+    }
+
+    /** Of the gun this channel is built into. */
+    @Nullable
+    public Readiness ownReadiness() {
+        return gunStates.get(worldPosition);
+    }
+
+    /** Whether the weapon at this place is a machine gun that turns by itself and fires along with the chosen weapon. */
+    public boolean firesAlong(int weapon) {
+        return cannon(weapon) < 0 && GunHost.at(level, weapons().get(weapon)).filter(OpticsModuleBlockEntity::remote).isPresent();
+    }
+
+    private static boolean remote(Gun gun) {
+        return gun.followsSight() && gun.profile().map(p -> p.control().remote()).orElse(false);
     }
 
     /** Whether a player looks through it now, not a script or a monitor. */
@@ -1623,7 +1643,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         }
         trigger.tick((ServerLevel) level, gaze().orElse(null), order);
         boolean fire = order != null && order.fire();
-        steerMachineGuns(pressed(controls, mgButton), fire && order.tracked());
+        steerMachineGuns(pressed(controls, mgButton), order);
         fireControl.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, laseButton));
         guns.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, batteryButton) || fire && order.tracked(), trigger.leads());
         publishGuidance(gaze().orElse(null), order);
@@ -1777,10 +1797,11 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
 
     /**
      * The module's own gun and every machine gun linked to its station turn from their own pivots onto the crosshair
-     * point and fire with the machine gun button, while someone looks through the module. With {@code onTarget} each fires
+     * point and fire with the machine gun button, while someone looks through the module. By an {@code order} each fires
      * as it comes onto the point.
      */
-    private void steerMachineGuns(boolean fire, boolean onTarget) {
+    private void steerMachineGuns(boolean fire, SightBlockEntity.Order order) {
+        gunStates.clear();
         Optional<SightBlockEntity.Gaze> gaze = gaze();
         UUID operator = sightEntity().map(SightBlockEntity::gazePlayer).orElse(null);
         if (gaze.isEmpty() || operator == null) return;
@@ -1789,8 +1810,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         for (BlockPos pos : parts(LinkType.MACHINE_GUN)) {
             if (pos.equals(worldPosition) || !level.hasChunkAt(pos)) continue;
             if (TurretDrive.yields((ServerLevel) level, pos, sightEntity().orElseThrow(), fireControl.ordered())) continue;
-            GunHost.at(level, pos).filter(g -> g.followsSight() && g.profile().map(p -> p.control().remote()).orElse(false))
-                    .ifPresent(guns::add);
+            GunHost.at(level, pos).filter(OpticsModuleBlockEntity::remote).ifPresent(guns::add);
         }
         if (guns.isEmpty()) return;
         Vec3 point = crosshair(gaze.get());
@@ -1798,8 +1818,11 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
             double ticks = gun.profile().map(p -> point.distanceTo(fireControl.eye((ServerLevel) level)) / p.speed()).orElse(0.0);
             float[] angles = gun.anglesTo(point.add(targetMotion().scale(ticks)));
             if (angles == null) continue;
-            boolean on = onTarget && Math.abs(Mth.wrapDegrees(angles[0] - gun.yaw(1))) < GUN_ON_TARGET && Math.abs(angles[1] - gun.pitch(1)) < GUN_ON_TARGET;
-            gun.control(operator, angles[0], angles[1], fire || on);
+            boolean laid = Math.abs(Mth.wrapDegrees(angles[0] - gun.yaw(1))) < GUN_ON_TARGET && Math.abs(angles[1] - gun.pitch(1)) < GUN_ON_TARGET;
+            Readiness state = gun.rounds() <= 0 && !gun.creativeMagazine() ? Readiness.EMPTY : gun.overheated() ? Readiness.RELOADING
+                    : !laid ? Readiness.TURNING : order != null && !order.tracked() ? Readiness.UNTRACKED : Readiness.READY;
+            if (order != null) gunStates.put(gun.entity().getBlockPos(), state);
+            gun.control(operator, angles[0], angles[1], fire || order != null && order.fire() && state == Readiness.READY);
         }
     }
 

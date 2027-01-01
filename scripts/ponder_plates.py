@@ -260,6 +260,7 @@ write("navy/monitor_guns", 9, 5, {
     (4, 3, 3): channel("optics_module"), (0, 1, 7): IRON, (0, 2, 7): channel("optics_module"),
     (0, 1, 5): facing(MA + "full_mount", "north"), (0, 2, 5): (MA + "torpedo_tube", {"facing": "north", "ammo": "1"}),
     (7, 1, 7): IRON, (7, 2, 7): IRON, (7, 2, 6): facing(MA + "monitor", "south"),
+    (5, 1, 7): ("create:mechanical_arm", {"ceiling": "false"}), (7, 3, 7): facing(MA + "laser_receiver", "west"),
 })
 # the missile behind the breech is loaded, the one over the barrel flies out of it
 write("atgm/gun_launched", 7, 4, {

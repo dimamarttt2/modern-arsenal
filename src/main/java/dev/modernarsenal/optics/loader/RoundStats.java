@@ -8,6 +8,7 @@ import dev.modernarsenal.weapons.atgm.Atgm;
 import dev.modernarsenal.weapons.atgm.AtgmType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
@@ -134,6 +135,16 @@ public record RoundStats(String letter, float pierce, float blast, float speed) 
 
     private float pierceRounded() {
         return Math.round(pierce * 10) / 10f;
+    }
+
+    /** The short name of the kind in the player's language; the letter itself is what scripts and sight files know. */
+    public Component kind() {
+        return switch (letter) {
+            case "Б" -> Component.translatable("optics.modernarsenal.round.kind.ap");
+            case "К" -> Component.translatable("optics.modernarsenal.round.kind.heat");
+            case "О" -> Component.translatable("optics.modernarsenal.round.kind.he");
+            default -> Component.literal(letter);
+        };
     }
 
     static RoundStats load(CompoundTag tag) {

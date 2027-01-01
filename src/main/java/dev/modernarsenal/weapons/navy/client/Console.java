@@ -1,6 +1,8 @@
 package dev.modernarsenal.weapons.navy.client;
 
+import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.Readiness;
+import dev.modernarsenal.optics.loader.LoaderView;
 import dev.modernarsenal.weapons.navy.MonitorAsk;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Filter;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Kind;
@@ -25,7 +27,7 @@ final class Console {
     private static final String KEY = "screen.modernarsenal.monitor.";
     private static final int BACK = 0xFF07110F, PANE = 0xFF0B1A17, EDGE = 0xFF35685A, GRID = 0xFF1D433A, DIM = 0xFF7DA79A, TEXT = 0xFFCDF5E6,
             WARN = 0xFFFF7A5A, FRIEND = 0xFF6BE07A;
-    private static final int LINE = 10, ROW = 21, AUTO = 32;
+    private static final int LINE = 10, ROW = 21, AUTO = 32, CELL = 58;
     /** A pane beside the scope from this width, more than one line of words from this height. */
     private static final int PANE_LEAST = 90, WORDS_LEAST = 200;
 
@@ -77,7 +79,15 @@ final class Console {
             MutableComponent text = name(m).append("  ").append(where(m));
             return m.kind().target() ? text.append("\n").append(Component.translatable(KEY + (m.id() == view.chosen() ? "release" : "choose"))) : text;
         }
-        return Component.translatable(KEY + "hint." + touch.hint);
+        Component hint = Component.translatable(KEY + "hint." + touch.hint);
+        int number = touch.arg % MonitorAsk.WEAPONS;
+        if (touch.act != MonitorAsk.Act.ROUND || number == 0) return hint;
+        List<LoaderView.Box> boxes = view.arms().stream().filter(a -> a.channel() == touch.arg / MonitorAsk.WEAPONS).map(a -> loader(a).boxes()).findFirst().orElse(List.of());
+        if (number > boxes.size()) return hint;
+        LoaderView.Box box = boxes.get(number - 1);
+        MutableComponent text = box.round().getHoverName().copy().append(" ×" + box.count());
+        if (box.queued() > 0) text.append("\n").append(Component.translatable(KEY + "queued", box.queued()));
+        return text.append("\n").append(hint);
     }
 
     /** Whether the touch is done with here, without the server. */
@@ -159,7 +169,32 @@ final class Console {
         add(wide - (window ? 1 : 15) - room, 1, room, arms, view.ready() > 0 ? FRIEND : TEXT, armory, null, 0, "arms");
     }
 
-    /** Each channel with its keys, then its weapons; a touch of one chooses it, in a battery takes it in or out. */
+    /** What the channel's loading arms can bring, as the channel itself tells every client. */
+    private static LoaderView loader(MonitorView.Arms arms) {
+        return Minecraft.getInstance().level != null && Minecraft.getInstance().level.getBlockEntity(arms.module()) instanceof OpticsModuleBlockEntity channel
+                ? channel.loader() : LoaderView.NONE;
+    }
+
+    /** A key for each kind of round in reach: a touch loads one. Returns where they end. */
+    private int rounds(Font font, LoaderView loader, int channel, int x, int y, int wide, int end) {
+        int cells = loader.boxes().size() + (loader.pending() > 0 ? 1 : 0);
+        if (cells == 0) return y;
+        int row = Math.clamp(wide / CELL, 1, cells), each = wide / row;
+        for (int i = 0; i < cells; i++) {
+            int top = y + i / row * bar;
+            if (top + bar > end) return top;
+            boolean off = i == loader.boxes().size();
+            LoaderView.Box box = off ? null : loader.boxes().get(i);
+            Component text = off ? Component.translatable(KEY + "rounds_off", loader.pending())
+                    : Component.literal(i + 1 + " ").append(box.stats().kind()).append(" ×" + box.count());
+            boolean coming = !off && (box.queued() > 0 || box.carried());
+            add(x + i % row * each, top, each - 1, text, off || coming ? WARN : box.count() > 0 ? TEXT : DIM, coming, MonitorAsk.Act.ROUND,
+                    channel * MonitorAsk.WEAPONS + (off ? 0 : i + 1), off ? "rounds_off" : "round");
+        }
+        return y + (cells + row - 1) / row * bar;
+    }
+
+    /** Each channel with its keys, then its weapons and rounds; a touch of one chooses it, in a battery takes it in or out. */
     private void weapons(GuiGraphics g, Font font, int x, int y, int wide, int end, double px, double py) {
         int high = bar - 1, left = view.arms().stream().mapToInt(a -> 1 + a.weapons().size()).sum();
         for (MonitorView.Arms arms : view.arms()) {
@@ -181,11 +216,17 @@ final class Console {
             g.drawString(font, font.plainSubstrByWidth(title, keys - x - 2), x, y + (high - 7) / 2, arms.busy() ? WARN : DIM, false);
             y += bar;
             left--;
+            LoaderView loader = loader(arms);
             for (int i = 0; i < arms.weapons().size(); i++) {
                 if (y + bar > end) break;
                 MonitorView.Weapon w = arms.weapons().get(i);
                 Button row = new Button(x, y, wide, high, Component.empty(), 0, false, new Touch(MonitorAsk.Act.WEAPON,
-                        arms.channel() * MonitorAsk.WEAPONS + i, arms.battery() && w.cannon() ? "weapon_battery" : "weapon"));
+                        arms.channel() * MonitorAsk.WEAPONS + i, switch (w.role()) {
+                    case CANNON -> arms.battery() ? "weapon_battery" : "weapon";
+                    case ALONG -> "weapon_along";
+                    case BUILT_IN -> "weapon_built_in";
+                    case OTHER -> "weapon";
+                }));
                 if (!arms.busy()) rows.add(row);
                 boolean on = w.fires() && arms.armed();
                 g.fill(x, y, x + wide, y + high, on ? GRID : PANE);
@@ -197,11 +238,14 @@ final class Console {
                 g.drawString(font, state, x + wide - used - 2, y + (high - 7) / 2, colour, false);
                 MutableComponent name = w.name().isEmpty() ? w.block().isEmpty() ? Component.literal("?") : Component.translatable(w.block()) : Component.literal(w.name());
                 String count = w.rounds() < 0 ? "" : " ×" + w.rounds();
+                if (loader.loaded(i) != null) count += " · " + loader.loaded(i).stats().kind().getString();
                 g.drawString(font, font.plainSubstrByWidth(name.getString(), wide - used - 10 - font.width(count)) + count, x + 5, y + (high - 7) / 2,
                         on ? TEXT : DIM, false);
+                if (loader.weapon() == i && loader.loading() != null) g.fill(x, y + high - 1, x + Math.round(wide * loader.loading().fill()), y + high, WARN);
                 y += bar;
                 left--;
             }
+            if (!arms.busy()) y = rounds(font, loader, arms.channel(), x, y, wide, end);
         }
         if (left > 0) g.drawString(font, Component.translatable(KEY + "more", left), x, end - 8, DIM, false);
     }
@@ -210,24 +254,30 @@ final class Console {
     private int stations(int x, int y, int wide, boolean column) {
         List<MonitorView.Source> all = view.sources();
         if (all.isEmpty()) return column ? y : y + bar;
-        int cells = all.stream().limit(4).mapToInt(s -> s.station() == MonitorView.Station.SONAR ? 2 : 1).sum();
+        int most = column ? 7 : 5;
+        int cells = all.stream().limit(most).mapToInt(s -> s.station() == MonitorView.Station.SONAR ? 2 : 1).sum();
         int each = wide / cells, cell = 0;
-        for (int i = 0; i < Math.min(all.size(), column ? 6 : 4); i++) {
+        for (int i = 0; i < Math.min(all.size(), most); i++) {
             MonitorView.Source s = all.get(i);
             String name = s.station().name().toLowerCase(Locale.ROOT);
             MutableComponent text = Component.translatable(KEY + "station." + name + (column ? "" : ".short"));
             if (s.pause() > 0) text.append(" " + (s.pause() + 19) / 20);
             else if (column && s.fault() != null) text.append(" · ").append(fault(s.fault()));
-            else if (column) text.append(" · ").append(Component.translatable(KEY + (s.station() == MonitorView.Station.SONAR && s.on() ? "ping" : s.on() ? "on" : "off")));
-            boolean sonar = s.station() == MonitorView.Station.SONAR;
+            else if (column) text.append(" · ").append(Component.translatable(KEY + (s.station() == MonitorView.Station.SONAR && s.on() ? "ping" : lit(s) ? "on" : "off")));
+            boolean sonar = s.station() == MonitorView.Station.SONAR, laser = s.station() == MonitorView.Station.LASER;
             int left = column ? x : x + cell * each, first = !column ? each - 1 : sonar ? wide - AUTO - 1 : wide;
-            add(left, y, first, text, s.on() ? TEXT : WARN, s.on(), MonitorAsk.Act.STATION, i,
+            add(left, y, first, text, lit(s) ? TEXT : laser ? DIM : WARN, lit(s), MonitorAsk.Act.STATION, i,
                     s.fault() != null ? "fault." + s.fault().name().toLowerCase(Locale.ROOT) : "station." + name);
             if (sonar) add(left + first + 1, y, column ? AUTO : each - 1, Component.translatable(KEY + "auto"), s.auto() ? TEXT : DIM, s.auto(), MonitorAsk.Act.PINGING, i, "auto");
             cell += sonar ? 2 : 1;
             if (column) y += bar;
         }
         return column ? y : y + bar;
+    }
+
+    /** Receivers of lasers always see: their key is for turning onto what they see. */
+    private static boolean lit(MonitorView.Source s) {
+        return s.station() == MonitorView.Station.LASER ? s.auto() : s.on();
     }
 
     private static Component fault(MonitorView.Fault fault) {
@@ -349,9 +399,9 @@ final class Console {
         }
         for (int a = 0; a < 360; a += 30) Scope.line(g, cx, cy, a, r * 0.95f, r, EDGE);
         g.drawCenteredString(font, Component.translatable("screen.modernarsenal.sonar.north"), Scope.x(cx, -heading, r - 8), Scope.y(cy, -heading, r - 8) - 4, DIM);
-        boolean sweeps = false, sees = false;
+        boolean sweeps = false, sees = view.sources().size() == 1 && has(MonitorView.Station.LASER);
         for (MonitorView.Source s : view.sources()) {
-            sees |= s.on();
+            sees |= s.on() && s.station() != MonitorView.Station.LASER;
             sweeps |= s.on() && s.station() == MonitorView.Station.SEARCH;
             if (!s.on() || s.station() != MonitorView.Station.TRACK) continue;
             for (int side : new int[]{-1, 1}) Scope.line(g, cx, cy, s.azimuth() + side * RadarBlockEntity.SECTOR, 0, r, GRID);
@@ -376,7 +426,7 @@ final class Console {
         int colour = colour(m);
         double d = m.distance() < 0 ? r * 0.7 : r * Math.min(1, m.distance() / range);
         int x = Scope.x(cx, azimuth, d), y = Scope.y(cy, azimuth, d);
-        boolean dark = (m.kind() == Kind.HELD || m.kind() == Kind.TORPEDO) && System.currentTimeMillis() / 250 % 2 == 0;
+        boolean dark = (m.kind() == Kind.HELD || m.kind() == Kind.TORPEDO || m.kind() == Kind.BEAM) && System.currentTimeMillis() / 250 % 2 == 0;
         if (m.distance() < 0) Scope.line(g, cx, cy, azimuth, 8, r, Scope.fade(colour, dark ? 0.25f : 0.35f + 0.6f * m.strength()));
         else colour = Scope.fade(colour, Math.max(0.3f, 1 - m.age() / 230f));
         String id = String.valueOf(m.id());
@@ -439,8 +489,8 @@ final class Console {
     private static int colour(MonitorView.Mark m) {
         if (m.friend()) return FRIEND;
         return switch (m.kind()) {
-            case HELD, TORPEDO -> 0xFFFF5040;
-            case TRACK, PING -> 0xFFFFC040;
+            case HELD, TORPEDO, BEAM -> 0xFFFF5040;
+            case TRACK, PING, LASER -> 0xFFFFC040;
             case AIR -> 0xFFFFE070;
             case SUBMARINE -> 0xFFFF9A5A;
             case SHIP -> 0xFF7CE0FF;

@@ -422,6 +422,24 @@ final class NavyScenes {
         scene.overlay().showText(140).attachKeyFrame().pointAt(glass).placeNearTarget()
                 .text("The key with the count in the corner lists the weapons of every channel. A click chooses one. With Battery on, a click takes a weapon in or out, and all that are in fire together or one after another: the key beside it sets the pause. Arm off: the weapon turns but does not fire");
         scene.idle(150);
+
+        BlockPos arm = util.grid().at(5, 1, 7), receiver = util.grid().at(7, 3, 7);
+        Vec3 loader = util.vector().centerOf(arm), eye = util.vector().centerOf(receiver);
+        run(scene, marks::deselect);
+        scene.world().showSection(util.select().position(arm).add(util.select().position(receiver)), Direction.DOWN);
+        scene.idle(15);
+        connect(scene, glass, Pointing.DOWN, () -> marks.monitor(new AABB(monitor)));
+        run(scene, () -> marks.link(LinkType.MODULE, channel, 1));
+        run(scene, () -> marks.mode(LinkType.LOADER));
+        connect(scene, loader, Pointing.DOWN, () -> marks.link(LinkType.LOADER, arm, 1));
+        scene.overlay().showText(120).attachKeyFrame().pointAt(loader).placeNearTarget()
+                .text("Link a loading arm to the channel, and the list of weapons gets a key for each kind of round in its reach: a click loads one");
+        scene.idle(130);
+        run(scene, () -> marks.mode(LinkType.LASER_RECEIVER));
+        connect(scene, eye, Pointing.DOWN, () -> marks.link(LinkType.LASER_RECEIVER, receiver, 1));
+        scene.overlay().showText(130).attachKeyFrame().pointAt(eye).placeNearTarget()
+                .text("A laser receiver puts a line towards whoever lases you on the picture. Its key switches auto-align: with no target chosen, the turret turns to the laser");
+        scene.idle(140);
         run(scene, marks::clear);
         scene.markAsFinished();
     }

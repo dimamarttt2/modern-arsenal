@@ -506,7 +506,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
 
     /** Someone looks through it, has set a point with binoculars, or it turns onto a laser: a monitor waits. */
     public boolean busy() {
-        return looking(level.getGameTime()) || aligning != null || designated != null && !BUS_DESIGNATOR.equals(designator);
+        return looking(level.getGameTime()) || aligning != null && !standsIn() || designated != null && !BUS_DESIGNATOR.equals(designator);
     }
 
     /** A monitor: a channel that has a sight as well belongs to the sight. */
@@ -650,12 +650,12 @@ public class SightBlockEntity extends OffsetBlockEntity {
         aligning = null;
         for (Station s : stations) {
             OpticsModuleBlockEntity module = s.settings(server).orElse(null);
-            if (module == null) continue;
+            if (module == null || keeper(s) != this) continue;
             module.alert(server, receivers(s).stream().flatMap(r -> r.contact().stream())
                     .max(Comparator.comparing(LaserReceiverBlockEntity.Contact::kind)
                             .thenComparingLong(LaserReceiverBlockEntity.Contact::tick)
                             .thenComparingInt(LaserReceiverBlockEntity.Contact::id)).orElse(null));
-            if (aligning == null && module.alert() != null && module.alert().align()) aligning = s.module;
+            if (aligning == null && module.alert() != null && module.alert().align() && !(standsIn() && ordered())) aligning = s.module;
         }
     }
 

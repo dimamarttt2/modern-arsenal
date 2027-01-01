@@ -66,7 +66,7 @@ final class Trigger {
         List<BlockPos> weapons = module.weapons();
         BlockPos chosen = module.selectedCannon().orElse(null), direct = null;
         states = new Readiness[order == null ? 0 : weapons.size()];
-        unarmed = order != null && weapons.isEmpty();
+        unarmed = order != null && weapons.isEmpty() && module.ownGun().isEmpty();
         leads = order == null;
         if (order == null || !order.fire()) spent.clear();
         for (int i = 0; i < states.length; i++) {

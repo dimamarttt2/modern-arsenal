@@ -43,10 +43,14 @@ final class MonitorPanel {
             if (wall.containsKey(cell) || !level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor)
                     || monitor != start && !monitor.alignedWith(start)) continue;
             wall.put(cell, monitor);
-            next.add(new Cell(cell.x + 1, cell.y));
-            next.add(new Cell(cell.x - 1, cell.y));
-            next.add(new Cell(cell.x, cell.y + 1));
-            next.add(new Cell(cell.x, cell.y - 1));
+            if (start.flatTowards(right)) {
+                next.add(new Cell(cell.x + 1, cell.y));
+                next.add(new Cell(cell.x - 1, cell.y));
+            }
+            if (start.flatTowards(Direction.UP)) {
+                next.add(new Cell(cell.x, cell.y + 1));
+                next.add(new Cell(cell.x, cell.y - 1));
+            }
         }
         return wall;
     }
