@@ -108,10 +108,10 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** The pauses of a battery a touch goes round, ticks. */
     private static final int[] PAUSES = {0, 5, 10, 20, 40};
     /** Blocks to the edge of the scope. */
-    private static final int[] RANGES = {125, 250, 500, 1000, 2000, 4000, 8000, 16000};
+    private static final int[] RANGES = {32, 64, 125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     /** The widest scale of the map alone, and how many warm things are shown. */
-    private static final int MAP_WIDEST = 4, MOST_HOT = 64;
-    private static final int USUAL = 3, SONAR = 2, FITTED = -1;
+    private static final int MAP_WIDEST = 6, MOST_HOT = 64;
+    private static final int USUAL = 5, SONAR = 4, CLOSEST_FIT = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
     /** Chunks of land painted a tick, while someone looks at the picture and while nobody does; pieces of the map sent at once. */
     private static final int CHUNKS = 48, CHUNKS_UNSEEN = 12, TILES = 256;
@@ -486,7 +486,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             return;
         }
         while (fitted < RANGES.length - 1 && farthest > RANGES[fitted]) fitted++;
-        while (fitted > 0 && farthest < 0.4 * RANGES[fitted]) fitted--;
+        while (fitted > CLOSEST_FIT && farthest < 0.4 * RANGES[fitted]) fitted--;
     }
 
     /** A direction to whatever lases the vehicle, a missile's beam first. */
@@ -782,7 +782,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         friends.forEach(f -> list.add(NbtUtils.createUUID(f)));
         tag.put("friends", list);
         if (!sensors.isEmpty() || !stations().isEmpty()) tag.putLong("linkedAt", (linkedAt == null ? worldPosition : linkedAt).asLong());
-        tag.putInt("zoom", zoom);
+        tag.putInt("reach", zoom == FITTED ? 0 : RANGES[zoom]);
         tag.putInt("filters", filters);
         tag.putBoolean("auto", auto);
         tag.putBoolean("mapped", mapped);
@@ -802,7 +802,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         friends.clear();
         for (Tag friend : tag.getList("friends", Tag.TAG_INT_ARRAY)) friends.add(NbtUtils.loadUUID(friend));
         linkedAt = tag.contains("linkedAt") ? BlockPos.of(tag.getLong("linkedAt")) : null;
-        zoom = tag.contains("zoom") ? Math.clamp(tag.getInt("zoom"), FITTED, RANGES.length - 1) : FITTED;
+        zoom = Math.max(FITTED, Arrays.binarySearch(RANGES, tag.getInt("reach")));
         filters = tag.contains("filters") ? tag.getInt("filters") : Filter.ALL;
         auto = tag.getBoolean("auto");
         mapped = !tag.contains("mapped") || tag.getBoolean("mapped");
