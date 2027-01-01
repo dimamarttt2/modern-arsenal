@@ -17,7 +17,7 @@ import java.util.List;
  * {@code on} switches the radar when it changes; {@code contact} picks one of {@code contacts}, 0 is the one chosen on
  * the display, else the nearest. Of that one: {@code azimuth} from the bow mark (+ right, degrees), {@code distance}
  * (-1 without one), level world {@code direction}. A tracking radar adds {@code kind} (0 air, 1 ship, 2 ground, -1 none),
- * {@code height} over the radar, and in the world {@code position} and {@code velocity}, blocks a second.
+ * {@code height} over the radar, and in the world {@code position} and {@code velocity}, blocks a second. {@code charge}: energy, 0..1.
  */
 final class RadarPort extends BlockPlantPort<RadarBlockEntity> {
 
@@ -38,7 +38,7 @@ final class RadarPort extends BlockPlantPort<RadarBlockEntity> {
 
     private static ComponentSchema schema(boolean tracks) {
         List<PortDef> out = new ArrayList<>(List.of(PortDef.output("radiates", SignalType.BOOLEAN), PortDef.output("contacts", SignalType.REAL),
-                PortDef.output("azimuth", SignalType.REAL), PortDef.output("distance", SignalType.REAL), PortDef.output("direction", SignalType.VEC3)));
+                PortDef.output("azimuth", SignalType.REAL), PortDef.output("distance", SignalType.REAL), PortDef.output("direction", SignalType.VEC3), PortDef.output("charge", SignalType.REAL)));
         if (tracks) out.addAll(List.of(PortDef.output("kind", SignalType.REAL), PortDef.output("height", SignalType.REAL),
                 PortDef.output("position", SignalType.VEC3), PortDef.output("velocity", SignalType.VEC3)));
         return ComponentSchema.of(List.of(PortDef.input("on", SignalType.BOOLEAN), PortDef.input("contact", SignalType.REAL)), List.copyOf(out));
@@ -76,6 +76,7 @@ final class RadarPort extends BlockPlantPort<RadarBlockEntity> {
         Vec3 from = blockEntity.inWorld();
         return switch (name) {
             case "radiates" -> new SignalValue.Bool(blockEntity.on());
+            case "charge" -> new SignalValue.Real(blockEntity.charge());
             case "contacts" -> new SignalValue.Real(all.size());
             case "azimuth" -> new SignalValue.Real(c == null ? 0 : blockEntity.azimuth(c.at));
             case "distance" -> new SignalValue.Real(c == null ? -1 : c.at.distanceTo(from));

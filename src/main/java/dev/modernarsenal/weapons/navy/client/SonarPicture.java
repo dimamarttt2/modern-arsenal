@@ -41,7 +41,7 @@ final class SonarPicture extends Picture {
         float wave = (System.currentTimeMillis() - pinged) / 1200f;
         if (wave < 1) Scope.ring(g, cx, cy, r * wave, Scope.fade(TEXT, 1 - wave));
         if (!view.works()) {
-            g.drawCenteredString(font, Component.translatable(KEY + "dry"), cx, cy - 4, WARN);
+            g.drawCenteredString(font, Component.translatable(KEY + (view.wet() ? "no_power" : "dry")), cx, cy - 4, WARN);
             return;
         }
         // the own ship, bow up

@@ -80,7 +80,7 @@ public final class RadarScreen extends Screen {
     private void label() {
         if (power == null) return;
         power.active = view.allowed();
-        power.setMessage(Component.translatable(KEY + (!view.allowed() ? "banned" : view.on() ? "switch_off" : "switch_on")));
+        power.setMessage(Component.translatable(KEY + (!view.allowed() ? "banned" : view.switched() ? "switch_off" : "switch_on")));
     }
 
     private void ask(RadarAsk.Act act, int id) {
@@ -150,9 +150,10 @@ public final class RadarScreen extends Screen {
         int x = listX(), y = top() + PAD;
         String mode = view.mode().getSerializedName();
         g.drawString(font, title, x, y, TEXT, false);
+        if (radar()) Scope.charge(g, font, x + LIST, y, view.charge());
         y += 14;
         List<RadarView.Mark> marks = view.marks();
-        if (marks.isEmpty()) g.drawWordWrap(font, Component.translatable(KEY + (view.on() ? "empty." + mode : "off.hint")), x, y, LIST, DIM);
+        if (marks.isEmpty()) g.drawWordWrap(font, Component.translatable(KEY + (view.on() ? "empty." + mode : view.switched() ? "no_power.hint" : "off.hint")), x, y, LIST, view.switched() && !view.on() ? WARN : DIM);
         for (RadarView.Mark m : marks.subList(0, rows())) {
             int colour = RadarPicture.colour(m.kind());
             if (m.id() == view.chosen()) g.fill(x, y - 2, x + LIST, y + ROW - 4, GRID);

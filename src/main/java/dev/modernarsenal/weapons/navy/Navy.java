@@ -11,6 +11,8 @@ import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.capabilities.Capabilities;
+import net.neoforged.neoforge.capabilities.RegisterCapabilitiesEvent;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.registries.DeferredBlock;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -57,6 +59,10 @@ public final class Navy {
         TabSection.NAVY.items.add(SONAR_ITEM);
         TabSection.NAVY.items.addAll(RADAR_ITEMS);
         TabSection.NAVY.items.add(MONITOR_ITEM);
+        modBus.addListener((RegisterCapabilitiesEvent e) -> {
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, RADAR_BE.get(), (radar, side) -> radar.store);
+            e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SONAR_BE.get(), (sonar, side) -> sonar.store);
+        });
         modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1")
                 .playToClient(SonarView.TYPE, SonarView.CODEC, (view, context) -> SonarScreen.show(view))
                 .playToServer(SonarAsk.TYPE, SonarAsk.CODEC, SonarAsk::handle)

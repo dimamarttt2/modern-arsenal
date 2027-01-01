@@ -30,7 +30,7 @@ import java.util.function.Consumer;
  * A tracking one looks ahead only and holds a few targets, with their height and speed. Both are heard by receivers
  * from twice their range.
  */
-public class RadarBlockEntity extends Sensor {
+public class RadarBlockEntity extends PoweredSensor {
 
     static final class Contact {
 
@@ -86,9 +86,19 @@ public class RadarBlockEntity extends Sensor {
         return (tracks() ? MAConfig.RADAR_TRACK_RANGE : MAConfig.RADAR_SEARCH_RANGE).get();
     }
 
+    @Override
+    protected int upkeep() {
+        return tracks() ? 120 : 80;
+    }
+
+    /** Switched on, with energy or without. */
+    boolean switched() {
+        return getBlockState().getValue(RadarBlock.ON) && MAConfig.RADAR_ENABLED.get();
+    }
+
     /** Radiating now. */
     public boolean on() {
-        return getBlockState().getValue(RadarBlock.ON) && MAConfig.RADAR_ENABLED.get();
+        return switched() && powered();
     }
 
     public void turnOn(boolean on) {
@@ -145,6 +155,7 @@ public class RadarBlockEntity extends Sensor {
     @Override
     protected void work(ServerLevel level) {
         ALL.add(this);
+        consume(switched());
         if (!on()) {
             contacts.clear();
             return;

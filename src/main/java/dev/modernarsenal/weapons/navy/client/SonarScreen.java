@@ -94,9 +94,9 @@ public final class SonarScreen extends Screen {
     public void tick() {
         if (++ticks % 20 == 0) PacketDistributor.sendToServer(new SonarAsk(view.pos(), SonarAsk.Act.WATCH));
         auto.setMessage(autoText());
-        ping.active = view.works() && view.pause() == 0;
+        ping.active = view.works() && view.charged() && view.pause() == 0;
         ping.setMessage(view.works() && view.pause() > 0 ? Component.translatable(KEY + "wait", (view.pause() + 19) / 20)
-                : Component.translatable(KEY + "ping"));
+                : Component.translatable(KEY + (view.works() && !view.charged() ? "charging" : "ping")));
     }
 
     @Override
@@ -118,9 +118,10 @@ public final class SonarScreen extends Screen {
     private void list(GuiGraphics g) {
         int x = listX(), y = top() + PAD, end = bottom() - PAD - 24 - HINT;
         g.drawString(font, title, x, y, TEXT, false);
+        Scope.charge(g, font, x + LIST, y, view.charge());
         y += 14;
         if (view.marks().isEmpty()) {
-            g.drawWordWrap(font, Component.translatable(KEY + (view.works() ? "quiet" : "dry.hint")), x, y, LIST, view.works() ? DIM : WARN);
+            g.drawWordWrap(font, Component.translatable(KEY + (view.works() ? "quiet" : view.wet() ? "no_power.hint" : "dry.hint")), x, y, LIST, view.works() ? DIM : WARN);
         }
         for (SonarView.Mark m : view.marks()) {
             if (y + ROW > end) break;

@@ -17,6 +17,7 @@ import java.util.List;
  * Of that one: {@code kind} (0 torpedo, 1 someone's ping, 2 submarine, 3 ship, 4 own torpedo, -1 none), {@code azimuth}
  * from the bow (+ right, degrees), level world {@code direction}, {@code loudness} 0..1; and from the last ping, else
  * -1 or zeroes: {@code distance}, {@code depth}, world {@code position}. {@code torpedo}, {@code pinged}: heard now.
+ * {@code charge}: energy, 0..1.
  */
 final class SonarPort extends BlockPlantPort<SonarBlockEntity> {
 
@@ -32,7 +33,8 @@ final class SonarPort extends BlockPlantPort<SonarBlockEntity> {
                     PortDef.output("pinged", SignalType.BOOLEAN), PortDef.output("kind", SignalType.REAL),
                     PortDef.output("azimuth", SignalType.REAL), PortDef.output("direction", SignalType.VEC3),
                     PortDef.output("loudness", SignalType.REAL), PortDef.output("distance", SignalType.REAL),
-                    PortDef.output("depth", SignalType.REAL), PortDef.output("position", SignalType.VEC3)));
+                    PortDef.output("depth", SignalType.REAL), PortDef.output("position", SignalType.VEC3),
+                    PortDef.output("charge", SignalType.REAL)));
 
     private final Memory memory = memory(Memory::new);
 
@@ -76,6 +78,7 @@ final class SonarPort extends BlockPlantPort<SonarBlockEntity> {
         SonarBlockEntity.Contact c = memory.contact >= 0 && memory.contact < all.size() ? all.get(memory.contact) : null;
         Vec3 echo = c == null ? null : c.echo;
         return switch (name) {
+            case "charge" -> new SignalValue.Real(blockEntity.charge());
             case "contacts" -> new SignalValue.Real(all.size());
             case "torpedo" -> heard(all, SonarBlockEntity.Kind.TORPEDO);
             case "pinged" -> heard(all, SonarBlockEntity.Kind.PING);

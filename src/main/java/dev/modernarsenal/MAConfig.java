@@ -28,6 +28,8 @@ public final class MAConfig {
     public static final ModConfigSpec.BooleanValue RADAR_ENABLED;
     public static final ModConfigSpec.DoubleValue RADAR_SEARCH_RANGE;
     public static final ModConfigSpec.DoubleValue RADAR_TRACK_RANGE;
+    public static final ModConfigSpec.BooleanValue POWER_ENABLED;
+    public static final ModConfigSpec.DoubleValue POWER_CONSUMPTION;
 
     static {
         ModConfigSpec.Builder builder = new ModConfigSpec.Builder();
@@ -94,6 +96,14 @@ public final class MAConfig {
         RADAR_TRACK_RANGE = server
                 .comment("The same for a tracking radar.")
                 .defineInRange("trackRange", 5000.0, 100.0, 30000.0);
+        server.pop();
+        server.push("power");
+        POWER_ENABLED = server
+                .comment("Radars and sonars need electric energy (FE) from a generator, a wire or a cable. Off = they work without it.")
+                .define("enabled", true);
+        POWER_CONSUMPTION = server
+                .comment("Multiplies what they take. At 1: search radar 80 FE/t, tracking radar 120 FE/t, both only while radiating, sonar 2 FE/t and 2000 FE a ping.")
+                .defineInRange("consumption", 1.0, 0.1, 4.0);
         server.pop();
         SERVER_SPEC = server.build();
     }

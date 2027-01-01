@@ -30,7 +30,7 @@ import java.util.function.Consumer;
  * Listens all round for what makes noise in the water: that gives a bearing and betrays nothing. A ping finds silent
  * hulls too, with their distance and depth, and every other sonar in twice its reach hears where it came from.
  */
-public class SonarBlockEntity extends Sensor {
+public class SonarBlockEntity extends PoweredSensor {
 
     /** In the order of danger. */
     public enum Kind { TORPEDO, PING, SUBMARINE, SHIP, OWN_TORPEDO }
@@ -58,6 +58,8 @@ public class SonarBlockEntity extends Sensor {
     public static final double PING_RANGE = 320;
     public static final int PING_PAUSE = 60, ECHO_KEPT = 160;
     private static final int LISTEN = 5, KEPT = 40;
+    /** FE a ping takes. */
+    private static final int PULSE = 2000;
     /** Noise: blocks a hull is heard at when it barely moves, more for each block a second, and never more than. */
     private static final double HUM = 48, SPEED_NOISE = 14, MOST = 400;
     /** Slower is silent, blocks a second; one already heard fades out later, so that it does not flicker. */
@@ -87,8 +89,22 @@ public class SonarBlockEntity extends Sensor {
         return fromBow(contact.way);
     }
 
-    boolean works() {
+    @Override
+    protected int upkeep() {
+        return 2;
+    }
+
+    boolean wet() {
         return Water.at(level, inWorld());
+    }
+
+    boolean works() {
+        return powered() && wet();
+    }
+
+    /** Has the energy for a ping. */
+    boolean charged() {
+        return affords(PULSE);
     }
 
     /** Ticks until the next ping. */
@@ -149,9 +165,10 @@ public class SonarBlockEntity extends Sensor {
 
     // --- the ping ---
 
-    /** Sends a pulse; false while the last one is still ringing or the dome is dry. */
+    /** Sends a pulse; false while the last one is still ringing, the dome is dry or the energy is short. */
     public boolean ping() {
-        if (!(level instanceof ServerLevel server) || pause() > 0 || !works()) return false;
+        if (!(level instanceof ServerLevel server) || pause() > 0 || !charged() || !works()) return false;
+        pay(PULSE);
         pinged = level.getGameTime();
         Vec3 at = inWorld();
         for (Hulls.Hull hull : Hulls.near(server, at, PING_RANGE, own())) {
@@ -235,6 +252,7 @@ public class SonarBlockEntity extends Sensor {
     @Override
     protected void work(ServerLevel level) {
         ALL.add(this);
+        consume(true);
         long now = level.getGameTime();
         contacts.values().removeIf(c -> now - c.tick > (c.echo != null ? ECHO_KEPT : KEPT));
         for (Contact c : contacts.values()) if (c.echo != null && now - c.echoed > ECHO_KEPT) c.echo = null;

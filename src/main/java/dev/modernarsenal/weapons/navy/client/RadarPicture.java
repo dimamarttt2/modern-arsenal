@@ -70,7 +70,7 @@ final class RadarPicture extends Picture {
         g.fill(cx - 1, cy - 4, cx + 1, cy + 4, TEXT);
         g.fill(cx - 2, cy - 1, cx + 2, cy + 4, TEXT);
         if (!view.on()) {
-            g.drawCenteredString(font, Component.translatable(KEY + (view.allowed() ? "off" : "banned")), cx, cy - r / 2, WARN);
+            g.drawCenteredString(font, Component.translatable(KEY + (!view.allowed() ? "banned" : view.switched() ? "no_power" : "off")), cx, cy - r / 2, WARN);
             return;
         }
         for (RadarView.Mark m : view.marks()) {

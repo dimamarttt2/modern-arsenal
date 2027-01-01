@@ -9,8 +9,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.List;
 
-/** What a sonar's display shows; {@code open} brings the display up. */
-public record SonarView(BlockPos pos, boolean open, boolean works, boolean auto, int pause, float heading, List<Mark> marks) implements CustomPacketPayload {
+/** What a sonar's display shows; {@code open} brings the display up, {@code charged} is enough for a ping, {@code charge} 0..1. */
+public record SonarView(BlockPos pos, boolean open, boolean wet, boolean works, boolean charged, float charge, boolean auto, int pause, float heading, List<Mark> marks) implements CustomPacketPayload {
 
     /** {@code azimuth} from the bow; {@code echoAzimuth}, {@code distance} and {@code depth} as the ping {@code age} ticks ago
      * found them, age -1 when none did. */
@@ -37,14 +37,16 @@ public record SonarView(BlockPos pos, boolean open, boolean works, boolean auto,
 
     public static final Type<SonarView> TYPE = new Type<>(ModernArsenal.id("sonar_view"));
     public static final StreamCodec<FriendlyByteBuf, SonarView> CODEC = StreamCodec.ofMember((view, buf) -> {
-        buf.writeBlockPos(view.pos).writeBoolean(view.open).writeBoolean(view.works).writeBoolean(view.auto);
+        buf.writeBlockPos(view.pos).writeBoolean(view.open).writeBoolean(view.wet).writeBoolean(view.works);
+        buf.writeBoolean(view.charged).writeFloat(view.charge).writeBoolean(view.auto);
         buf.writeVarInt(view.pause).writeFloat(view.heading);
         buf.writeCollection(view.marks, Mark::write);
-    }, buf -> new SonarView(buf.readBlockPos(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readVarInt(), buf.readFloat(),
+    }, buf -> new SonarView(buf.readBlockPos(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(), buf.readBoolean(),
+            buf.readFloat(), buf.readBoolean(), buf.readVarInt(), buf.readFloat(),
             buf.readList(Mark::read)));
 
     static SonarView of(SonarBlockEntity sonar, boolean open) {
-        return new SonarView(sonar.getBlockPos(), open, sonar.works(), sonar.auto(), sonar.pause(), (float) sonar.heading(),
+        return new SonarView(sonar.getBlockPos(), open, sonar.wet(), sonar.works(), sonar.charged(), sonar.charge(), sonar.auto(), sonar.pause(), (float) sonar.heading(),
                 sonar.contacts().stream().map(c -> Mark.of(sonar, c)).toList());
     }
 

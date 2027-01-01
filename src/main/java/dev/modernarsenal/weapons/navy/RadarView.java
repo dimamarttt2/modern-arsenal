@@ -9,8 +9,9 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.List;
 
-/** What a radar's or a receiver's display shows; {@code open} brings it up, {@code allowed} is the server's word on radars. */
-public record RadarView(BlockPos pos, boolean open, RadarBlock.Mode mode, boolean allowed, boolean on, float heading, float range,
+/** What a radar's or a receiver's display shows; {@code open} brings it up, {@code allowed} is the server's word on radars,
+ * {@code switched} is on with energy or without, {@code charge} 0..1. */
+public record RadarView(BlockPos pos, boolean open, RadarBlock.Mode mode, boolean allowed, boolean switched, boolean on, float charge, float heading, float range,
                         int chosen, List<Mark> marks) implements CustomPacketPayload {
 
     public enum Kind { FOUND, AIR, SHIP, GROUND, HELD, TRACK, SEARCH }
@@ -33,26 +34,26 @@ public record RadarView(BlockPos pos, boolean open, RadarBlock.Mode mode, boolea
     public static final Type<RadarView> TYPE = new Type<>(ModernArsenal.id("radar_view"));
     public static final StreamCodec<FriendlyByteBuf, RadarView> CODEC = StreamCodec.ofMember((view, buf) -> {
         buf.writeBlockPos(view.pos).writeBoolean(view.open);
-        buf.writeEnum(view.mode).writeBoolean(view.allowed).writeBoolean(view.on);
-        buf.writeFloat(view.heading).writeFloat(view.range);
+        buf.writeEnum(view.mode).writeBoolean(view.allowed).writeBoolean(view.switched).writeBoolean(view.on);
+        buf.writeFloat(view.charge).writeFloat(view.heading).writeFloat(view.range);
         buf.writeVarInt(view.chosen);
         buf.writeCollection(view.marks, Mark::write);
     }, buf -> new RadarView(buf.readBlockPos(), buf.readBoolean(), buf.readEnum(RadarBlock.Mode.class), buf.readBoolean(),
-            buf.readBoolean(), buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readList(Mark::read)));
+            buf.readBoolean(), buf.readBoolean(), buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readVarInt(), buf.readList(Mark::read)));
 
     static RadarView of(RadarBlockEntity radar, boolean open) {
         long now = radar.getLevel().getGameTime();
         boolean tracks = radar.tracks();
         double height = radar.inWorld().y;
         return new RadarView(radar.getBlockPos(), open, tracks ? RadarBlock.Mode.TRACK : RadarBlock.Mode.SEARCH, MAConfig.RADAR_ENABLED.get(),
-                radar.on(), (float) radar.heading(), (float) radar.range(), radar.chosen(), radar.contacts().stream().map(c -> new Mark(c.id,
+                radar.switched(), radar.on(), radar.charge(), (float) radar.heading(), (float) radar.range(), radar.chosen(), radar.contacts().stream().map(c -> new Mark(c.id,
                 tracks ? Kind.valueOf(c.kind.name()) : Kind.FOUND, (float) radar.azimuth(c.at), (float) c.at.distanceTo(radar.inWorld()),
                 tracks ? (float) (c.at.y - height) : 0, tracks ? (float) c.velocity.length() : 0, 1, (int) (now - c.tick))).toList());
     }
 
     static RadarView of(WarnerBlockEntity warner, boolean open) {
         long now = warner.getLevel().getGameTime();
-        return new RadarView(warner.getBlockPos(), open, RadarBlock.Mode.WARNER, MAConfig.RADAR_ENABLED.get(), true, (float) warner.heading(), 0, 0,
+        return new RadarView(warner.getBlockPos(), open, RadarBlock.Mode.WARNER, MAConfig.RADAR_ENABLED.get(), true, true, 1, (float) warner.heading(), 0, 0,
                 warner.signals().stream().map(s -> new Mark(s.id, Kind.valueOf(s.kind.name()), (float) warner.fromBow(s.way), 0, 0, 0,
                         (float) s.strength, (int) (now - s.tick))).toList());
     }

@@ -498,7 +498,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             }
             case STATION -> {
                 if (arg < 0 || arg >= shown.size()) return;
-                if (shown.get(arg) instanceof RadarBlockEntity radar) radar.turnOn(!radar.on());
+                if (shown.get(arg) instanceof RadarBlockEntity radar) radar.turnOn(!radar.switched());
                 if (shown.get(arg) instanceof SonarBlockEntity sonar) sonar.ping();
                 return;
             }

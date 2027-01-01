@@ -23,7 +23,7 @@ public record RadarAsk(BlockPos pos, Act act, int id) implements CustomPacketPay
                 || !(player.level().getBlockEntity(ask.pos) instanceof Sensor station) || !station.near(player)) return;
         station.watched(player);
         if (!(station instanceof RadarBlockEntity radar)) return;
-        if (ask.act == Act.SWITCH) radar.turnOn(!radar.on());
+        if (ask.act == Act.SWITCH) radar.turnOn(!radar.switched());
         if (ask.act == Act.CHOOSE) radar.choose(ask.id);
     }
 

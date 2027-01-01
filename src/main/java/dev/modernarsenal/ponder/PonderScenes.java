@@ -65,6 +65,9 @@ public final class PonderScenes implements PonderPlugin {
         helper.forComponents(Navy.RADAR_SEARCH.getId()).addStoryBoard("navy/radar_search", NavyScenes::searchRadar);
         helper.forComponents(Navy.RADAR_TRACK.getId()).addStoryBoard("navy/radar_track", NavyScenes::trackRadar);
         helper.forComponents(Navy.RADAR_WARNER.getId()).addStoryBoard("navy/radar_warner", NavyScenes::warner);
+        if (ModList.get().isLoaded("createaddition")) {
+            helper.forComponents(Navy.SONAR_ITEM.getId(), Navy.RADAR_SEARCH.getId(), Navy.RADAR_TRACK.getId()).addStoryBoard("navy/power", NavyScenes::power);
+        }
         helper.forComponents(Stream.concat(Stream.of(ArmorRegistries.ERA_NODE_ITEM), ArmorRegistries.CELLS.stream()).map(DeferredHolder::getId).toList())
                 .addStoryBoard("era", ArmorScenes::placing)
                 .addStoryBoard("era", ArmorScenes::hits);

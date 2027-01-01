@@ -1,5 +1,6 @@
 package dev.modernarsenal.ponder;
 
+import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
 import dev.modernarsenal.optics.block.LinkType;
 import dev.modernarsenal.optics.item.ConnectorTool;
 import dev.modernarsenal.weapons.atgm.Atgm;
@@ -7,6 +8,7 @@ import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
 import dev.modernarsenal.weapons.navy.Navy;
 import dev.modernarsenal.weapons.navy.RadarBlock;
+import dev.modernarsenal.weapons.navy.RadarBlockEntity;
 import net.createmod.catnip.math.Pointing;
 import net.createmod.ponder.api.PonderPalette;
 import net.createmod.ponder.api.element.ElementLink;
@@ -421,7 +423,60 @@ final class NavyScenes {
         scene.markAsFinished();
     }
 
+    /** Crafts & Additions' generator and wires, the scene is there only with that mod. */
+    static void power(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("power", "Feeding radars and sonars");
+        scene.configureBasePlate(0, 0, 7);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos radar = util.grid().at(4, 2, 4), far = util.grid().at(5, 2, 1);
+        Selection generator = util.select().fromTo(2, 1, 4, 3, 2, 4), shaft = util.select().fromTo(2, 2, 4, 3, 2, 4);
+        Vec3 antenna = util.vector().centerOf(radar), alternator = util.vector().centerOf(3, 2, 4), dish = util.vector().centerOf(far);
+        scene.world().showSection(util.select().fromTo(4, 1, 4, 4, 2, 4), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90).attachKeyFrame().pointAt(antenna).placeNearTarget()
+                .text("A radar runs on electric energy, FE. It takes it only while it is switched on: 80 a tick for a search radar, 120 for a tracking one");
+        scene.idle(100);
+
+        scene.world().showSection(generator, Direction.EAST);
+        scene.idle(15);
+        scene.world().setKineticSpeed(shaft, 64);
+        scene.idle(10);
+        radiate(scene, radar);
+        scene.overlay().showText(100).attachKeyFrame().pointAt(alternator).placeNearTarget()
+                .text("Put an alternator of Create Crafts & Additions against any side of it and turn the shaft. Any other source of FE will do too");
+        scene.idle(110);
+        scene.overlay().showText(80).pointAt(alternator).placeNearTarget()
+                .text("57 RPM are enough for a search radar, 86 for a tracking one");
+        scene.idle(90);
+
+        scene.world().showSection(util.select().fromTo(5, 1, 1, 5, 2, 1), Direction.DOWN);
+        scene.idle(5);
+        scene.world().showSection(util.select().position(3, 3, 4).add(util.select().position(4, 2, 1)), Direction.DOWN);
+        scene.idle(15);
+        scene.world().setKineticSpeed(shaft, 160);
+        scene.overlay().showBigLine(PonderPalette.OUTPUT, util.vector().of(3.5, 3.3, 4.5), util.vector().of(4.6, 2.5, 1.5), 100);
+        radiate(scene, far);
+        scene.overlay().showText(100).attachKeyFrame().pointAt(dish).placeNearTarget()
+                .text("If the generator is elsewhere on the vehicle, put a connector on each and join them with a wire");
+        scene.idle(110);
+
+        scene.world().setKineticSpeed(shaft, 0);
+        scene.world().modifyBlockEntity(radar, RadarBlockEntity.class, r -> r.charge(false));
+        scene.world().modifyBlockEntity(far, RadarBlockEntity.class, r -> r.charge(false));
+        scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.RED).pointAt(antenna).placeNearTarget()
+                .text("Without energy the antenna stops, and the display says why. The radar comes back by itself when the energy does");
+        scene.idle(110);
+        scene.overlay().showText(100).attachKeyFrame().pointAt(alternator).placeNearTarget()
+                .text("A sonar is fed the same way. It needs next to nothing to listen, 2 FE a tick, but every ping takes 2000 FE at once");
+        scene.idle(110);
+        scene.markAsFinished();
+    }
+
     private static void radiate(SceneBuilder scene, BlockPos radar) {
+        scene.world().modifyBlockEntity(radar, RadarBlockEntity.class, r -> r.charge(true));
         scene.world().modifyBlock(radar, state -> state.setValue(RadarBlock.ON, true), false);
         scene.effects().indicateSuccess(radar);
     }
