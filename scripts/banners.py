@@ -354,43 +354,38 @@ def armor(f):
     return im
 
 
-def navy(f):
-    """A torpedo runs under the waves at a warship; the hit breaks its back."""
-    im = sky("8fb4c9", "d9e6e6")
-    p = f / N
-    wave = lambda x: 7 + round(.8 * math.sin((x + f * 2) / 9) + .5 * math.sin((x - f) / 5))
-    hit = .62
-    sink = round(max(0, p - hit) * 14)
-    for y, x0, x1, c in ((5, 116, 150, "5f6b75"), (6, 114, 152, "56616a"), (7, 115, 151, "4b555e"), (8, 117, 149, "7a2f2a"), (9, 119, 147, "7a2f2a"),
-                         (4, 124, 140, "8a969f"), (3, 127, 136, "9aa6ae"), (2, 130, 133, "9aa6ae"), (1, 131, 131, "4b555e")):
-        rect(im, x0, y + sink, x1 - x0 + 1, 1, c)
-    rect(im, 118, 4 + sink, 5, 1, "4b555e")  # the bow gun
-    for x in range(W):
-        for y in range(wave(x), H):
-            depth = (y - 7) / 11
-            put(im, x, y, "1f5a78" if depth < .35 else "174560" if depth < .7 else "103247", 175 if y > wave(x) else 230)
-        if (x + f) % 7 < 2:
-            put(im, x, wave(x), "dff1f6")
-    nose = round(8 + (128 - 8) * min(p / hit, 1))
-    if p < hit:
-        rect(im, nose - 15, 12, 13, 3, "8f9aa3")
-        rect(im, nose - 15, 12, 13, 1, "c9d2d8")
-        rect(im, nose - 2, 12, 2, 3, "d8a93c")
-        rect(im, nose - 17, 11, 2, 5, "56616a")
-        put(im, nose - 18, 11 + f % 5, "e9c56a")
-        rnd = random.Random(f)
-        for i in range(26):
-            x = nose - 19 - i * 2
-            put(im, x, 13 + rnd.randrange(-1, 2) - i // 9, "dff1f6", 210 - i * 7)
-    else:
-        t = (p - hit) / (1 - hit)
-        rnd = random.Random(3)
-        for _ in range(130):  # the column of water
-            side, h = rnd.gauss(0, 3.2), rnd.random()
-            y = 12 - h * 14 * math.sin(min(1, t * 1.25) * math.pi)
-            put(im, round(130 + side * (.5 + t)), round(y), "ffffff" if h < .6 else "cfe6ee", round(235 * (1 - t * .7)))
-        if t < .3:
-            burst(im, 130, 11, t / .3 * .5, 6)
+def sensors(f):
+    """A radar sweeps the coast: the land comes up on the scope behind the beam, aircraft and a ship light as it passes."""
+    im = sky("04110f", "0a201b")
+    for x in range(0, W, 9):
+        rect(im, x, 0, 1, H, "1d433a", 70)
+    for y in (4, 13):
+        rect(im, 0, y, W, 1, "1d433a", 70)
+    cx, cy, turn = 81, 20, f / N * math.tau
+    land = lambda x, y: math.sin(x / 13) + .8 * math.sin(y / 4.5 + x / 23) + .4 * math.sin(x / 5.3 - y / 3)
+    for y in range(1, H - 1):
+        for x in range(1, W - 1):
+            dx, dy = x - cx, (y - cy) * 2.6
+            age = ((turn - math.atan2(dx, -dy) * 2) % math.tau) / math.tau  # the beam crosses the strip twice as fast
+            h = land(x, y)
+            colour = "2f6f9c" if h < -.25 else "b9a96a" if h < -.05 else "5c8f3f" if h < .9 else "7d8580"
+            put(im, x, y, colour, round(150 - 95 * age))
+            if age < .07:
+                put(im, x, y, "9dffd8", round(150 * (1 - age / .07)))
+    for r in (30, 55, 80):
+        for i in range(200):
+            a = -math.pi / 2 + math.pi * i / 200
+            put(im, round(cx + math.sin(a) * r), round(cy - math.cos(a) * r / 2.6), "35685a", 200)
+    shapes = {"air": ((0, -1), (-1, 0), (0, 0), (1, 0), (-2, 1), (2, 1), (0, 1)), "ship": ((-2, 0), (-1, 0), (0, 0), (1, 0), (2, 0), (-1, 1), (0, 1), (1, 1), (0, -1))}
+    for kind, x, y, colour in (("air", 34 + f // 6, 6, "ff7a5a"), ("air", 41 + f // 6, 9, "ff7a5a"), ("ship", 122 - f // 12, 10, "ffd34d"), ("air", 142, 5, "6be07a")):
+        age = ((turn - math.atan2(x - cx, -(y - cy) * 2.6) * 2) % math.tau) / math.tau
+        for dx, dy in shapes[kind]:
+            put(im, x + dx, y + dy, colour, round(255 - 130 * age))
+    k = 2 + (f // 3) % 4  # the one that is tracked
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            put(im, 34 + f // 6 + sx * (k + 2), 6 + sy * 4, "ffffff", 220)
+    rect(im, cx - 1, 14, 3, 3, "cdf5e6")
     return im
 
 
@@ -441,7 +436,7 @@ def vehicle(f):
     return im
 
 
-SCENES = {"optics": optics, "machine_guns": machine_guns, "atgm": atgm, "navy": navy, "armor": armor, "vehicle": vehicle}
+SCENES = {"optics": optics, "machine_guns": machine_guns, "atgm": atgm, "sensors": sensors, "armor": armor, "vehicle": vehicle}
 
 
 def main():

@@ -340,6 +340,58 @@ final class NavyScenes {
         scene.markAsFinished();
     }
 
+    /** The land the channels draw, and the tablet. */
+    static void monitorMap(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("monitor_map", "Map from optics channels and the tablet");
+        scene.configureBasePlate(0, 0, 9);
+        scene.scaleSceneView(0.75F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos first = util.grid().at(4, 2, 6), channel = util.grid().at(7, 2, 2);
+        Vec3 middle = util.vector().of(5.5, 3, 6.8), lens = util.vector().centerOf(channel), air = util.vector().of(0.5, 3, 0.5);
+        scene.world().showSection(util.select().fromTo(4, 1, 7, 6, 3, 7), Direction.DOWN);
+        scene.world().showSection(util.select().fromTo(4, 2, 6, 6, 3, 6), Direction.DOWN);
+        for (int y = 0; y < 2; y++) for (int x = 0; x < 3; x++) {
+            int cellX = x, cellY = y;
+            scene.world().modifyBlockEntity(first.offset(2 - x, y, 0), MonitorBlockEntity.class, m -> m.cell(cellX, cellY, 3, 2));
+        }
+        scene.idle(5);
+        scene.world().showSection(util.select().fromTo(7, 1, 2, 7, 2, 2), Direction.DOWN);
+        scene.idle(15);
+        scene.overlay().showText(90).attachKeyFrame().pointAt(lens).placeNearTarget()
+                .text("An optics channel linked to a monitor is a camera as well: the land in front of its lens is drawn under the marks");
+        scene.idle(100);
+        LinkMarks marks = marks(scene, Vec3.ZERO);
+        run(scene, () -> marks.tool(ConnectorTool.OPTICS));
+        connect(scene, middle, Pointing.DOWN, () -> marks.monitor(new AABB(4, 2, 6, 7, 4, 7)));
+        connect(scene, lens, Pointing.DOWN, () -> marks.link(LinkType.MODULE, channel, 1));
+        scene.overlay().showText(100).attachKeyFrame().pointAt(lens).placeNearTarget()
+                .text("Link it in the optics and sight mode of the connector: first the monitor, then the channel. It needs no gun and no bearings");
+        scene.idle(110);
+        connect(scene, middle, Pointing.DOWN, marks::clear);
+        scene.overlay().showText(110).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("It sees a cone of 70 degrees and only what is in plain view: behind hills the map stays blank. From a mast or an aircraft it sees more");
+        scene.idle(120);
+        scene.overlay().showText(80).pointAt(middle).placeNearTarget()
+                .text("What was seen stays on the map. Turn the channel or drive on, and the map grows");
+        scene.idle(90);
+        scene.overlay().showControls(middle, Pointing.DOWN, 40).rightClick();
+        scene.overlay().showText(60).pointAt(middle).placeNearTarget()
+                .text("The Map key shows the land and hides it");
+        scene.idle(70);
+
+        scene.overlay().showControls(middle, Pointing.DOWN, 60).rightClick().withItem(Navy.TABLET.toStack());
+        scene.overlay().showText(80).attachKeyFrame().pointAt(middle).placeNearTarget()
+                .text("A tablet is a monitor to carry. Right-click the monitor with it to link it...");
+        scene.idle(90);
+        scene.overlay().showControls(air, Pointing.DOWN, 70).rightClick().withItem(Navy.TABLET.toStack());
+        scene.overlay().showText(100).attachKeyFrame().colored(PonderPalette.GREEN).independent(20)
+                .text("...then right-click anywhere else: the same picture and the same keys in your hands, as long as the vehicle is loaded");
+        scene.idle(110);
+        scene.markAsFinished();
+    }
+
     /** A turret on Synaxis motors, without a sight. */
     static void monitorGuns(SceneBuilder scene, SceneBuildingUtil util) {
         scene.title("monitor_guns", "A monitor in place of a sight");

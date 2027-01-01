@@ -113,6 +113,7 @@ def navy():
     shaped("radar_track", ["NNN", "TPT", "ACA"], {"N": COPPER, "T": TUBE, "P": PRECISION, "A": ARMOR, "C": CASING})
     shaped("radar_warner", ["NRN", "TCT", " I "], {"N": COPPER, "R": REDSTONE, "T": TUBE, "C": CASING, "I": IRON})
     shaped("monitor", ["IGI", "TCT", " R "], {"I": IRON, "G": "#c:glass_panes", "T": TUBE, "C": CASING, "R": REDSTONE})
+    shaped("tablet", ["IGI", "TRT", "ICI"], {"I": IRON, "G": "#c:glass_panes", "T": TUBE, "R": REDSTONE, "C": COPPER})
     shaped("sonar", ["ACA", "NTN", "RNR"], {"A": ARMOR, "C": CASING, "N": "minecraft:note_block", "T": TUBE, "R": REDSTONE})
     shaped("torpedo_tube", ["AAA", "P T", "AAA"], {"A": ARMOR, "P": "create:fluid_pipe", "T": TUBE})
     k = {"W": WARHEAD, "I": IRON, "S": "create:shaft", "P": "create:propeller"}

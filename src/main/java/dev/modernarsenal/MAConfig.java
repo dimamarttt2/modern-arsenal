@@ -28,6 +28,7 @@ public final class MAConfig {
     public static final ModConfigSpec.BooleanValue RADAR_ENABLED;
     public static final ModConfigSpec.DoubleValue RADAR_SEARCH_RANGE;
     public static final ModConfigSpec.DoubleValue RADAR_TRACK_RANGE;
+    public static final ModConfigSpec.DoubleValue MAP_RANGE;
     public static final ModConfigSpec.BooleanValue POWER_ENABLED;
     public static final ModConfigSpec.DoubleValue POWER_CONSUMPTION;
 
@@ -96,6 +97,11 @@ public final class MAConfig {
         RADAR_TRACK_RANGE = server
                 .comment("The same for a tracking radar.")
                 .defineInRange("trackRange", 5000.0, 100.0, 30000.0);
+        server.pop();
+        server.push("monitor");
+        MAP_RANGE = server
+                .comment("How far the optics channels of a monitor draw the land on its map, blocks. Only loaded chunks are seen.")
+                .defineInRange("mapRange", 768.0, 32.0, 4000.0);
         server.pop();
         server.push("power");
         POWER_ENABLED = server

@@ -44,6 +44,7 @@ final class Console {
     private record Dot(double x, double y, int id) {}
 
     private final Scope.Glide glide = new Scope.Glide();
+    final Ground ground;
     /** Keys, and the lines of the list, which have no face of their own. */
     private final List<Button> buttons = new ArrayList<>(), rows = new ArrayList<>();
     private final List<Dot> dots = new ArrayList<>();
@@ -52,6 +53,14 @@ final class Console {
     private int bar, near;
     /** The list of weapons is open instead of the marks, or of the scope where there is no room beside it. */
     private boolean armory;
+
+    Console() {
+        this(new Ground());
+    }
+
+    Console(Ground ground) {
+        this.ground = ground;
+    }
 
     void view(MonitorView now) {
         view = now;
@@ -139,6 +148,12 @@ final class Console {
         int top = bar + 2, r = Math.min(scope, end - top) / 2 - 2;
         if (open && pane == 0) weapons(g, font, 3, top, scope - 6, end, px, py);
         else scope(g, font, scope / 2, (top + end) / 2, r);
+        // without the pane there is room for it only in the corner the scope leaves
+        if (!open && pane == 0 && view.ground().mapped()) {
+            Component map = Component.translatable(KEY + "map");
+            boolean on = view.ground().shown();
+            add(1, bar + 1, font.width(map) + 6, map, on ? TEXT : DIM, on, MonitorAsk.Act.MAP, 0, "map");
+        }
         Touch under = at(px, py);
         for (Button b : buttons) button(g, font, b, b.at(px, py));
         if (px >= 0 && under == null) g.renderOutline((int) px - 1, (int) py - 1, 3, 3, DIM);
@@ -311,6 +326,7 @@ final class Console {
             String name = "filter." + f.name().toLowerCase(Locale.ROOT);
             keys.add(key(name, on ? TEXT : DIM, on, MonitorAsk.Act.FILTER, f.ordinal()));
         }
+        if (all && view.ground().mapped()) keys.add(key("map", view.ground().shown() ? TEXT : DIM, view.ground().shown(), MonitorAsk.Act.MAP, 0));
         if (has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK, MonitorView.Station.SONAR)) {
             boolean friend = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
             keys.add(key("nearest", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
@@ -410,6 +426,10 @@ final class Console {
         glide.frame();
         float heading = glide.to(0, view.heading());
         float range = glide.range(view.range());
+        if (view.ground().shown()) {
+            double[] middle = glide.place(view.ground().x(), view.ground().z(), range);
+            ground.draw(g, cx, cy, r, middle[0], middle[1], heading, range);
+        }
         Scope.ring(g, cx, cy, r, EDGE);
         for (int i = 1; i <= 4; i++) {
             // the rings keep to their distances while the scale changes
@@ -420,7 +440,7 @@ final class Console {
         }
         for (int a = 0; a < 360; a += 30) Scope.line(g, cx, cy, a, r * 0.95f, r, EDGE);
         g.drawCenteredString(font, Component.translatable("screen.modernarsenal.sonar.north"), Scope.x(cx, -heading, r - 8), Scope.y(cy, -heading, r - 8) - 4, DIM);
-        boolean sweeps = false, sees = view.sources().size() == 1 && has(MonitorView.Station.LASER);
+        boolean sweeps = false, sees = view.ground().mapped() && view.ground().shown() || view.sources().size() == 1 && has(MonitorView.Station.LASER);
         for (MonitorView.Source s : view.sources()) {
             sees |= s.on() && s.station() != MonitorView.Station.LASER;
             sweeps |= s.on() && s.station() == MonitorView.Station.SEARCH;

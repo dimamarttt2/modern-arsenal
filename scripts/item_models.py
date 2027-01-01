@@ -560,6 +560,23 @@ def monitor():
     return els
 
 
+def tablet():
+    """A rugged tablet lying on its back: rubber corners, a sunk screen, keys along the near edge, a stub aerial."""
+    els = [box([1, 7, 2.5], [15, 8.4, 13.5], "body"), box([2, 8.4, 3.5], [14, 8.6, 11.3], "optic"),
+           box([1, 8.4, 2.5], [15, 8.9, 3.5], "steel_dk"), box([1, 8.4, 11.3], [15, 8.9, 13.5], "steel_dk"),
+           box([1, 8.4, 3.5], [2, 8.9, 11.3], "steel_dk"), box([14, 8.4, 3.5], [15, 8.9, 11.3], "steel_dk"),
+           box([12.6, 7.2, 0.8], [13.8, 8.4, 2], "rubber"), box([3, 6.6, 4], [13, 7, 12], "rubber")]
+    for x in (0.5, 13.3):
+        els += [box([x, 6.7, z], [x + 2.2, 9.2, z + 2.2], "rubber") for z in (2, 11.8)]
+    els += [box([x, 8.9, 11.9], [x + 1.2, 9.2, 12.9], c) for x, c in ((3.6, "steel"), (5.4, "steel"), (7.2, "steel"), (9, "green"), (10.8, "red"))]
+    # a coast seen from above, the own vehicle and two marks; each layer a little higher, none shares a plane
+    for x0, z0, x1, z1, y, c in ((2.4, 3.9, 6.4, 10.9, 8.64, "tpk_green"), (6.4, 3.9, 8.4, 6.9, 8.64, "tpk_green"), (6.4, 9.4, 7.4, 10.9, 8.64, "tpk_green"),
+                                 (11.6, 7.9, 13.6, 10.9, 8.64, "tpk_green"), (3.4, 4.9, 5.4, 7.9, 8.68, "khaki"),
+                                 (7.7, 7.4, 8.3, 8.4, 8.72, "white"), (10.2, 5, 10.9, 5.7, 8.72, "red"), (11.9, 9, 12.6, 9.7, 8.72, "yellow")):
+        els.append(box([x0, 8.6, z0], [x1, y, z1], c))
+    return els
+
+
 def torpedo_cover():
     return cyl(8, 8, -16.5, -16.3, 4.6, "red")
 
@@ -932,6 +949,14 @@ DISPLAY_BINO = {
     "thirdperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 3, 1], "scale": [0.6, 0.6, 0.6]},
     "firstperson_righthand": {"rotation": [0, 0, 0], "translation": [0, 3, 2], "scale": [0.6, 0.6, 0.6]},
 }
+DISPLAY_TABLET = {
+    "gui": {"rotation": [55, 0, 0], "translation": [0, 1, 0], "scale": [1, 1, 1]},
+    "ground": {"rotation": [0, 0, 0], "translation": [0, 2, 0], "scale": [0.5, 0.5, 0.5]},
+    "fixed": {"rotation": [90, 180, 0], "translation": [0, 0, 0], "scale": [1, 1, 1]},
+    "thirdperson_righthand": {"rotation": [20, 0, 0], "translation": [0, 3, 1], "scale": [0.55, 0.55, 0.55]},
+    "firstperson_righthand": {"rotation": [35, 0, 0], "translation": [0, 3.5, 1], "scale": [0.7, 0.7, 0.7]},
+}
+
 
 def display(scale):
     return {
@@ -950,6 +975,7 @@ MODELS = {
     "item/optics_adjuster": (adjuster, DISPLAY),
     "item/optics_connector": (connector, DISPLAY),
     "item/luacuit_cable": (cable, DISPLAY),
+    "item/tablet": (tablet, DISPLAY_TABLET),
     "item/tool/binoculars": (binoculars, None),
     "item/tool/binoculars_wheel": (binoculars_wheel, None),
     "item/tool/optics_adjuster": (adjuster, None),

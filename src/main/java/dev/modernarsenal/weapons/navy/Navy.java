@@ -3,6 +3,8 @@ package dev.modernarsenal.weapons.navy;
 import dev.modernarsenal.registry.MARegistries;
 import dev.modernarsenal.registry.TabSection;
 import dev.modernarsenal.weapons.navy.client.Monitors;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.SoundType;
@@ -48,21 +50,26 @@ public final class Navy {
             MARegistries.BLOCK_ENTITIES.register("monitor",
                     () -> BlockEntityType.Builder.of(MonitorBlockEntity::new, MONITOR.get()).build(null));
 
+    public static final DeferredItem<TabletItem> TABLET = MARegistries.ITEMS.registerItem("tablet", TabletItem::new, new Item.Properties().stacksTo(1));
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<GlobalPos>> TABLET_LINK =
+            MARegistries.DATA_COMPONENTS.registerComponentType("tablet_link", b -> b.persistent(GlobalPos.CODEC).networkSynchronized(GlobalPos.STREAM_CODEC));
+
     private static DeferredBlock<RadarBlock> radar(String name, RadarBlock.Mode mode) {
         return MARegistries.BLOCKS.registerBlock(name, p -> new RadarBlock(mode, p),
                 BlockBehaviour.Properties.of().strength(3.0F, 6.0F).sound(SoundType.METAL).noOcclusion());
     }
 
     public static void init(IEventBus modBus) {
-        TabSection.NAVY.items.add(SONAR_ITEM);
-        TabSection.NAVY.items.addAll(RADAR_ITEMS);
-        TabSection.NAVY.items.add(MONITOR_ITEM);
+        TabSection.SENSORS.items.addAll(RADAR_ITEMS);
+        TabSection.SENSORS.items.addAll(List.of(SONAR_ITEM, MONITOR_ITEM, TABLET));
         modBus.addListener((RegisterCapabilitiesEvent e) -> {
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, RADAR_BE.get(), (radar, side) -> radar.energy());
             e.registerBlockEntity(Capabilities.EnergyStorage.BLOCK, SONAR_BE.get(), (sonar, side) -> sonar.energy());
         });
         modBus.addListener((RegisterPayloadHandlersEvent e) -> e.registrar("1")
                 .playToClient(MonitorView.TYPE, MonitorView.CODEC, (view, context) -> Monitors.show(view))
+                .playToClient(MonitorTerrain.TYPE, MonitorTerrain.CODEC, (terrain, context) -> Monitors.map(terrain))
+                .playToClient(TabletOpen.TYPE, TabletOpen.CODEC, (open, context) -> Monitors.open(open.monitor()))
                 .playToServer(MonitorAsk.TYPE, MonitorAsk.CODEC, MonitorAsk::handle));
     }
 

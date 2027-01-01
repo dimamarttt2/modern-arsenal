@@ -18,6 +18,7 @@ final class Scope {
         private final Map<Integer, Float> shown = new HashMap<>();
         private long last = System.nanoTime();
         private float step, range;
+        private double[] place;
 
         void frame() {
             long now = System.nanoTime();
@@ -34,6 +35,14 @@ final class Scope {
             double left = range == 0 ? 0 : Math.log(to / range);
             range = Math.abs(left) < 0.004 ? to : (float) (range * Math.exp(left * step));
             return range;
+        }
+
+        /** The middle of the picture on its way to where the vehicle is now; a leap is not followed. */
+        double[] place(double x, double z, double leap) {
+            if (place == null || Math.hypot(x - place[0], z - place[1]) > leap) place = new double[]{x, z};
+            place[0] += (x - place[0]) * step;
+            place[1] += (z - place[1]) * step;
+            return place;
         }
 
         boolean zooms(float to) {

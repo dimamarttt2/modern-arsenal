@@ -375,6 +375,17 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         return eyeLocal(eyeShift(), partialTick);
     }
 
+    public Vec3 eyeInWorld() {
+        SubLevel body = Sable.HELPER.getContaining(level, worldPosition);
+        return body == null ? eyeLocal() : body.logicalPose().transformPosition(eyeLocal());
+    }
+
+    public Vec3 lookInWorld() {
+        SubLevel body = Sable.HELPER.getContaining(level, worldPosition);
+        Vec3 look = new Vec3(forwardLocal());
+        return body == null ? look : body.logicalPose().transformNormal(look);
+    }
+
     /** The camera point with another shift, as the adjuster previews it. */
     public Vec3 eyeLocal(int[] shift, float partialTick) {
         Vector3f forward = view(partialTick).transform(new Vector3f(0, 0, -1));

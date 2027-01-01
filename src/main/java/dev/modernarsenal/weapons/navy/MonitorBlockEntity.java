@@ -22,6 +22,8 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import dev.modernarsenal.MAConfig;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -99,12 +101,14 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     /** {@code at} is null for a direction alone. */
     record Contact(UUID source, Kind kind, Vec3 way, Vec3 at, Vec3 velocity, double depth, double strength, int age) {}
 
-    /** Blocks to the edge of the scope. */
     /** The pauses of a battery a touch goes round, ticks. */
     private static final int[] PAUSES = {0, 5, 10, 20, 40};
+    /** Blocks to the edge of the scope. */
     private static final int[] RANGES = {125, 250, 500, 1000, 2000, 4000, 8000, 16000};
     private static final int USUAL = 3, SONAR = 2, FITTED = -1;
     private static final int PICTURE = 5, FORGET = 200, PULL = 8;
+    /** Rays over the land a tick, while someone looks at the picture and while nobody does; pieces of the map sent at once. */
+    private static final int RAYS = 16, RAYS_UNSEEN = 4, TILES = 64;
     public static final int MOST_LINKS = 16;
     /** What lases from closer than this to another is the same one, seen by two receivers. */
     private static final double SAME_LASER = Math.cos(Math.toRadians(15));
@@ -116,7 +120,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private final Set<BlockPos> sensors = new LinkedHashSet<>();
     private final Set<UUID> friends = new LinkedHashSet<>();
     private int zoom = FITTED, filters = Filter.ALL;
-    private boolean auto;
+    private boolean auto, mapped = true;
     /** Where this block stood when its links were saved. */
     private BlockPos linkedAt;
 
@@ -134,6 +138,9 @@ public final class MonitorBlockEntity extends SightBlockEntity {
     private long chosenSeen;
     private boolean triggerHeld;
     private long triggerUntil = Long.MIN_VALUE;
+    private final Terrain terrain = new Terrain();
+    /** Up to which change of the map each viewer has it. */
+    private final Map<ServerPlayer, Integer> told = new HashMap<>();
 
     public MonitorBlockEntity(BlockPos pos, BlockState state) {
         super(Navy.MONITOR_BE.get(), pos, state);
@@ -224,23 +231,25 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     /** True when the other one had something to give. */
     boolean take(MonitorBlockEntity other) {
-        boolean set = other.zoom != FITTED || other.filters != Filter.ALL || other.auto;
+        boolean set = other.zoom != FITTED || other.filters != Filter.ALL || other.auto || !other.mapped;
         if (!set && other.sensors.isEmpty() && other.stations().isEmpty() && other.friends.isEmpty()) return false;
         other.follow();
         follow();
         sensors.addAll(other.sensors);
         if (!other.stations().isEmpty()) adopt(other);
         friends.addAll(other.friends);
-        if (set && zoom == FITTED && filters == Filter.ALL && !auto) {
+        if (set && zoom == FITTED && filters == Filter.ALL && !auto && mapped) {
             zoom = other.zoom;
             filters = other.filters;
             auto = other.auto;
+            mapped = other.mapped;
         }
         other.sensors.clear();
         other.friends.clear();
         other.zoom = FITTED;
         other.filters = Filter.ALL;
         other.auto = false;
+        other.mapped = true;
         changed();
         return true;
     }
@@ -329,6 +338,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             Order order = new Order(target.at(), target.velocity(), target.tracked(), triggerHeld || level.getGameTime() < triggerUntil);
             channels().forEach(channel -> channel.order(worldPosition, order));
         }
+        survey(level);
         super.serverTick();
         port.tick(level, new MonitorPort(this, port.endpoint()));
     }
@@ -366,7 +376,17 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     Vec3 centre() {
         Sensor base = base();
-        return base == null ? Vec3.atCenterOf(worldPosition) : base.inWorld();
+        if (base != null) return base.inWorld();
+        SubLevel body = Sable.HELPER.getContaining(level, worldPosition);
+        Vec3 at = Vec3.atCenterOf(worldPosition);
+        return body == null ? at : body.logicalPose().transformPosition(at);
+    }
+
+    /** The channels are its cameras, each in its turn: the land in front of their lenses goes on the map. */
+    private void survey(ServerLevel level) {
+        if (!mapped || stations().isEmpty()) return;
+        stations().get((int) (level.getGameTime() % stations().size())).settings(level).ifPresent(channel ->
+                terrain.look(level, channel.eyeInWorld(), channel.lookInWorld(), told.isEmpty() ? RAYS_UNSEEN : RAYS, MAConfig.MAP_RANGE.get()));
     }
 
     double azimuth(Contact c) {
@@ -432,14 +452,33 @@ public final class MonitorBlockEntity extends SightBlockEntity {
 
     private void show(ServerLevel level) {
         MonitorView view = null;
+        told.keySet().retainAll(level.players());
         for (ServerPlayer player : level.players()) {
-            if (!LoaderPacket.near(player, worldPosition)) continue;
+            if (!seenBy(player)) {
+                told.remove(player);
+                continue;
+            }
             if (view == null) {
                 view = view();
                 channels().filter(OpticsModuleBlockEntity::hasLoaders).forEach(OpticsModuleBlockEntity::watchLoader);
             }
             PacketDistributor.sendToPlayer(player, view);
+            told.putIfAbsent(player, 0);
+            MonitorTerrain news = mapped ? terrain.since(worldPosition, told.get(player), TILES) : null;
+            if (news == null) continue;
+            PacketDistributor.sendToPlayer(player, news);
+            told.put(player, news.change());
         }
+    }
+
+    /** To someone with a tablet, who may have been out of sight until now. */
+    void show(ServerPlayer player) {
+        PacketDistributor.sendToPlayer(player, view());
+    }
+
+    /** Whoever is near, and the holders of its tablets. */
+    boolean seenBy(Player player) {
+        return LoaderPacket.near(player, worldPosition) || TabletItem.shows(player, this);
     }
 
     private MonitorView view() {
@@ -455,7 +494,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         if (!receivers.isEmpty()) sources.add(new MonitorView.Source(MonitorView.Station.LASER, true, 0, 0, aligns(), null));
         return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, (int) channels().filter(OpticsModuleBlockEntity::busy).count(), ready(),
                 channels().filter(OpticsModuleBlockEntity::armed).map(OpticsModuleBlockEntity::awaits).filter(Objects::nonNull).findFirst().orElse(null),
-                chosen == null ? 0 : ids.getOrDefault(chosen, 0), arms(), sources, marks);
+                chosen == null ? 0 : ids.getOrDefault(chosen, 0), new MonitorView.Ground(centre.x, centre.z, !stations().isEmpty(), mapped), arms(), sources, marks);
     }
 
     private List<MonitorView.Arms> arms() {
@@ -565,6 +604,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
             case ZOOM -> zoom = arg == 0 ? FITTED : Math.clamp(range() + arg, 0, widest());
             case FILTER -> filters ^= 1 << Math.clamp(arg, 0, Filter.values().length - 1);
             case AUTO -> auto = !auto;
+            case MAP -> mapped = !mapped;
             case CHOOSE -> {
                 UUID source = ids.entrySet().stream().filter(e -> e.getValue() == arg).map(Map.Entry::getKey).findFirst().orElse(null);
                 Contact c = source == null ? null : contacts.get(source);
@@ -670,6 +710,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         tag.putInt("zoom", zoom);
         tag.putInt("filters", filters);
         tag.putBoolean("auto", auto);
+        tag.putBoolean("mapped", mapped);
     }
 
     @Override
@@ -688,6 +729,7 @@ public final class MonitorBlockEntity extends SightBlockEntity {
         zoom = tag.contains("zoom") ? Math.clamp(tag.getInt("zoom"), FITTED, RANGES.length - 1) : FITTED;
         filters = tag.contains("filters") ? tag.getInt("filters") : Filter.ALL;
         auto = tag.getBoolean("auto");
+        mapped = !tag.contains("mapped") || tag.getBoolean("mapped");
     }
 
     /** For a schematic: the positions after placing. */

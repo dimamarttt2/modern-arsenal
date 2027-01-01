@@ -48,7 +48,7 @@ public final class AtgmLaunchers {
 
     public static void init(IEventBus modBus) {
         Fits.register((level, pos, stack) -> level.getBlockEntity(pos) instanceof AtgmLauncherBlockEntity launcher ? launcher.accepts(stack) : null);
-        TUBE_ITEMS.forEach(tube -> (tube.getId().getPath().startsWith("atgm") ? TabSection.ATGM : TabSection.NAVY).items.add(tube));
+        TabSection.ATGM.items.addAll(TUBE_ITEMS);
         modBus.addListener((RegisterCapabilitiesEvent event) ->
                 event.registerBlockEntity(Capabilities.ItemHandler.BLOCK, LAUNCHER_BE.get(), (be, side) -> be.items));
     }

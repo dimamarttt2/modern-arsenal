@@ -35,6 +35,7 @@ public final class PonderScenes implements PonderPlugin {
         if (ModList.get().isLoaded("createbigcannons")) channels.addStoryBoard("optics_channel/aiming", OpticsChannelScenes::aiming);
         channels.addStoryBoard("optics_channel/several", OpticsChannelScenes::several);
         channels.addStoryBoard("optics_channel/wires", OpticsChannelScenes::wires);
+        channels.addStoryBoard("navy/monitor", NavyScenes::monitorMap);
         helper.forComponents(OffsetFeature.ADJUSTER.getId()).addStoryBoard("optics_adjuster", ToolScenes::adjuster);
         MultiSceneBuilder connector = helper.forComponents(OpticsRegistries.OPTICS_CONNECTOR.getId())
                 .addStoryBoard("optics_connector/linking", ToolScenes::linking)
@@ -62,6 +63,7 @@ public final class PonderScenes implements PonderPlugin {
             connector.addStoryBoard("navy/monitor_guns", NavyScenes::monitorGuns);
             helper.forComponents(Navy.MONITOR.getId(), Navy.RADAR_TRACK.getId(), ModernArsenal.id("torpedo_tube")).addStoryBoard("navy/monitor_guns", NavyScenes::monitorGuns);
         }
+        helper.forComponents(Navy.TABLET.getId(), Navy.MONITOR.getId()).addStoryBoard("navy/monitor", NavyScenes::monitorMap);
         helper.forComponents(Navy.RADAR_SEARCH.getId()).addStoryBoard("navy/radar_search", NavyScenes::searchRadar);
         helper.forComponents(Navy.RADAR_TRACK.getId()).addStoryBoard("navy/radar_track", NavyScenes::trackRadar);
         helper.forComponents(Navy.RADAR_WARNER.getId()).addStoryBoard("navy/radar_warner", NavyScenes::warner);

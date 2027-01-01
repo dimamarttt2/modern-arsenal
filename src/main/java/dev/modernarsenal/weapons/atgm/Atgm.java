@@ -116,7 +116,7 @@ public final class Atgm {
     public static void init(IEventBus modBus) {
         ENTITIES.register(modBus);
         ROUNDS.forEach(TabSection.ATGM.items::add);
-        TabSection.NAVY.items.addAll(List.of(STRAIGHT_TORPEDO, ACOUSTIC_TORPEDO));
+        TabSection.ATGM.items.addAll(List.of(STRAIGHT_TORPEDO, ACOUSTIC_TORPEDO));
         EraShots.ownHook(AtgmMissile.class);
         EraShots.ownHook(Torpedo.class);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent e) -> e.addListener(new Types()));

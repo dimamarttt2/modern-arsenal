@@ -11,13 +11,15 @@ final class MonitorScreen extends Screen {
 
     private static final int EDGE = 0xFF35685A, MOST_HIGH = 300, PANE = 170, HINT = 180, AGAIN = 4;
 
-    private final Console console = new Console();
+    private final Console console;
     private int wide, high, left, top;
     private int firing = -1;
 
-    MonitorScreen(MonitorView view) {
+    /** Of the same land as the glass: the window only lays the picture out anew. */
+    MonitorScreen(Console glass) {
         super(Component.translatable("block.modernarsenal.monitor"));
-        console.view(view);
+        console = new Console(glass.ground);
+        console.view(glass.view());
     }
 
     void update(MonitorView view) {
@@ -71,9 +73,14 @@ final class MonitorScreen extends Screen {
         return super.mouseReleased(mouseX, mouseY, button);
     }
 
-    /** The trigger stays pulled while its key is held. */
+    /** The trigger stays pulled while its key is held; a monitor that is silent is gone or out of reach. */
     @Override
     public void tick() {
+        if (!Monitors.heard(console.view().pos())) {
+            onClose();
+            minecraft.player.displayClientMessage(Component.translatable("item.modernarsenal.tablet.lost"), true);
+            return;
+        }
         if (firing >= 0 && ++firing % AGAIN == 0) console.send(new Console.Touch(MonitorAsk.Act.FIRE, 0, "fire"));
     }
 

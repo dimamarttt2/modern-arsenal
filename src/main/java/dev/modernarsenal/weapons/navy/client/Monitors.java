@@ -20,13 +20,17 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.InputEvent;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.material.MapColor;
 import net.neoforged.bus.api.EventPriority;
 import org.lwjgl.glfw.GLFW;
 import dev.modernarsenal.weapons.navy.MonitorBlock;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Kind;
+import dev.modernarsenal.weapons.navy.MonitorTerrain;
 import dev.modernarsenal.weapons.navy.MonitorView;
+import dev.modernarsenal.weapons.navy.Navy;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -51,6 +55,7 @@ import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL30C;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -140,11 +145,30 @@ public final class Monitors {
         if (Minecraft.getInstance().screen instanceof MonitorScreen screen) screen.update(view);
     }
 
+    public static void map(MonitorTerrain terrain) {
+        Shown shown = SHOWN.get(terrain.pos());
+        if (shown != null) shown.console.ground.take(terrain.tiles());
+    }
+
+    /** The window of a tablet. */
+    public static void open(BlockPos monitor) {
+        Shown shown = SHOWN.get(monitor);
+        if (shown != null) Minecraft.getInstance().setScreen(new MonitorScreen(shown.console));
+    }
+
+    static boolean heard(BlockPos monitor) {
+        return SHOWN.containsKey(monitor);
+    }
+
     /** The picture of a monitor's screen, null while nothing comes from the server. */
     static ResourceLocation texture(MonitorBlockEntity monitor) {
         BlockPos main = SAMPLE;
         if (monitor.getLevel() instanceof ClientLevel) main = monitor.mainPos();
-        else show(sample());
+        else {
+            boolean first = !SHOWN.containsKey(SAMPLE);
+            show(sample());
+            if (first) map(sampleLand());
+        }
         Shown shown = SHOWN.get(main);
         if (shown == null) return null;
         shown.wide = monitor.wide();
@@ -155,7 +179,7 @@ public final class Monitors {
 
     /** For Ponder: an aircraft the guns are laid on, a ship, a submarine a ping has found and a strange radar. */
     private static MonitorView sample() {
-        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 0, 1, null, 1, List.of(new MonitorView.Arms(0, SAMPLE, "1", true, false, false, false, 0,
+        return new MonitorView(SAMPLE, 40, 1000, true, MonitorBlockEntity.Filter.ALL, false, 0, 1, null, 1, new MonitorView.Ground(0, 0, true, true), List.of(new MonitorView.Arms(0, SAMPLE, "1", true, false, false, false, 0,
                 List.of(new MonitorView.Weapon("", "block.modernarsenal.atgm_tube_spike_er", 1, true, MonitorView.Role.OTHER, Readiness.READY)))), List.of(
                 new MonitorView.Source(MonitorView.Station.SEARCH, true, 0, 0, false, null), new MonitorView.Source(MonitorView.Station.TRACK, true, 0, 0, false, null),
                 new MonitorView.Source(MonitorView.Station.SONAR, true, 0, 0, false, null)), List.of(
@@ -163,6 +187,28 @@ public final class Monitors {
                 new MonitorView.Mark(2, Kind.SHIP, false, -48, 610, 0, 9, -1, 1, 0),
                 new MonitorView.Mark(3, Kind.SUBMARINE, false, 130, 260, 0, -1, 14, 1, 0),
                 new MonitorView.Mark(4, Kind.SEARCH, false, -110, -1, 0, -1, -1, 0.6f, 0)));
+    }
+
+    /** A coast with hills, a cell for eight blocks. */
+    private static MonitorTerrain sampleLand() {
+        int side = 1 << MonitorTerrain.SIDE, reach = 1200 >> MonitorTerrain.CELL + MonitorTerrain.SIDE;
+        List<MonitorTerrain.Tile> tiles = new ArrayList<>();
+        for (int x = -reach; x < reach; x++) for (int z = -reach; z < reach; z++) {
+            byte[] colours = new byte[side * side];
+            for (int i = 0; i < colours.length; i++) {
+                double a = (x * side + (i & side - 1 & ~3)) / 90.0, b = (z * side + (i >> MonitorTerrain.SIDE & ~3)) / 90.0;
+                double rise = height(a, b), slope = rise - height(a, b - 0.05);
+                MapColor colour = rise < 0 ? MapColor.WATER : rise < 0.12 ? MapColor.SAND : rise < 0.9 ? MapColor.GRASS : rise < 1.5 ? MapColor.PLANT : MapColor.STONE;
+                double lit = rise < 0 ? rise + 0.5 : slope * 20;
+                colours[i] = colour.getPackedId(lit > 0.3 ? MapColor.Brightness.HIGH : lit < -0.3 ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL);
+            }
+            tiles.add(new MonitorTerrain.Tile(ChunkPos.asLong(x, z), colours));
+        }
+        return new MonitorTerrain(SAMPLE, 0, tiles);
+    }
+
+    private static double height(double x, double z) {
+        return Math.sin(x * 0.9 + 0.6 * Math.sin(z)) + 0.7 * Math.sin(z * 1.1 - x * 0.4) + 0.25 * Math.sin(x * 3.1 + z * 2.3) + 0.3;
     }
 
     // --- touching ---
@@ -179,7 +225,7 @@ public final class Monitors {
     private static Look look() {
         Minecraft mc = Minecraft.getInstance();
         if (SHOWN.isEmpty() || mc.level == null || mc.player == null || mc.screen != null || SightSession.active()
-                || !OpticsConnectorItem.held(mc.player).isEmpty()) return null;
+                || !OpticsConnectorItem.held(mc.player).isEmpty() || mc.player.getMainHandItem().is(Navy.TABLET.get())) return null;
         // the glass itself is looked for: of a tilted screen it reaches out of the cells the game's own pick tries
         Look best = null;
         for (Map.Entry<BlockPos, Shown> entry : SHOWN.entrySet()) {
@@ -210,7 +256,7 @@ public final class Monitors {
         if (touch == null) return false;
         held = true;
         if (!look.shown.console.turn(touch)) {
-            if (touch.act() == null) Minecraft.getInstance().setScreen(new MonitorScreen(look.shown.console.view()));
+            if (touch.act() == null) Minecraft.getInstance().setScreen(new MonitorScreen(look.shown.console));
             else look.shown.console.send(touch);
         }
         if (touch.act() == MonitorAsk.Act.FIRE) firing = look.shown;
@@ -303,6 +349,7 @@ public final class Monitors {
             if (mc.level != null && now - shown.said <= SILENT) return false;
             if (shown.drawn != 0) mc.getTextureManager().release(shown.id);
             shown.glass.close();
+            shown.console.ground.close();
             return true;
         });
         Look look = look();

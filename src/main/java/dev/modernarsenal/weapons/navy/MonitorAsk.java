@@ -17,9 +17,10 @@ public record MonitorAsk(BlockPos pos, Act act, int arg) implements CustomPacket
      * {@code PINGING} makes the sonar in this place ping by itself or stop; {@code FIRE} pulls
      * the trigger of the guns for a moment; {@code WEAPON} chooses one, or takes it into the battery and out of it;
      * {@code BATTERY} and {@code ARM} switch those of the channel in this place, {@code INTERVAL} takes its next
-     * pause between the guns of the battery; {@code ROUND} has its arms load one of the kind of this number, 0 calls them off.
+     * pause between the guns of the battery; {@code ROUND} has its arms load one of the kind of this number, 0 calls them off;
+     * {@code MAP} shows the land or not.
      */
-    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM, INTERVAL, ROUND }
+    public enum Act { ZOOM, CHOOSE, STATION, FILTER, AUTO, FRIEND, PINGING, FIRE, WEAPON, BATTERY, ARM, INTERVAL, ROUND, MAP }
 
     /** The argument of {@link Act#WEAPON} and {@link Act#ROUND}: the channel's place times this, and the weapon's or the round's. */
     public static final int WEAPONS = 64;
@@ -30,8 +31,8 @@ public record MonitorAsk(BlockPos pos, Act act, int arg) implements CustomPacket
             buf -> new MonitorAsk(buf.readBlockPos(), buf.readEnum(Act.class), buf.readVarInt()));
 
     static void handle(MonitorAsk ask, IPayloadContext context) {
-        if (LoaderPacket.near(context.player(), ask.pos)
-                && context.player().level().getBlockEntity(ask.pos) instanceof MonitorBlockEntity monitor) monitor.main().act(ask.act, ask.arg);
+        if (context.player().level().isLoaded(ask.pos) && context.player().level().getBlockEntity(ask.pos) instanceof MonitorBlockEntity monitor
+                && monitor.main().seenBy(context.player())) monitor.main().act(ask.act, ask.arg);
     }
 
     @Override

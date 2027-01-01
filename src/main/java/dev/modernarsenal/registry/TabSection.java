@@ -12,7 +12,7 @@ import java.util.function.Supplier;
 /** Sections of the creative tab, in the order shown; each has its own animated banner strip. */
 public enum TabSection {
 
-    OPTICS, MACHINE_GUNS, ATGM, NAVY, ARMOR, VEHICLE;
+    OPTICS, SENSORS, MACHINE_GUNS, ATGM, ARMOR, VEHICLE;
 
     /** Modules append their items here during init; the tab reads the lists when it is built. */
     public final List<Supplier<? extends ItemLike>> items = new ArrayList<>();

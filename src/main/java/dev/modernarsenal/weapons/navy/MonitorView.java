@@ -13,10 +13,13 @@ import java.util.List;
 
 /** What a monitor shows; {@code busy} is how many of its channels
  * someone else aims with, {@code ready} how many weapons can fire at the {@code chosen} mark, {@code awaits} what the first of the others waits for, null for nothing. */
-public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int busy, int ready, @Nullable Readiness awaits, int chosen,
+public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int busy, int ready, @Nullable Readiness awaits, int chosen, Ground ground,
                           List<Arms> arms, List<Source> sources, List<Mark> marks) implements CustomPacketPayload {
 
     static final int MOST = 32;
+
+    /** Where the middle of the picture is in the world; {@code mapped}: there are channels to draw the land, {@code shown}: it is asked for. */
+    public record Ground(double x, double z, boolean mapped, boolean shown) {}
 
     /** A channel in its place on the list; {@code armed}: it fires; {@code several}: there is something to make a battery of; {@code interval} in ticks between
      * the guns of that battery, 0 for all at once. The client has what its arms load at {@code module}. */
@@ -51,6 +54,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
         buf.writeBlockPos(view.pos).writeFloat(view.heading).writeFloat(view.range).writeBoolean(view.fitted);
         buf.writeByte(view.filters).writeBoolean(view.auto);
         buf.writeVarInt(view.busy).writeVarInt(view.ready).writeVarInt(said(view.awaits)).writeVarInt(view.chosen);
+        buf.writeDouble(view.ground.x).writeDouble(view.ground.z).writeBoolean(view.ground.mapped).writeBoolean(view.ground.shown);
         buf.writeCollection(view.arms, (b, a) -> {
             b.writeVarInt(a.channel).writeBlockPos(a.module).writeUtf(a.title).writeBoolean(a.armed).writeBoolean(a.battery).writeBoolean(a.several).writeBoolean(a.busy).writeVarInt(a.interval);
             b.writeCollection(a.weapons, (c, w) -> c.writeUtf(w.name).writeUtf(w.block).writeVarInt(w.rounds).writeVarInt(said(w.state)).writeBoolean(w.fires).writeEnum(w.role));
@@ -61,7 +65,8 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
             b.writeFloat(m.height).writeFloat(m.speed).writeFloat(m.depth).writeFloat(m.strength);
         });
     }, buf -> new MonitorView(buf.readBlockPos(), buf.readFloat(), buf.readFloat(), buf.readBoolean(), buf.readByte(), buf.readBoolean(),
-            buf.readVarInt(), buf.readVarInt(), waits(buf.readVarInt()), buf.readVarInt(), buf.readList(b ->
+            buf.readVarInt(), buf.readVarInt(), waits(buf.readVarInt()), buf.readVarInt(),
+            new Ground(buf.readDouble(), buf.readDouble(), buf.readBoolean(), buf.readBoolean()), buf.readList(b ->
                 new Arms(b.readVarInt(), b.readBlockPos(), b.readUtf(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readBoolean(), b.readVarInt(), b.readList(c -> {
                     String name = c.readUtf(), block = c.readUtf();
                     int rounds = c.readVarInt();
