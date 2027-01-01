@@ -210,7 +210,7 @@ public final class TurretDrive {
         for (SightBlockEntity.Station station : sight.stations()) {
             station.dropUnlinked(level);
             OpticsModuleBlockEntity module = station.settings(level).orElse(null);
-            if (module != null && looked != null && (module == looked || looked.sameGroup(module))) {
+            if (module != null && looked != null && (module == looked || sight.together(looked, module))) {
                 if (module == looked) active.addFirst(station);
                 else active.add(station);
                 continue;
@@ -377,38 +377,11 @@ public final class TurretDrive {
         if (barrel.lengthSqr() < 1.0e-12 || target.lengthSqr() < 1.0e-12) return Double.NaN;
         Scripted s = SCRIPTED.computeIfAbsent(key, k -> new Scripted());
         s.lastCall = level.getGameTime();
-        return turn(level, key.pos(), s.st, barrel, target);
-    }
-
-    /**
-     * As {@link #scriptLay} for a block that keeps the bearing's state itself and saves it. A sight station and a
-     * script outrank it: NaN then, and the state waits.
-     */
-    public static double lay(ServerLevel level, BlockPos bearing, State st, Vec3 barrel, Vec3 target) {
-        return taken(level, bearing) || barrel.lengthSqr() < 1.0e-12 || target.lengthSqr() < 1.0e-12 ? Double.NaN
-                : turn(level, bearing, st, barrel, target);
-    }
-
-    /** Lets go of a bearing laid with {@link #lay}, what was learned of it kept; false while a sight or a script has it. */
-    public static boolean giveBack(ServerLevel level, State st) {
-        if (st.saved == null || st.bearing == null) return true;
-        if (taken(level, st.bearing)) return false;
-        motor(level, st.bearing, st).ifPresent(motor -> release(motor, st));
-        return true;
-    }
-
-    private static boolean taken(ServerLevel level, BlockPos bearing) {
-        Key key = new Key(level.dimension(), bearing.immutable());
-        Long station = STATION_DRIVEN.get(key);
-        return station != null && level.getGameTime() - station <= 1L || SCRIPTED.containsKey(key);
-    }
-
-    private static double turn(ServerLevel level, BlockPos bearing, State st, Vec3 barrel, Vec3 target) {
-        Optional<AbstractDynamicMotorBlockEntity> motor = motor(level, bearing, st);
+        Optional<AbstractDynamicMotorBlockEntity> motor = motor(level, key.pos(), s.st);
         if (motor.isEmpty()) return Double.NaN;
-        Vector3f axis = toWorld(level, bearing, direction(motor.get().renderAxis()));
+        Vector3f axis = toWorld(level, key.pos(), direction(motor.get().renderAxis()));
         LinkType type = Math.abs(axis.y) < 0.7f ? LinkType.GUN_BEARING : LinkType.TURRET_BEARING;
-        return lay(level, new Source(null, bearing, 0L), type, st, motor.get(), true, true,
+        return lay(level, new Source(null, key.pos(), 0L), type, s.st, motor.get(), true, true,
                 type == LinkType.TURRET_BEARING ? OpticsModuleBlockEntity.DEFAULT_YAW_RATE
                         : OpticsModuleBlockEntity.DEFAULT_PITCH_RATE,
                 new Vector3f((float) barrel.x, (float) barrel.y, (float) barrel.z).normalize(),

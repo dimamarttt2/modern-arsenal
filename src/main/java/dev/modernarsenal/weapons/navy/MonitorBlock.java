@@ -7,7 +7,12 @@ import dev.modernarsenal.weapons.navy.client.Monitors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import dev.modernarsenal.optics.OpticsRegistries;
+import dev.modernarsenal.optics.net.ManagerPacket;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.Level;
@@ -77,10 +82,20 @@ public class MonitorBlock extends OffsetBlock {
     }
 
     @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        return stack.is(OpticsRegistries.OPTICS_CONNECTOR.get()) ? ItemInteractionResult.SKIP_DEFAULT_BLOCK_INTERACTION
+                : ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+    }
+
+    @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
         if (level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) {
             if (player.isShiftKeyDown()) {
-                if (player instanceof ServerPlayer server) SettingsPacket.open(server, monitor.main().getBlockPos());
+                MonitorBlockEntity main = monitor.main();
+                if (player instanceof ServerPlayer server) {
+                    if (main.stations().isEmpty()) SettingsPacket.open(server, main.getBlockPos());
+                    else ManagerPacket.send(server, main, true);
+                }
             } else if (level.isClientSide) Monitors.touch(monitor);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

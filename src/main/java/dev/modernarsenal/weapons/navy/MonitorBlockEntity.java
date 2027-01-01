@@ -1,13 +1,11 @@
 package dev.modernarsenal.weapons.navy;
 
-import com.verr1.synaxis.foundation.ui.SynaxisUiText;
-import com.verr1.synaxis.foundation.ui.UiSchema;
 import dev.modernarsenal.offset.OffsetBlock;
-import dev.modernarsenal.offset.OffsetBlockEntity;
 import dev.modernarsenal.optics.block.LinkRemap;
 import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
+import dev.modernarsenal.optics.block.SightBlockEntity;
 import dev.modernarsenal.optics.bus.PortRegistration;
-import dev.modernarsenal.optics.fcs.Guidance;
+import dev.modernarsenal.optics.net.GazePacket;
 import dev.modernarsenal.optics.net.LoaderPacket;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import dev.ryanhcode.sable.Sable;
@@ -30,21 +28,22 @@ import java.util.Arrays;
 import java.util.Collection;
 import java.util.Comparator;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
 /**
  * One picture of everything the stations of a vehicle see. Monitors side by side are one screen: its lower left block
- * is the main one and does all the work. It shows what the linked stations see; the target chosen on it is what the
- * linked optics channels are laid on, and guns without a channel.
+ * is the main one and does all the work. It shows what the linked stations see, and it is a sight: channels are linked to it
+ * with their bearings and weapons as to one, and the target chosen on it is the point they are laid on. A channel
+ * that has a sight of its own can be linked besides, and follows the target while nobody looks through it.
  */
-public final class MonitorBlockEntity extends OffsetBlockEntity {
+public final class MonitorBlockEntity extends SightBlockEntity {
 
     /** What a mark is, in the order of danger. */
     public enum Kind {
@@ -98,9 +97,9 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     private final PortRegistration port = new PortRegistration();
 
     // kept by the main block
-    private final Set<BlockPos> stations = new LinkedHashSet<>(), guns = new LinkedHashSet<>();
-    /** Guns it lays itself, by weapon. */
-    private final Map<BlockPos, RadarGun> arms = new LinkedHashMap<>();
+    private final Set<BlockPos> sensors = new LinkedHashSet<>();
+    /** Channels of other sights. */
+    private final Set<BlockPos> guns = new LinkedHashSet<>();
     private final Set<UUID> friends = new LinkedHashSet<>();
     private int zoom = FITTED, filters = Filter.ALL;
     private boolean auto;
@@ -113,13 +112,15 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     private int poseSeen;
 
     private final Map<UUID, Integer> ids = new HashMap<>();
-    private List<Station> shown = List.of();
+    private List<Sensor> shown = List.of();
     private Map<UUID, Contact> contacts = new LinkedHashMap<>();
     private int counter, fitted = USUAL;
     private UUID chosen;
     private long chosenSeen;
     private boolean laying;
     private boolean triggerHeld;
+    /** What its own channels do this tick, null without a target. */
+    private Order order;
     private long triggerUntil = Long.MIN_VALUE;
 
     public MonitorBlockEntity(BlockPos pos, BlockState state) {
@@ -129,12 +130,6 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     @Override
     protected String defaultDeviceName() {
         return "Monitor";
-    }
-
-    @Override
-    protected void defineUi(UiSchema.Builder ui) {
-        addDeviceNameUi(ui.page("settings", SynaxisUiText.text("common.page.settings"))
-                .group("identity", SynaxisUiText.text("common.group.identity")));
     }
 
     // --- the screen ---
@@ -216,25 +211,20 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     /** True when the other one had something to give. */
     boolean take(MonitorBlockEntity other) {
         boolean set = other.zoom != FITTED || other.filters != Filter.ALL || other.auto;
-        if (!set && other.stations.isEmpty() && other.guns.isEmpty() && other.arms.isEmpty() && other.friends.isEmpty()) return false;
+        if (!set && other.sensors.isEmpty() && other.guns.isEmpty() && other.stations().isEmpty() && other.friends.isEmpty()) return false;
         other.follow();
         follow();
-        stations.addAll(other.stations);
+        sensors.addAll(other.sensors);
         guns.addAll(other.guns);
-        for (RadarGun gun : other.arms.values()) {
-            RadarGun own = arms.computeIfAbsent(gun.weapon(), pos -> new RadarGun(pos, this::setChanged));
-            own.bearings().addAll(gun.bearings());
-        }
-        other.releaseArms();
+        if (!other.stations().isEmpty()) adopt(other);
         friends.addAll(other.friends);
         if (set && zoom == FITTED && filters == Filter.ALL && !auto) {
             zoom = other.zoom;
             filters = other.filters;
             auto = other.auto;
         }
-        other.stations.clear();
+        other.sensors.clear();
         other.guns.clear();
-        other.arms.clear();
         other.friends.clear();
         other.zoom = FITTED;
         other.filters = Filter.ALL;
@@ -255,15 +245,10 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         }
     }
 
-    private void changed() {
-        setChanged();
-        if (level instanceof ServerLevel) sendData();
-    }
-
     // --- links ---
 
-    public Collection<BlockPos> stations() {
-        return stations;
+    public Collection<BlockPos> sensors() {
+        return sensors;
     }
 
     public Collection<BlockPos> guns() {
@@ -271,8 +256,8 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     }
 
     /** True when it is linked now, false when it was and is not. */
-    public boolean toggleStation(BlockPos pos) {
-        return toggle(stations, pos);
+    public boolean toggleSensor(BlockPos pos) {
+        return toggle(sensors, pos);
     }
 
     public boolean toggleGun(BlockPos pos) {
@@ -286,56 +271,17 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         return linked;
     }
 
-    public Collection<BlockPos> arms() {
-        return arms.keySet();
-    }
-
-    public Collection<BlockPos> bearings(BlockPos weapon) {
-        RadarGun gun = arms.get(weapon);
-        return gun == null ? List.of() : gun.bearings();
-    }
-
-    /** Links a weapon to be laid without a channel, or unlinks it; true when it is linked now. */
-    public boolean toggleArm(BlockPos weapon) {
-        RadarGun gun = arms.remove(weapon);
-        if (gun != null) gun.release((ServerLevel) level, operator());
-        else if (arms.size() < MOST_LINKS) arms.put(weapon.immutable(), new RadarGun(weapon, this::setChanged));
-        changed();
-        return arms.containsKey(weapon);
-    }
-
-    /** True when the bearing turns the weapon now. */
-    public boolean toggleBearing(BlockPos weapon, BlockPos bearing) {
-        boolean linked = arms.get(weapon).toggle((ServerLevel) level, bearing);
-        changed();
-        return linked;
-    }
-
-    /** Whether the weapon turns without bearings. */
-    public boolean selfLaid(BlockPos weapon) {
-        return arms.get(weapon).selfLaid(level);
-    }
-
-    public static boolean isWeapon(ServerLevel level, BlockPos pos) {
-        return RadarGun.accepts(level, pos);
-    }
-
-    private void releaseArms() {
-        if (level instanceof ServerLevel server) arms.values().forEach(gun -> gun.release(server, operator()));
-    }
-
-    /** Who holds the machine guns it lays. */
+    /** Who holds the machine guns of its channels. */
     private UUID operator() {
         return new UUID(0x6d6f6e69746f72L, worldPosition.asLong());
     }
 
-    public void clearLinks() {
+    @Override
+    public void clear() {
         release();
-        releaseArms();
-        stations.clear();
+        sensors.clear();
         guns.clear();
-        arms.clear();
-        changed();
+        super.clear();
     }
 
     /** A vehicle put together or taken apart carries its blocks elsewhere: links to those carried along go with the monitor. */
@@ -344,14 +290,10 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         linkedAt = worldPosition;
         if (from == null || from.equals(worldPosition)) return;
         BlockPos way = worldPosition.subtract(from);
-        carry(stations, way, Station.class);
+        carry(sensors, way, Sensor.class);
         carry(guns, way, OpticsModuleBlockEntity.class);
-        List<RadarGun> carried = List.copyOf(arms.values());
-        arms.clear();
-        for (RadarGun gun : carried) {
-            gun.carry(pos -> level.getBlockEntity(pos.offset(way)) != null ? pos.offset(way) : pos);
-            arms.put(gun.weapon(), gun);
-        }
+        carryLinks(pos -> level.getBlockEntity(pos.offset(way)) != null
+                || level.getBlockState(pos).isAir() && !level.getBlockState(pos.offset(way)).isAir() ? pos.offset(way) : pos);
         changed();
     }
 
@@ -362,16 +304,14 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     }
 
     /** The linked ones that are there. */
-    private List<Station> find(ServerLevel level) {
-        follow();
-        if (stations.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof Station))
-                | guns.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity))
-                | arms.values().removeIf(gun -> !gun.prune(level))) changed();
-        return stations.stream().filter(level::isLoaded).map(pos -> level.getBlockEntity(pos) instanceof Station s ? s : null)
+    private List<Sensor> find(ServerLevel level) {
+        if (sensors.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof Sensor))
+                | guns.removeIf(pos -> level.isLoaded(pos) && !(level.getBlockEntity(pos) instanceof OpticsModuleBlockEntity))) changed();
+        return sensors.stream().filter(level::isLoaded).map(pos -> level.getBlockEntity(pos) instanceof Sensor s ? s : null)
                 .filter(Objects::nonNull).toList();
     }
 
-    List<Station> shown() {
+    List<Sensor> shown() {
         return shown;
     }
 
@@ -379,7 +319,6 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
 
     @Override
     protected void serverTick() {
-        super.serverTick();
         ServerLevel level = (ServerLevel) this.level;
         int pose = pose();
         if (unsettled || pose != poseSeen) {
@@ -388,10 +327,10 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
             MonitorPanel.refresh(level, this);
         }
         if (!first()) {
-            layArms(level);
             port.remove(level);
             return;
         }
+        follow();
         if ((level.getGameTime() + worldPosition.asLong()) % PICTURE == 0) {
             shown = find(level);
             gather(level.getGameTime());
@@ -399,9 +338,15 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
             lay();
             show(level);
         }
-        layArms(level);
+        Sensor.Fix target = stations().isEmpty() || looking(level.getGameTime()) ? null : aimed();
+        order = target == null ? null : new Order(target.at(), target.velocity(), target.tracked(), triggerHeld || level.getGameTime() < triggerUntil);
+        super.serverTick();
         port.tick(level, new MonitorPort(this, port.endpoint()));
     }
+
+    /** It has a port of its own; the channels have theirs. */
+    @Override
+    protected void tickPort(ServerLevel level) {}
 
     private int pose() {
         Quaternionf turn = turn();
@@ -416,32 +361,32 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     }
 
     /** What directions and distances are counted from: a station that keeps to the hull, not one on a turret. */
-    private Station base() {
+    private Sensor base() {
         return shown.stream().filter(s -> !(s instanceof RadarBlockEntity radar && radar.tracks())).findFirst()
                 .orElse(shown.isEmpty() ? null : shown.getFirst());
     }
 
     /** Where the bow is on the picture, degrees clockwise from north; without a station, where its viewer looks. */
     double heading() {
-        Station base = base();
+        Sensor base = base();
         if (base != null) return base.heading();
         SubLevel body = Sable.HELPER.getContaining(level, worldPosition);
         Vec3 way = Vec3.atLowerCornerOf(facing().getNormal());
-        return Station.bearing(body == null ? way : body.logicalPose().transformNormal(way));
+        return Sensor.bearing(body == null ? way : body.logicalPose().transformNormal(way));
     }
 
     Vec3 centre() {
-        Station base = base();
+        Sensor base = base();
         return base == null ? Vec3.atCenterOf(worldPosition) : base.inWorld();
     }
 
     double azimuth(Contact c) {
-        return Math.IEEEremainder(Station.bearing(c.at == null ? c.way : c.at.subtract(centre())) - heading(), 360);
+        return Math.IEEEremainder(Sensor.bearing(c.at == null ? c.way : c.at.subtract(centre())) - heading(), 360);
     }
 
     /** One without a key here hides nothing. */
     private int filters() {
-        List<MonitorView.Station> sorts = shown.stream().map(Station::sort).toList();
+        List<MonitorView.Station> sorts = shown.stream().map(Sensor::sort).toList();
         int on = filters;
         for (Filter f : Filter.values()) if (!f.useful(sorts)) on |= 1 << f.ordinal();
         return on;
@@ -491,7 +436,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
                         c.at == null ? -1 : (float) c.at.distanceTo(centre), c.velocity == null ? 0 : (float) (c.at.y - centre.y),
                         c.velocity == null ? -1 : (float) c.velocity.length(), (float) c.depth, (float) c.strength, c.age)).toList();
         List<MonitorView.Source> sources = shown.stream().map(s -> s.source(heading)).toList();
-        return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, guns.size() + arms.size(), arms.size(), ready(),
+        return new MonitorView(worldPosition, (float) heading, RANGES[range()], zoom == FITTED, filters, auto, guns.size() + stations().size(), stations().size(), ready(),
                 chosen == null ? 0 : ids.getOrDefault(chosen, 0), sources, marks);
     }
 
@@ -527,7 +472,7 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     private void pick(UUID source) {
         chosen = source;
         chosenSeen = level.getGameTime();
-        for (Station s : shown) if (s instanceof RadarBlockEntity radar) radar.choose(source);
+        for (Sensor s : shown) if (s instanceof RadarBlockEntity radar) radar.choose(source);
     }
 
     /** Lays the linked channels on the target; one somebody looks through is theirs. */
@@ -545,33 +490,57 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
         }
     }
 
-    /** Every tick, for the lead: the guns without a channel. */
-    private void layArms(ServerLevel level) {
-        if (arms.isEmpty()) return;
-        RadarGun.Target target = aimed();
-        boolean trigger = triggerHeld || level.getGameTime() < triggerUntil;
-        Set<BlockPos> driven = new HashSet<>();
-        if (target != null && arms.values().stream().anyMatch(gun -> gun.launches(level))) {
-            Guidance.publishTarget(level, worldPosition, target.at(), target.velocity().scale(1 / 20.0));
-        }
-        for (RadarGun gun : arms.values()) gun.tick(level, worldPosition, operator(), target, trigger, driven);
+    // --- as a sight ---
+
+    @Override
+    public Order order(BlockPos module) {
+        return order;
+    }
+
+    /** Every channel looks at the target from where it stands. */
+    @Override
+    public Optional<Gaze> gaze(BlockPos module, long gameTime) {
+        if (order == null || looking(gameTime)) return super.gaze(module, gameTime);
+        return station(module).flatMap(s -> s.settings(level)).flatMap(m -> m.orderedLook((ServerLevel) level))
+                .map(look -> new Gaze(module, look, new float[GazePacket.AXES], 0));
+    }
+
+    @Override
+    public Optional<Gaze> freshGaze(long gameTime) {
+        if (order == null || looking(gameTime)) return super.freshGaze(gameTime);
+        return stations().stream().flatMap(s -> gaze(s.module(), gameTime).stream()).findFirst();
+    }
+
+    @Override
+    public boolean together(OpticsModuleBlockEntity looked, OpticsModuleBlockEntity other) {
+        return order != null || super.together(looked, other);
+    }
+
+    @Override
+    protected boolean designatedByBus(long gameTime) {
+        return order == null && super.designatedByBus(gameTime);
+    }
+
+    @Override
+    public UUID gazePlayer() {
+        return order == null ? super.gazePlayer() : operator();
     }
 
     /** The target as a tracking radar has it, else where it was last found: then the guns only turn there. */
-    private RadarGun.Target aimed() {
+    private Sensor.Fix aimed() {
         Contact c = target();
         if (c == null || c.at == null || friends.contains(chosen)) return null;
-        RadarGun.Target known = null;
-        for (Station s : shown) {
-            RadarGun.Target held = s.isRemoved() ? null : s.held(chosen);
+        Sensor.Fix known = null;
+        for (Sensor s : shown) {
+            Sensor.Fix held = s.isRemoved() ? null : s.held(chosen);
             if (held != null && held.tracked()) return held;
             if (held != null) known = held;
         }
-        return known != null ? known : new RadarGun.Target(c.at, Vec3.ZERO, false);
+        return known != null ? known : new Sensor.Fix(c.at, Vec3.ZERO, false);
     }
 
     int ready() {
-        return (int) arms.values().stream().filter(RadarGun::ready).count();
+        return (int) stations().stream().filter(s -> s.settings(level).filter(OpticsModuleBlockEntity::onOrder).isPresent()).count();
     }
 
     /** From the bus. */
@@ -628,7 +597,6 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     @Override
     public void remove() {
         release();
-        releaseArms();
         port.remove(level);
         super.remove();
     }
@@ -653,17 +621,14 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     @Override
     protected void write(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.write(tag, registries, clientPacket);
-        tag.putLongArray("stations", packed(stations));
+        tag.putLongArray("sensors", packed(sensors));
         tag.putLongArray("guns", packed(guns));
-        ListTag own = new ListTag();
-        arms.values().forEach(gun -> own.add(gun.save(clientPacket)));
-        tag.put("arms", own);
         tag.putIntArray("screen", new int[]{cellX, cellY, wide, high});
         if (clientPacket) return;
         ListTag list = new ListTag();
         friends.forEach(f -> list.add(NbtUtils.createUUID(f)));
         tag.put("friends", list);
-        if (!stations.isEmpty() || !guns.isEmpty() || !arms.isEmpty()) tag.putLong("linkedAt", (linkedAt == null ? worldPosition : linkedAt).asLong());
+        if (!sensors.isEmpty() || !guns.isEmpty() || !stations().isEmpty()) tag.putLong("linkedAt", (linkedAt == null ? worldPosition : linkedAt).asLong());
         tag.putInt("zoom", zoom);
         tag.putInt("filters", filters);
         tag.putBoolean("auto", auto);
@@ -672,13 +637,9 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
-        unpack(stations, tag, "stations");
+        // before channels were linked to it as to a sight these were the stations
+        unpack(sensors, tag, tag.contains("sensors") ? "sensors" : "stations");
         unpack(guns, tag, "guns");
-        arms.clear();
-        for (Tag raw : tag.getList("arms", Tag.TAG_COMPOUND)) {
-            RadarGun gun = RadarGun.load((CompoundTag) raw, this::setChanged);
-            arms.put(gun.weapon(), gun);
-        }
         int[] screen = tag.getIntArray("screen");
         if (screen.length == 4) cell(screen[0], screen[1], Math.max(1, screen[2]), Math.max(1, screen[3]));
         if (clientPacket) return;
@@ -693,9 +654,12 @@ public final class MonitorBlockEntity extends OffsetBlockEntity {
     /** For a schematic: the positions after placing. */
     public static void remapLinks(CompoundTag tag, LinkRemap map) {
         tag.remove("linkedAt");
-        ListTag arms = tag.getList("arms", Tag.TAG_COMPOUND);
-        for (int i = arms.size() - 1; i >= 0; i--) if (!RadarGun.remap(arms.getCompound(i), map)) arms.remove(i);
-        for (String name : new String[]{"stations", "guns"}) {
+        if (!tag.contains("sensors")) {
+            tag.putLongArray("sensors", tag.getLongArray("stations"));
+            tag.remove("stations");
+        }
+        SightBlockEntity.remapLinks(tag, map);
+        for (String name : new String[]{"sensors", "guns"}) {
             tag.putLongArray(name, Arrays.stream(tag.getLongArray(name)).mapToObj(map::map).filter(Objects::nonNull).mapToLong(Long::longValue).toArray());
         }
     }

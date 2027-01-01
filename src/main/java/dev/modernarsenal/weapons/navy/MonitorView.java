@@ -8,8 +8,8 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 import java.util.List;
 
-/** What a monitor shows; {@code guns} is how many channels and {@code arms}, guns without one, are laid on
- * the {@code chosen} mark, {@code ready} how many of the arms can fire. */
+/** What a monitor shows; {@code guns} is how many channels are laid on the {@code chosen} mark, {@code arms} how many of them
+ * are its own and have no other sight, {@code ready} how many of these can fire. */
 public record MonitorView(BlockPos pos, float heading, float range, boolean fitted, int filters, boolean auto, int guns, int arms, int ready, int chosen,
                           List<Source> sources, List<Mark> marks) implements CustomPacketPayload {
 

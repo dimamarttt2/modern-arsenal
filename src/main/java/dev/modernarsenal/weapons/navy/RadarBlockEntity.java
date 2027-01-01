@@ -30,7 +30,7 @@ import java.util.function.Consumer;
  * A tracking one looks ahead only and holds a few targets, with their height and speed. Both are heard by receivers
  * from twice their range.
  */
-public class RadarBlockEntity extends Station {
+public class RadarBlockEntity extends Sensor {
 
     static final class Contact {
 
@@ -131,10 +131,10 @@ public class RadarBlockEntity extends Station {
 
     /** Where a tracked vehicle is at this very tick and how it moves; null when it is not held now. */
     @Override
-    RadarGun.Target held(UUID vehicle) {
+    Fix held(UUID vehicle) {
         Contact c = tracks() && on() ? contacts.get(vehicle) : null;
         long old = c == null ? 0 : level.getGameTime() - c.moved;
-        return c == null || old > LOOK ? null : new RadarGun.Target(c.at.add(c.velocity.scale(old / 20.0)), c.velocity, true);
+        return c == null || old > LOOK ? null : new Fix(c.at.add(c.velocity.scale(old / 20.0)), c.velocity, true);
     }
 
     /** Where the antenna looks at a moment, degrees clockwise from north. */

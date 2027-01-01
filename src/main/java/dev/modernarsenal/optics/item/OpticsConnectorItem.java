@@ -12,7 +12,7 @@ import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.block.SightBlockEntity;
 import dev.modernarsenal.weapons.block.GunHost;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
-import dev.modernarsenal.weapons.navy.Station;
+import dev.modernarsenal.weapons.navy.Sensor;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
@@ -45,7 +45,9 @@ import java.util.Optional;
  * while the connector is put away. A click on a mount means the channel on it, or the weapon with the mount as its drives.
  * ATGM: launchers are joined into one. Mount: a mount is picked, then a weapon or a channel is attached or taken off;
  * the mount again ends.
- * Radar: a monitor is picked, then stations and optics channels are linked to it; the monitor again ends.
+ * A monitor is picked as a sight is, and takes radars and sonars besides.
+ * Radar: a monitor is picked, then stations and optics channels are linked to it; the monitor again ends. The channels'
+ * bearings and weapons are linked in the optics mode, with the same monitor picked already.
  */
 public class OpticsConnectorItem extends Item {
 
@@ -53,7 +55,6 @@ public class OpticsConnectorItem extends Item {
     private static final String SIGHT = "sight";
     private static final String GROUP = "group";
     private static final String MONITOR = "monitor";
-    private static final String ARM = "arm";
     private static final String MOUNT = "mount";
     private static final String MODE = "mode";
     private static final String MODULE = "module";
@@ -73,7 +74,6 @@ public class OpticsConnectorItem extends Item {
                 tag.remove(GROUP);
                 tag.remove(MOUNT);
                 tag.remove(MONITOR);
-                tag.remove(ARM);
             });
             message(player, "optics.modernarsenal.connector.tool", Component.translatable(next.translationKey()));
         }
@@ -85,68 +85,72 @@ public class OpticsConnectorItem extends Item {
     public InteractionResult onItemUseFirst(ItemStack stack, UseOnContext context) {
         Level level = context.getLevel();
         Player player = context.getPlayer();
-        if (tool(stack) != ConnectorTool.RADAR) return InteractionResult.PASS;
         BlockEntity clicked = level.getBlockEntity(context.getClickedPos());
+        boolean monitor = clicked instanceof MonitorBlockEntity, station = clicked instanceof Sensor;
+        if (player == null) return InteractionResult.PASS;
+        if (tool(stack) == ConnectorTool.OPTICS && station && sight(level, pickedSight(stack)) instanceof MonitorBlockEntity picked) {
+            if (!level.isClientSide) station(player, picked, clicked);
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
         BlockPos pos = pickedMonitor(stack);
-        boolean monitor = clicked instanceof MonitorBlockEntity, station = clicked instanceof Station;
-        if (player == null || !monitor && !station && pos == null) return InteractionResult.PASS;
+        if (tool(stack) != ConnectorTool.RADAR || !monitor && !station && pos == null) return InteractionResult.PASS;
         if (level.isClientSide) return InteractionResult.SUCCESS;
-        MonitorBlockEntity picked = pos != null && level.isLoaded(pos) && level.getBlockEntity(pos) instanceof MonitorBlockEntity m ? m.main() : null;
+        MonitorBlockEntity picked = sight(level, pos) instanceof MonitorBlockEntity m ? m : null;
         if (monitor) pickMonitor(stack, player, picked, ((MonitorBlockEntity) clicked).main());
         else if (picked == null) {
-            edit(stack, tag -> {
-                tag.remove(MONITOR);
-                tag.remove(ARM);
-            });
+            edit(stack, tag -> tag.remove(MONITOR));
             message(player, "block.modernarsenal.monitor.first");
-        } else if (station) {
-            boolean linked = picked.toggleStation(clicked.getBlockPos());
-            message(player, "block.modernarsenal.monitor." + (linked ? "linked" : "unlinked"), clicked.getBlockState().getBlock().getName());
-        } else if (clicked instanceof OpticsModuleBlockEntity channel
-                && (channel.hasSight() || !(clicked instanceof GunHost) || picked.guns().contains(clicked.getBlockPos()))) {
-            boolean linked = picked.toggleGun(clicked.getBlockPos());
-            if (linked && !channel.hasSight()) message(player, "block.modernarsenal.monitor.no_sight");
-            else message(player, "block.modernarsenal.monitor." + (linked ? "gun" : "gun_off"), clicked.getBlockState().getBlock().getName());
-        } else arm(stack, player, (ServerLevel) level, picked, context.getClickedPos());
+        } else if (station) station(player, picked, clicked);
+        else {
+            BlockPos on = Mount.at(level, context.getClickedPos()).map(Mount::channel).orElse(context.getClickedPos());
+            if (level.getBlockEntity(on) instanceof OpticsModuleBlockEntity channel) channel(stack, player, picked, channel);
+            else message(player, "block.modernarsenal.monitor.what");
+        }
         return InteractionResult.CONSUME;
     }
 
-    /** A gun without a channel: first the weapon or its mount, then the bearings that turn it. */
-    private static void arm(ItemStack stack, Player player, ServerLevel level, MonitorBlockEntity monitor, BlockPos clicked) {
-        Component name = level.getBlockState(clicked).getBlock().getName();
-        BlockPos active = pickedArm(stack);
-        Mount mount = Mount.at(level, clicked).orElse(null);
-        BlockPos weapon = mount == null ? clicked : mount.weapon();
-        if (weapon == null) {
-            message(player, "block.modernarsenal.monitor.no_weapon");
-        } else if (mount == null && level.getBlockEntity(clicked) instanceof AbstractDynamicMotorBlockEntity) {
-            if (active == null || !monitor.arms().contains(active)) message(player, "block.modernarsenal.monitor.weapon_first");
-            else message(player, "block.modernarsenal.monitor." + (monitor.toggleBearing(active, clicked) ? "turns" : "turns_off"), name);
-        } else if (monitor.arms().contains(weapon) && !weapon.equals(active)) {
-            edit(stack, tag -> tag.putLong(ARM, weapon.asLong()));
-            message(player, "block.modernarsenal.monitor.arm_picked", name);
-        } else if (monitor.arms().contains(weapon)) {
-            monitor.toggleArm(weapon);
-            edit(stack, tag -> tag.remove(ARM));
-            message(player, "block.modernarsenal.monitor.gun_off", name);
-        } else if (!MonitorBlockEntity.isWeapon(level, weapon)) {
-            message(player, "block.modernarsenal.monitor.what");
-        } else if (monitor.toggleArm(weapon)) {
-            edit(stack, tag -> tag.putLong(ARM, weapon.asLong()));
-            message(player, "block.modernarsenal.monitor." + (monitor.selfLaid(weapon) ? "gun" : "arm"), name);
-        } else message(player, "block.modernarsenal.monitor.full");
+    private static void station(Player player, MonitorBlockEntity monitor, BlockEntity station) {
+        boolean linked = monitor.toggleSensor(station.getBlockPos());
+        message(player, "block.modernarsenal.monitor." + (linked ? "linked" : "unlinked"), station.getBlockState().getBlock().getName());
+    }
+
+    /** A channel without a sight gets the monitor for one; that of another sight only follows the target. */
+    private static void channel(ItemStack stack, Player player, MonitorBlockEntity monitor, OpticsModuleBlockEntity channel) {
+        BlockPos pos = channel.getBlockPos();
+        Component name = channel.getBlockState().getBlock().getName();
+        if (monitor.station(pos).isEmpty() && (channel.hasSight() || monitor.guns().contains(pos))) {
+            message(player, "block.modernarsenal.monitor." + (monitor.toggleGun(pos) ? "gun" : "gun_off"), name);
+            return;
+        }
+        switch (monitor.toggleModule(pos)) {
+            case LINKED -> {
+                pickModule(stack, pos);
+                message(player, "block.modernarsenal.monitor.channel", name);
+            }
+            case UNLINKED -> message(player, "block.modernarsenal.monitor.unlinked", name);
+            case FULL -> message(player, "optics.modernarsenal.connector.full", SightBlockEntity.MAX_STATIONS);
+        }
+    }
+
+    /** The sight there; of a monitor the block that keeps the links of the whole screen. */
+    public static SightBlockEntity sight(Level level, BlockPos pos) {
+        if (pos == null || !level.isLoaded(pos) || !(level.getBlockEntity(pos) instanceof SightBlockEntity sight)) return null;
+        return sight instanceof MonitorBlockEntity monitor ? monitor.main() : sight;
     }
 
     private static void pickMonitor(ItemStack stack, Player player, MonitorBlockEntity picked, MonitorBlockEntity clicked) {
         if (picked == clicked && player.isShiftKeyDown()) {
-            clicked.clearLinks();
+            clicked.clear();
             message(player, "block.modernarsenal.monitor.cleared");
             return;
         }
         edit(stack, tag -> {
             tag.remove(MONITOR);
-            tag.remove(ARM);
-            if (picked != clicked) tag.putLong(MONITOR, clicked.getBlockPos().asLong());
+            if (picked == clicked) return;
+            tag.putLong(MONITOR, clicked.getBlockPos().asLong());
+            // the optics mode goes on with it
+            tag.putLong(SIGHT, clicked.getBlockPos().asLong());
+            tag.remove(MODULE);
         });
         message(player, "block.modernarsenal.monitor." + (picked == clicked ? "done" : "picked"));
     }
@@ -155,12 +159,6 @@ public class OpticsConnectorItem extends Item {
     public static BlockPos pickedMonitor(ItemStack stack) {
         CompoundTag tag = data(stack);
         return tag.contains(MONITOR) ? BlockPos.of(tag.getLong(MONITOR)) : null;
-    }
-
-    /** The weapon of that monitor bearings are being linked to, null when none. */
-    public static BlockPos pickedArm(ItemStack stack) {
-        CompoundTag tag = data(stack);
-        return tag.contains(ARM) ? BlockPos.of(tag.getLong(ARM)) : null;
     }
 
     @Override
@@ -190,11 +188,13 @@ public class OpticsConnectorItem extends Item {
             case OPTICS -> {}
         }
 
-        if (level.getBlockEntity(clicked) instanceof SightBlockEntity sight) {
-            if (player.isShiftKeyDown() && clicked.equals(pickedSight(stack))) {
-                sight.clear();
+        SightBlockEntity onto = sight(level, clicked);
+        if (onto != null) {
+            boolean same = onto == sight(level, pickedSight(stack));
+            if (player.isShiftKeyDown() && same) {
+                onto.clear();
                 message(player, "optics.modernarsenal.connector.cleared");
-            } else if (clicked.equals(pickedSight(stack))) {
+            } else if (same) {
                 edit(stack, tag -> {
                     tag.remove(SIGHT);
                     tag.remove(MODULE);
@@ -202,7 +202,7 @@ public class OpticsConnectorItem extends Item {
                 message(player, "optics.modernarsenal.connector.unpicked");
             } else {
                 edit(stack, tag -> {
-                    tag.putLong(SIGHT, clicked.asLong());
+                    tag.putLong(SIGHT, onto.getBlockPos().asLong());
                     tag.remove(MODULE);
                 });
                 message(player, "optics.modernarsenal.connector.picked");
@@ -215,7 +215,8 @@ public class OpticsConnectorItem extends Item {
             message(player, "optics.modernarsenal.connector.no_sight");
             return InteractionResult.FAIL;
         }
-        if (!(level.getBlockEntity(picked) instanceof SightBlockEntity sight)) {
+        SightBlockEntity sight = sight(level, picked);
+        if (sight == null) {
             edit(stack, tag -> tag.remove(SIGHT));
             message(player, "optics.modernarsenal.connector.sight_gone");
             return InteractionResult.FAIL;
@@ -355,7 +356,8 @@ public class OpticsConnectorItem extends Item {
             return;
         }
         BlockPos picked = pickedSight(stack);
-        if (picked == null || !(player.level().getBlockEntity(picked) instanceof SightBlockEntity sight)) return;
+        SightBlockEntity sight = sight(player.level(), picked);
+        if (sight == null) return;
         List<SightBlockEntity.Station> stations = sight.stations();
         if (stations.isEmpty()) return;
         int index = activeStation(sight, stack).map(stations::indexOf).orElse(0);

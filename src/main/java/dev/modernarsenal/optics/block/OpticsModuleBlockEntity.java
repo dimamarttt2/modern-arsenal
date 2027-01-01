@@ -162,6 +162,8 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     public static final int MAX_CANNONS = 16;
     /** Weapons the sight lists and works the ballistics out for: the linked cannons, then the machine guns; keys 1..9, 0. */
     public static final int MAX_WEAPONS = 24;
+    /** How near to a monitor's target a machine gun has to point to fire, degrees. */
+    private static final float GUN_ON_TARGET = 2;
     /** Longest pause between the guns of a battery firing in turn, ticks. */
     private static final int MAX_INTERVAL = 100;
     public static final int MAX_NAME = 24;
@@ -293,6 +295,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     /** Bit i: the station's i-th linked cannon is left out of the battery. */
     private int batterySkip;
     private final Battery guns = new Battery(this);
+    private final Trigger trigger = new Trigger(this);
     /** Bit i: the station's cannon i carries machine guns. Worked out on the server, synced for the settings screen. */
     private int coaxCannons;
     private int laseButton = -1;
@@ -1038,6 +1041,11 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         return true;
     }
 
+    /** Whether the weapon is on a monitor's target and can fire. */
+    public boolean onOrder() {
+        return trigger.ready();
+    }
+
     /** Whether a player looks through it now, not a script or a monitor. */
     public boolean manned() {
         return sightEntity().map(s -> s.manned(worldPosition)).orElse(false);
@@ -1093,10 +1101,14 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         return Optional.ofNullable(fireControl.lookAtLased(level));
     }
 
+    /** From the lens to the target a monitor gave, empty before the channel has taken it. */
+    public Optional<Vector3f> orderedLook(ServerLevel level) {
+        return fireControl.ordered() ? Optional.ofNullable(fireControl.lookAtLased(level)) : Optional.empty();
+    }
+
     /** The operator's gaze and controls while someone looks through this module. */
     public Optional<SightBlockEntity.Gaze> gaze() {
-        return level == null ? Optional.empty() : sightEntity().flatMap(s -> s.freshGaze(level.getGameTime()))
-                .filter(g -> g.module().equals(worldPosition));
+        return level == null ? Optional.empty() : sightEntity().flatMap(s -> s.gaze(worldPosition, level.getGameTime()));
     }
 
     /**
@@ -1513,6 +1525,9 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     protected void serverTick() {
         super.serverTick();
         port.tick((ServerLevel) level, new Port(this, port.endpoint()));
+        SightBlockEntity.Order order = sightEntity().map(s -> s.order(worldPosition)).orElse(null);
+        if (order != null) busDirection = null;
+        fireControl.follow(order == null ? null : order.at(), order == null ? null : order.velocity().scale(1 / 20.0));
         Optional<SightBlockEntity.Gaze> controls = controls();
         GazeWire.publish(level, worldPosition, controls);
         if (level.getGameTime() % COAX_CHECK_INTERVAL == 0) {
@@ -1530,10 +1545,12 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         for (int i = 0; i < Math.min(MAX_CANNONS, cannons.size()); i++) {
             if (pressed(controls, coaxButtons[i])) CoaxFire.holdAt(level, cannons.get(i));
         }
-        steerMachineGuns(pressed(controls, mgButton));
+        trigger.tick((ServerLevel) level, gaze().orElse(null), order);
+        boolean fire = order != null && order.fire();
+        steerMachineGuns(pressed(controls, mgButton), fire && order.tracked());
         fireControl.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, laseButton));
-        guns.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, batteryButton));
-        publishGuidance(gaze().orElse(null));
+        guns.tick((ServerLevel) level, gaze().orElse(null), pressed(controls, batteryButton) || fire && trigger.ready());
+        publishGuidance(gaze().orElse(null), order);
     }
 
     /**
@@ -1541,18 +1558,15 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
      * the body moves, looked through or not), else onto the crosshair while the channel is looked through or holds
      * a point set from binoculars or the bus.
      */
-    private void publishGuidance(SightBlockEntity.Gaze gaze) {
+    private void publishGuidance(SightBlockEntity.Gaze gaze, SightBlockEntity.Order order) {
         Vec3 lock = fireControl.lockedAt((ServerLevel) level);
         beam = lock != null ? lock : gaze == null ? null : crosshair(gaze);
         if (beam == null) return;
         List<Vec3> weapons = new ArrayList<>();
-        for (BlockPos pos : weapons()) {
-            SubLevel body = Sable.HELPER.getContaining(level, pos);
-            Vec3 centre = Vec3.atCenterOf(pos);
-            weapons.add(body == null ? centre : body.logicalPose().transformPosition(centre));
-        }
+        for (BlockPos pos : weapons()) weapons.add(SightBlockEntity.inWorld(level, pos));
         if (weapons.isEmpty()) return;
-        if (lock != null) Guidance.publishLock((ServerLevel) level, worldPosition, weapons, lock);
+        if (order != null) Guidance.publishTarget((ServerLevel) level, worldPosition, weapons, beam, targetMotion());
+        else if (lock != null) Guidance.publishLock((ServerLevel) level, worldPosition, weapons, lock);
         else Guidance.publishBeam((ServerLevel) level, worldPosition, weapons, fireControl.eye((ServerLevel) level), beam);
         if (Guidance.laserInFlight((ServerLevel) level, worldPosition)) illuminate();
     }
@@ -1687,9 +1701,10 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
 
     /**
      * The module's own gun and every machine gun linked to its station turn from their own pivots onto the crosshair
-     * point and fire with the machine gun button, while someone looks through the module.
+     * point and fire with the machine gun button, while someone looks through the module. With {@code onTarget} each fires
+     * as it comes onto the point.
      */
-    private void steerMachineGuns(boolean fire) {
+    private void steerMachineGuns(boolean fire, boolean onTarget) {
         Optional<SightBlockEntity.Gaze> gaze = gaze();
         UUID operator = sightEntity().map(SightBlockEntity::gazePlayer).orElse(null);
         if (gaze.isEmpty() || operator == null) return;
@@ -1705,7 +1720,9 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         for (Gun gun : guns) {
             double ticks = gun.profile().map(p -> point.distanceTo(fireControl.eye((ServerLevel) level)) / p.speed()).orElse(0.0);
             float[] angles = gun.anglesTo(point.add(targetMotion().scale(ticks)));
-            if (angles != null) gun.control(operator, angles[0], angles[1], fire);
+            if (angles == null) continue;
+            boolean on = onTarget && Math.abs(Mth.wrapDegrees(angles[0] - gun.yaw(1))) < GUN_ON_TARGET && Math.abs(angles[1] - gun.pitch(1)) < GUN_ON_TARGET;
+            gun.control(operator, angles[0], angles[1], fire || on);
         }
     }
 
@@ -1734,6 +1751,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     public void remove() {
         port.remove(level);
         GazeWire.remove(level, worldPosition);
+        if (level instanceof ServerLevel server) trigger.release(server);
         super.remove();
     }
 
@@ -1850,6 +1868,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         for (int i = 0; i < MAX_WEAPONS; i++) {
             if (!weaponNames[i].isEmpty()) tag.putString("weaponName" + i, weaponNames[i]);
         }
+        if (!clientPacket) tag.putLong("trigger", trigger.save());
         fireControl.write(tag, clientPacket);
         if (sight != null) tag.putLong("sight", sight.asLong());
         tag.putFloat("headYaw", headYaw);
@@ -1917,6 +1936,7 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
         batteryInterval = tag.getInt("batteryInterval");
         batterySkip = tag.getInt("batterySkip");
         if (clientPacket) guns.states(tag.getByteArray("batteryGuns"));
+        if (!clientPacket && tag.contains("trigger")) trigger.load(tag.getLong("trigger"));
         fireControl.read(tag, clientPacket);
         sight = tag.contains("sight") ? BlockPos.of(tag.getLong("sight")) : null;
         headTargetYaw = tag.getFloat("headTargetYaw");

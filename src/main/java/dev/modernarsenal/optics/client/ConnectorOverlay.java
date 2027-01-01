@@ -12,7 +12,7 @@ import dev.modernarsenal.optics.item.ConnectorTool;
 import dev.modernarsenal.optics.item.OpticsConnectorItem;
 import dev.modernarsenal.weapons.atgm.launcher.AtgmLauncherBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
-import dev.modernarsenal.weapons.navy.Station;
+import dev.modernarsenal.weapons.navy.Sensor;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -111,9 +111,7 @@ public final class ConnectorOverlay {
 
     /** The sight the connector holds, if it is still there. The server forgets it once the connector leaves the hand. */
     private static Optional<SightBlockEntity> pickedSight(Level level, ItemStack stack) {
-        BlockPos pos = OpticsConnectorItem.pickedSight(stack);
-        return pos != null && level.getBlockEntity(pos) instanceof SightBlockEntity sight
-                ? Optional.of(sight) : Optional.empty();
+        return Optional.ofNullable(OpticsConnectorItem.sight(level, OpticsConnectorItem.pickedSight(stack)));
     }
 
     /** Shift + wheel: link type, Ctrl + wheel: active module. The plain wheel still scrolls the hotbar. */
@@ -139,8 +137,8 @@ public final class ConnectorOverlay {
             case MOUNT -> hud(graphics, tool, mode, OpticsConnectorItem.pickedMount(stack.get()) != null, 0, 0);
             case RADAR -> hud(graphics, tool, mode, OpticsConnectorItem.pickedMonitor(stack.get()) != null, 0, 0);
             case OPTICS -> {
-                BlockPos picked = OpticsConnectorItem.pickedSight(stack.get());
-                if (picked == null || !(mc.level.getBlockEntity(picked) instanceof SightBlockEntity sight)) {
+                SightBlockEntity sight = pickedSight(mc.level, stack.get()).orElse(null);
+                if (sight == null) {
                     hud(graphics, tool, mode, false, 0, 0);
                 } else {
                     int number = OpticsConnectorItem.activeStation(sight, stack.get()).map(s -> OpticsConnectorItem.number(sight, s)).orElse(1);
@@ -184,7 +182,7 @@ public final class ConnectorOverlay {
         if (level == null || stack.isEmpty()) return;
         if (OpticsConnectorItem.tool(stack.get()) == ConnectorTool.RADAR) {
             BlockPos picked = OpticsConnectorItem.pickedMonitor(stack.get()), pos = picked != null ? picked : hovered();
-            if (pos != null && level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) monitor(level, monitor.main(), OpticsConnectorItem.pickedArm(stack.get()));
+            if (pos != null && level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor) monitor(level, monitor.main());
             return;
         }
         if (OpticsConnectorItem.tool(stack.get()) == ConnectorTool.ATGM) launchers(level, stack.get());
@@ -193,7 +191,8 @@ public final class ConnectorOverlay {
         Optional<SightBlockEntity> sight = pickedSight(level, stack.get());
         if (sight.isEmpty()) return;
         sight.ifPresent(s -> {
-            outline(level, "sight", s.getBlockPos(), WHITE);
+            if (s instanceof MonitorBlockEntity monitor) monitor(level, monitor);
+            else outline(level, "sight", s.getBlockPos(), WHITE);
             for (SightBlockEntity.Link link : s.links()) {
                 if (SightBlockEntity.stateOf(level, link) != SightBlockEntity.LinkState.VALID) continue;
                 outline(level, link, link.pos(), color(link.type()));
@@ -207,21 +206,17 @@ public final class ConnectorOverlay {
         }
     }
 
-    /** The whole screen with its stations, the channels and the guns it lays; the gun in hand has its bearings shown. */
-    private static void monitor(Level level, MonitorBlockEntity monitor, BlockPos active) {
+    /** The whole screen with its stations and the channels that follow its target. */
+    private static void monitor(Level level, MonitorBlockEntity monitor) {
         BlockPos far = monitor.mainPos().relative(monitor.right(), monitor.wide() - 1).above(monitor.high() - 1);
         Outliner.getInstance().showAABB("monitor", box(level, monitor.getBlockPos()).minmax(box(level, far))).colored(WHITE).lineWidth(OUTLINE);
-        for (BlockPos pos : monitor.stations()) if (level.isLoaded(pos)) outline(level, "station" + pos.asLong(), pos, ConnectorTool.RADAR.color);
+        for (BlockPos pos : monitor.sensors()) if (level.isLoaded(pos)) outline(level, "station" + pos.asLong(), pos, ConnectorTool.RADAR.color);
         for (BlockPos pos : monitor.guns()) if (level.isLoaded(pos)) outline(level, "laid" + pos.asLong(), pos, color(LinkType.TURRET_BEARING));
-        for (BlockPos pos : monitor.arms()) {
-            if (!level.isLoaded(pos)) continue;
-            outline(level, "arm" + pos.asLong(), pos, color(LinkType.CANNON));
-            if (!pos.equals(active)) continue;
-            for (BlockPos bearing : monitor.bearings(pos)) if (level.isLoaded(bearing)) outline(level, "turns" + bearing.asLong(), bearing, color(LinkType.GUN_BEARING));
+        for (SightBlockEntity.Link link : monitor.links()) {
+            if (SightBlockEntity.stateOf(level, link) == SightBlockEntity.LinkState.VALID) outline(level, link, link.pos(), color(link.type()));
         }
         BlockPos hovered = hovered();
-        if (hovered != null && (level.getBlockEntity(hovered) instanceof Station || OpticsConnectorItem.accepts(level, LinkType.GUN_BEARING, hovered)
-                || OpticsConnectorItem.accepts(level, LinkType.MACHINE_GUN, hovered) || level.getBlockEntity(hovered) instanceof OpticsModuleBlockEntity)) outline(level, "hover", hovered, WHITE);
+        if (hovered != null && (level.getBlockEntity(hovered) instanceof Sensor || level.getBlockEntity(hovered) instanceof OpticsModuleBlockEntity)) outline(level, "hover", hovered, WHITE);
     }
 
     /** The launchers joined so far, or those joined to the one looked at. */

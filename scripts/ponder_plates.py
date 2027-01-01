@@ -249,6 +249,7 @@ write("navy/monitor_guns", 9, 5, {
                 {"id": CBC + "fixed_cannon_mount", "CannonYaw": 180.0}),
     **cannon(4),
     (7, 1, 3): IRON, (7, 2, 3): facing(MA + "radar_track", "north"),
+    (4, 3, 3): channel("optics_module"), (0, 1, 7): IRON, (0, 2, 7): channel("optics_module"),
     (0, 1, 5): facing(MA + "full_mount", "north"), (0, 2, 5): (MA + "torpedo_tube", {"facing": "north", "ammo": "1"}),
     (7, 1, 7): IRON, (7, 2, 7): IRON, (7, 2, 6): facing(MA + "monitor", "south"),
 })

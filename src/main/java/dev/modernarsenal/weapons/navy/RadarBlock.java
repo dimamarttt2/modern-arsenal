@@ -91,7 +91,7 @@ public class RadarBlock extends OffsetBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof Station station) {
+        if (player instanceof ServerPlayer server && level.getBlockEntity(pos) instanceof Sensor station) {
             if (player.isShiftKeyDown()) SettingsPacket.open(server, pos);
             else station.show(server);
         }

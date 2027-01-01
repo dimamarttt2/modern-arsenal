@@ -28,7 +28,10 @@ import java.util.WeakHashMap;
 import java.util.function.Consumer;
 
 /** A part that finds others, with a display players open and a port on the bus; azimuths are from its bow mark. */
-public abstract class Station extends OffsetBlockEntity {
+public abstract class Sensor extends OffsetBlockEntity {
+
+    /** Where a target is now and how it moves, blocks a second; {@code tracked} when that is known well enough for a shell. */
+    record Fix(Vec3 at, Vec3 velocity, boolean tracked) {}
 
     /** Ticks between two pictures for the display, and after which a silent watcher is forgotten. */
     protected static final int PICTURE = 5;
@@ -38,7 +41,7 @@ public abstract class Station extends OffsetBlockEntity {
 
     private final Map<ServerPlayer, Long> watching = new WeakHashMap<>();
 
-    protected Station(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+    protected Sensor(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
     }
 
@@ -113,7 +116,7 @@ public abstract class Station extends OffsetBlockEntity {
     abstract void report(Consumer<MonitorBlockEntity.Contact> out, long now);
 
     /** Where a target is at this very tick, null when it is not known. */
-    RadarGun.Target held(UUID target) {
+    Fix held(UUID target) {
         return null;
     }
 

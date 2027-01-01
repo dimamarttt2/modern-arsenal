@@ -5,6 +5,7 @@ import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.VertexSorting;
 import dev.modernarsenal.ModernArsenal;
+import dev.modernarsenal.optics.client.SightSession;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity;
 import dev.modernarsenal.weapons.navy.MonitorBlockEntity.Kind;
 import dev.modernarsenal.weapons.navy.MonitorView;
@@ -143,8 +144,17 @@ public final class Monitors {
         double[] at = pointed(monitor, shown);
         Console.Touch touch = at == null ? null : shown.console.at(at[0], at[1]);
         if (touch != null && touch.act() != null) shown.console.send(touch);
+        else if (touch != null && touch.hint().equals("look")) look(shown.console.view().pos());
         else Minecraft.getInstance().setScreen(new MonitorScreen(shown.console.view()));
         click();
+    }
+
+    /** Through the monitor's channels, as through a sight's. */
+    static void look(BlockPos pos) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !(mc.level.getBlockEntity(pos) instanceof MonitorBlockEntity monitor)) return;
+        mc.setScreen(null);
+        SightSession.enter(mc.level, pos, monitor);
     }
 
     static void click() {

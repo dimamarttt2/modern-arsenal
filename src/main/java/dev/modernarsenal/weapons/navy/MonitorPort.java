@@ -14,9 +14,9 @@ import java.util.List;
 
 /**
  * The target chosen on a monitor: {@code target} says there is one and it is seen, {@code azimuth} from the bow (+ right,
- * degrees), {@code distance} -1 when only the direction is known, world {@code position} and {@code velocity}. {@code ready}: a gun
- * laid without a channel is on it. The input {@code auto} switches the choice of the nearest target by itself,
- * {@code fire} holds the trigger of those guns, and each fires while it is ready.
+ * degrees), {@code distance} -1 when only the direction is known, world {@code position} and {@code velocity}. {@code ready}: a weapon
+ * of its own channels is on it. The input {@code auto} switches the choice of the nearest target by itself,
+ * {@code fire} holds the trigger of those weapons, and each fires while it is ready.
  */
 final class MonitorPort extends BlockPlantPort<MonitorBlockEntity> {
 

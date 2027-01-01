@@ -20,7 +20,7 @@ public record RadarAsk(BlockPos pos, Act act, int id) implements CustomPacketPay
 
     static void handle(RadarAsk ask, IPayloadContext context) {
         if (!(context.player() instanceof ServerPlayer player) || !player.level().isLoaded(ask.pos)
-                || !(player.level().getBlockEntity(ask.pos) instanceof Station station) || !station.near(player)) return;
+                || !(player.level().getBlockEntity(ask.pos) instanceof Sensor station) || !station.near(player)) return;
         station.watched(player);
         if (!(station instanceof RadarBlockEntity radar)) return;
         if (ask.act == Act.SWITCH) radar.turnOn(!radar.on());

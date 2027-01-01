@@ -167,11 +167,12 @@ final class Console {
         if (has(MonitorView.Station.SEARCH, MonitorView.Station.TRACK, MonitorView.Station.SONAR)) {
             boolean friend = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
             keys.add(key("nearest", view.auto() ? TEXT : DIM, view.auto(), MonitorAsk.Act.AUTO, 0));
-            if (view.chosen() != 0) keys.add(key("friend", FRIEND, friend, MonitorAsk.Act.FRIEND, 0));
+            if (view.chosen() != 0) keys.add(key(friend ? "unfriend" : "friend", FRIEND, friend, MonitorAsk.Act.FRIEND, 0));
         }
         if (view.arms() > 0 && view.chosen() != 0) keys.add(key("fire", view.ready() > 0 ? WARN : DIM, view.ready() > 0, MonitorAsk.Act.FIRE, 0));
+        if (view.arms() > 0) keys.add(key("look", TEXT, false, null, 0));
         if (keys.isEmpty()) return y;
-        int row = Math.min(keys.size(), wide < 200 ? 3 : 6), each = wide / row;
+        int row = Math.min(keys.size(), wide >= 200 ? 6 : keys.size() == 4 ? 4 : 3), each = wide / row;
         for (int i = 0; i < keys.size(); i++) {
             Button k = keys.get(i);
             buttons.add(new Button(x + i % row * each, y + i / row * BAR, each - 1, BAR - 1, k.text, k.colour, k.lit, k.touch));
@@ -189,11 +190,14 @@ final class Console {
             g.drawWordWrap(font, Component.translatable(KEY + "none.hint"), x, y, wide, DIM);
             return;
         }
-        if (view.chosen() != 0 && view.guns() > 0) {
+        if (spared()) {
+            g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "spared").getString(), wide), x, y, WARN, false);
+            y += LINE + 2;
+        } else if (view.chosen() != 0 && view.guns() > 0) {
             g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "guns", view.guns()).getString(), wide), x, y, WARN, false);
             y += LINE + 2;
         }
-        if (view.chosen() != 0 && view.arms() > 0) {
+        if (view.chosen() != 0 && view.arms() > 0 && !spared()) {
             // without a tracking radar there is no speed, and no lead
             boolean tracked = view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.speed() >= 0);
             // an echo will do for a torpedo
@@ -213,8 +217,18 @@ final class Console {
         }
     }
 
+    /** The chosen mark is a friend, and no gun turns to it. */
+    private boolean spared() {
+        return view.guns() > 0 && view.marks().stream().anyMatch(m -> m.id() == view.chosen() && m.friend());
+    }
+
     /** The first marks, a line each. */
     private void words(GuiGraphics g, Font font, int x, int y, int wide, int lines) {
+        if (spared()) {
+            g.drawString(font, font.plainSubstrByWidth(Component.translatable(KEY + "spared").getString(), wide), x, y, WARN, false);
+            y += LINE;
+            lines--;
+        }
         for (MonitorView.Mark m : view.marks().stream().limit(lines).toList()) {
             g.drawString(font, font.plainSubstrByWidth(name(m).append("  ").append(where(m)).getString(), wide), x, y, colour(m), false);
             y += LINE;

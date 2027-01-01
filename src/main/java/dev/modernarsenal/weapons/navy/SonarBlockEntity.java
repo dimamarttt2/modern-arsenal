@@ -30,7 +30,7 @@ import java.util.function.Consumer;
  * Listens all round for what makes noise in the water: that gives a bearing and betrays nothing. A ping finds silent
  * hulls too, with their distance and depth, and every other sonar in twice its reach hears where it came from.
  */
-public class SonarBlockEntity extends Station {
+public class SonarBlockEntity extends Sensor {
 
     /** In the order of danger. */
     public enum Kind { TORPEDO, PING, SUBMARINE, SHIP, OWN_TORPEDO }
@@ -191,10 +191,10 @@ public class SonarBlockEntity extends Station {
 
     /** Good enough for a torpedo, not for a shell. */
     @Override
-    RadarGun.Target held(UUID target) {
+    Fix held(UUID target) {
         Contact c = contacts.get(target);
         if (c == null || c.echo == null) return null;
-        return new RadarGun.Target(c.echo.add(c.motion.scale((level.getGameTime() - c.echoed) / 20.0)), c.motion, false);
+        return new Fix(c.echo.add(c.motion.scale((level.getGameTime() - c.echoed) / 20.0)), c.motion, false);
     }
 
     private void pingedBy(UUID source, Vec3 from) {

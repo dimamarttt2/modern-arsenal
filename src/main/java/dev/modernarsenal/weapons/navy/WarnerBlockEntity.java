@@ -20,7 +20,7 @@ import java.util.function.Consumer;
  * Hears radars and radiates nothing: from twice the range they see at, the direction and what the radar does. Sounds
  * an alarm while one holds its own vehicle.
  */
-public class WarnerBlockEntity extends Station {
+public class WarnerBlockEntity extends Sensor {
 
     /** In the order of danger. */
     enum Kind { HELD, TRACK, SEARCH }

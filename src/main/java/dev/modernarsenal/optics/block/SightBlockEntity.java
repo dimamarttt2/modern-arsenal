@@ -2,6 +2,8 @@ package dev.modernarsenal.optics.block;
 
 import dev.modernarsenal.optics.net.LoaderPacket;
 import net.minecraft.world.entity.player.Player;
+import dev.ryanhcode.sable.Sable;
+import dev.ryanhcode.sable.sublevel.SubLevel;
 import com.verr1.synaxis.content.blocks.kinetic.resistor.KineticResistorBlockEntity;
 import com.verr1.synaxis.content.blocks.motor.AbstractDynamicMotorBlockEntity;
 import com.verr1.synaxis.foundation.cimulink.core.component.ComponentSchema;
@@ -34,6 +36,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
@@ -49,6 +52,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.UnaryOperator;
 
 /**
  * The sight: the operator's place. It holds up to {@link #MAX_STATIONS} stations, one per linked optics module, each
@@ -197,6 +201,13 @@ public class SightBlockEntity extends OffsetBlockEntity {
 
     private static final ComponentTypeId PORT_TYPE = ComponentTypeId.of("modernarsenal:plant/sight");
 
+    /**
+     * What a monitor, which stands in for the sight, has a channel do while nobody looks through it: follow the target
+     * {@code at} a point of the world with this {@code velocity} (blocks a second), and fire on it. {@code tracked}: the
+     * motion is known well enough for a shell.
+     */
+    public record Order(Vec3 at, Vec3 velocity, boolean tracked, boolean fire) {}
+
     private final List<Station> stations = new ArrayList<>();
     private final PortRegistration port = new PortRegistration();
 
@@ -211,7 +222,11 @@ public class SightBlockEntity extends OffsetBlockEntity {
     private BlockPos aligning;
 
     public SightBlockEntity(BlockPos pos, BlockState state) {
-        super(OpticsRegistries.SIGHT_BE.get(), pos, state);
+        this(OpticsRegistries.SIGHT_BE.get(), pos, state);
+    }
+
+    protected SightBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+        super(type, pos, state);
     }
 
     @Override
@@ -221,7 +236,8 @@ public class SightBlockEntity extends OffsetBlockEntity {
 
     @Override
     protected List<Solid> solids() {
-        return List.of(new Solid(SightBlock.plate(getBlockState()), restTurn(), restOffset()));
+        return getBlockState().getBlock() instanceof SightBlock
+                ? List.of(new Solid(SightBlock.plate(getBlockState()), restTurn(), restOffset())) : super.solids();
     }
 
     /** Moves a station to another place in the order. */
@@ -409,12 +425,27 @@ public class SightBlockEntity extends OffsetBlockEntity {
         return module.designatedLook(server).map(look -> new Gaze(designated, look, new float[GazePacket.AXES], 0));
     }
 
+    /** The gaze of one channel, empty while it aims at nothing by itself; others of its group may still aim with it. */
+    public Optional<Gaze> gaze(BlockPos module, long gameTime) {
+        return freshGaze(gameTime).filter(g -> g.module().equals(module));
+    }
+
+    /** What this channel is ordered to do, null at a sight: there the gunner aims. */
+    public Order order(BlockPos module) {
+        return null;
+    }
+
+    /** Whether {@code other} is laid on the point of the channel looked through. */
+    public boolean together(OpticsModuleBlockEntity looked, OpticsModuleBlockEntity other) {
+        return looked.sameGroup(other);
+    }
+
     /** Whether a player looks through this channel now. */
     boolean manned(BlockPos module) {
         return looking(level.getGameTime()) && gaze.module().equals(module);
     }
 
-    private boolean looking(long gameTime) {
+    protected boolean looking(long gameTime) {
         return gaze != null && gameTime - gazeTick <= GAZE_TIMEOUT;
     }
 
@@ -454,7 +485,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
     }
 
     /** Whether the station aims only because the bus gave it a point: nobody looks, and the bus must not read that as a gaze. */
-    boolean designatedByBus(long gameTime) {
+    protected boolean designatedByBus(long gameTime) {
         return !looking(gameTime) && aligning == null && designated != null && BUS_DESIGNATOR.equals(designator);
     }
 
@@ -477,7 +508,49 @@ public class SightBlockEntity extends OffsetBlockEntity {
         }
         watchLasers(server);
         TurretDrive.tick(server, this);
+        tickPort(server);
+    }
+
+    protected void tickPort(ServerLevel server) {
         port.tick(server, new Port(this, port.endpoint()));
+    }
+
+    /** Takes over the channels of another one with all that is linked to them. */
+    protected void adopt(SightBlockEntity other) {
+        for (Station s : other.stations) {
+            other.release(s);
+            if (station(s.module).isPresent() || stations.size() >= MAX_STATIONS) continue;
+            Station own = new Station(s.module);
+            s.parts.forEach((type, linked) -> own.parts.put(type, new ArrayList<>(linked)));
+            own.order = s.order;
+            stations.add(own);
+            own.settings(level).ifPresent(m -> m.setSight(worldPosition));
+        }
+        other.stations.clear();
+        other.changed();
+        changed();
+    }
+
+    /** The linked blocks went elsewhere with the vehicle. */
+    protected void carryLinks(UnaryOperator<BlockPos> moved) {
+        List<Station> carried = new ArrayList<>();
+        for (Station s : stations) {
+            Station now = new Station(moved.apply(s.module));
+            s.parts.forEach((type, linked) -> now.parts.put(type, new ArrayList<>(linked.stream().map(moved).toList())));
+            now.order = s.order.stream().map(moved).toList();
+            s.drives.forEach((pos, st) -> now.drives.put(moved.apply(pos).immutable(), st));
+            carried.add(now);
+            now.settings(level).ifPresent(m -> m.setSight(worldPosition));
+        }
+        stations.clear();
+        stations.addAll(carried);
+    }
+
+    /** The block's centre in the world, on its Sable body as the body stands now. */
+    static Vec3 inWorld(Level level, BlockPos pos) {
+        SubLevel body = Sable.HELPER.getContaining(level, pos);
+        Vec3 centre = Vec3.atCenterOf(pos);
+        return body == null ? centre : body.logicalPose().transformPosition(centre);
     }
 
     /** The laser receivers of the station and of those that look together with it. */
@@ -517,7 +590,7 @@ public class SightBlockEntity extends OffsetBlockEntity {
         super.invalidate();
     }
 
-    private void changed() {
+    protected void changed() {
         setChanged();
         if (level != null && !level.isClientSide) sendData();
     }

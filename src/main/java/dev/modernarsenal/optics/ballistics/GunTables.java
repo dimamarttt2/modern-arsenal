@@ -88,10 +88,6 @@ public final class GunTables extends SimpleJsonResourceReloadListener {
         return flights.get(projectile);
     }
 
-    public static boolean known(ServerLevel level, BlockPos pos) {
-        return level.isLoaded(pos) && guns.containsKey(BuiltInRegistries.BLOCK.getKey(level.getBlockState(pos).getBlock()));
-    }
-
     /** The shot the gun at {@code pos} would fire now by its table, in the frame its block is in; null if none. */
     public static Shot shot(ServerLevel level, BlockPos pos) {
         if (guns.isEmpty() || !level.isLoaded(pos)) return null;

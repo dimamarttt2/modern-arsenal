@@ -114,6 +114,8 @@ public final class FireControl {
     /** Where the locked point was last tick and how it moves, smoothed, blocks a tick. */
     private Vec3 lockWas;
     private Vec3 lockMotion = Vec3.ZERO;
+    /** How the target a monitor gave moves, blocks a tick; null without one. */
+    private Vec3 given;
     /** Flight time of the shell the gun was last laid for on a moving target, ticks. */
     private double flight;
     /** The shot saved with the module, handed to the cannon's layer on the first tick. */
@@ -181,7 +183,7 @@ public final class FireControl {
 
     void tick(ServerLevel level, SightBlockEntity.Gaze gaze, boolean laseDown) {
         boolean flying = Guidance.inFlight(level, module.getBlockPos());
-        if (guiding && !flying && locked) set(null);
+        if (guiding && !flying && locked && given == null) set(null);
         guiding = flying;
         if (gaze == null || !laseDown) lockHeld = 0;
         trackLock(level);
@@ -547,6 +549,7 @@ public final class FireControl {
 
     /** How the locked target moves, blocks a tick; zero without a lock or while it stands. */
     Vec3 targetMotion() {
+        if (given != null) return given;
         return lockMotion.length() < STILL ? Vec3.ZERO : lockMotion;
     }
 
@@ -589,6 +592,22 @@ public final class FireControl {
         set(hit);
     }
 
+    /** Follows a target a monitor tells where to find, as a lock; null lets it go. */
+    void follow(Vec3 at, Vec3 motion) {
+        if (at == null) {
+            if (given != null) set(null);
+            return;
+        }
+        if (given == null) designate(null);
+        lased = at;
+        locked = true;
+        given = motion;
+    }
+
+    boolean ordered() {
+        return given != null;
+    }
+
     /** A lock taken for a script: at once, on a point of a Sable body. */
     void lockOn(Hit hit) {
         designate(hit);
@@ -615,6 +634,7 @@ public final class FireControl {
         lased = hit == null ? null : hit.point();
         lasedBlock = hit == null ? null : hit.block();
         locked = false;
+        given = null;
         // another point: the way to it from the last one is not the target's motion
         lockWas = null;
         lockMotion = Vec3.ZERO;
