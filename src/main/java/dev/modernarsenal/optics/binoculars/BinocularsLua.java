@@ -4,6 +4,7 @@ import com.verr1.synaxis.foundation.cimulink.core.component.EvalContext;
 import com.verr1.synaxis.foundation.cimulink.game.lua.api.runtime.LuacuitRuntimeSession;
 import com.verr1.synaxis.foundation.cimulink.game.lua.api.runtime.LuacuitRuntimeSessionRef;
 import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtension;
+import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtensionContext;
 import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtensions;
 import com.verr1.synaxis.foundation.cimulink.game.runtime.CimulinkExecutionOwner;
 import com.verr1.synaxis.shadow.org.luaj.vm2.Globals;
@@ -44,6 +45,11 @@ public final class BinocularsLua implements LuacuitExtension {
             return LuaValue.varargsOf(data, LuaValue.valueOf((double) m.dataSeq()), LuaValue.valueOf(m.dataBy()));
         }));
         globals.set("binoculars", lib);
+    }
+
+    /** Synaxis 1.9.0's form of {@code capture}. */
+    public Object capture(LuacuitExtensionContext context) {
+        return capture((EvalContext) null, context.owner());
     }
 
     @Override

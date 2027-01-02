@@ -95,6 +95,7 @@ public final class CbcHeldCannon implements HeldCannon {
         if (entity == null || at == null) return;
         entity.pitch = entity.prevPitch = 0;
         entity.yaw = entity.prevYaw = entity.getInitialOrientation().toYRot();
+        ((RolledCannon) entity).modernarsenal$roll(0);
         entity.setXRot(entity.pitch);
         entity.setYRot(entity.yaw);
         entity.xRotO = entity.pitch;

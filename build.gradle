@@ -104,6 +104,13 @@ def compatJars = [
 def compatTree = files(packMods.exists() ? fileTree(packMods) { include compatJars } : [], fileTree('libs/local') { include compatJars })
 def synaxisJar = file("libs/maven/com/verr1/synaxis/${synaxis_version}/synaxis-${synaxis_version}.jar")
 
+// what newer Synaxis has and the bundled one lacks, to compile against only
+sourceSets {
+    stubs {
+        compileClasspath += files(synaxisJar)
+    }
+}
+
 // Create, Sable and Aeronautics keep most of their classes in nested jars (Flywheel, Ponder, Registrate,
 // offroad, simulated, Veil...): unpack META-INF/jarjar so they land on the compile classpath too.
 def packLibs = layout.buildDirectory.dir('packlibs')
@@ -130,6 +137,8 @@ dependencies {
             prefer synaxis_version
         }
     }
+
+    compileOnly sourceSets.stubs.output
 
     compileOnly compatTree
     // Newer than the pack's: its Suspension Controller has a port of ours

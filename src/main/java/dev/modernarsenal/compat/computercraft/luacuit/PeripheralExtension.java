@@ -5,6 +5,7 @@ import com.verr1.synaxis.foundation.cimulink.game.endpoint.EndpointAddress;
 import com.verr1.synaxis.foundation.cimulink.game.lua.api.runtime.LuacuitRuntimeSession;
 import com.verr1.synaxis.foundation.cimulink.game.lua.api.runtime.LuacuitRuntimeSessionRef;
 import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtension;
+import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtensionContext;
 import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtensionCommand;
 import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtensions;
 import com.verr1.synaxis.foundation.cimulink.game.runtime.CimulinkExecutionOwner;
@@ -73,6 +74,16 @@ public final class PeripheralExtension implements LuacuitExtension {
         pkg.set("loaded", new LuaTable());
         env.set("package", pkg);
         return new Bit32Lib().call(LuaValue.valueOf("bit32"), env);
+    }
+
+    /** Synaxis 1.9.0's form of {@code capture}. */
+    public Object capture(LuacuitExtensionContext context) {
+        return capture((EvalContext) null, context.owner());
+    }
+
+    /** Synaxis 1.9.0's form of {@code apply}. */
+    public void apply(LuacuitExtensionCommand command, LuacuitExtensionContext context) {
+        apply(command, (EvalContext) null);
     }
 
     @Override

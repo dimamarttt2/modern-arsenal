@@ -4,6 +4,7 @@ import com.verr1.synaxis.foundation.cimulink.core.component.EvalContext;
 import com.verr1.synaxis.foundation.cimulink.game.lua.api.runtime.LuacuitRuntimeSession;
 import com.verr1.synaxis.foundation.cimulink.game.lua.api.runtime.LuacuitRuntimeSessionRef;
 import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtension;
+import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtensionContext;
 import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtensionCommand;
 import com.verr1.synaxis.foundation.cimulink.game.lua.extension.LuacuitExtensions;
 import com.verr1.synaxis.foundation.cimulink.game.runtime.CimulinkExecutionOwner;
@@ -67,6 +68,16 @@ public final class FcsLua implements LuacuitExtension {
         lib.set("hold", fn(a -> order(ref, a, a.optboolean(2, true) ? "hold" : "go")));
         lib.set("auto", fn(a -> order(ref, a, "auto")));
         globals.set("fcs", lib);
+    }
+
+    /** Synaxis 1.9.0's form of {@code capture}. */
+    public Object capture(LuacuitExtensionContext context) {
+        return capture((EvalContext) null, context.owner());
+    }
+
+    /** Synaxis 1.9.0's form of {@code apply}. */
+    public void apply(LuacuitExtensionCommand command, LuacuitExtensionContext context) {
+        apply(command, (EvalContext) null);
     }
 
     @Override

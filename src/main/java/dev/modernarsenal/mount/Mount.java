@@ -417,6 +417,18 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
         return new float[]{(float) Math.toDegrees(Math.atan2(d.x, -d.z)), (float) Math.toDegrees(Math.asin(Mth.clamp(d.y, -1, 1)))};
     }
 
+    /** How far up the weapon stands on the mount when the mount is level, degrees. */
+    private float tipped() {
+        Seat seat = weaponSeat();
+        Vector3f axis = seat == null ? null : seat.axis();
+        return axis == null ? 0 : angles(set(Slot.WEAPON).transform(frame().conjugate().transform(axis)))[1];
+    }
+
+    @Nullable
+    private Seat weaponSeat() {
+        return seats.values().stream().filter(s -> s.slot() == Slot.WEAPON).findAny().orElse(null);
+    }
+
     private Quaternionf worldFrame() {
         SubLevel body = Sable.HELPER.getContaining(level(), pos());
         return body == null ? frame() : new Quaternionf(body.logicalPose().orientation()).mul(frame());
@@ -451,12 +463,13 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
     }
 
     /**
-     * One axis of a station's aim: the turn left, radians, so that {@code weapon} (the mount itself when it is not on it)
-     * points along {@code world}. With {@code drives} the mount goes there at no more than {@code rate} degrees a second.
+     * One axis of a station's aim: the turn left, radians, so that {@code weapon} (the mount's own when it is not on it)
+     * points along {@code world}, however the settings have turned that weapon. With {@code drives} the mount goes there at no more than {@code rate} degrees a second.
      */
     public double lay(boolean turret, @Nullable BlockPos weapon, Vector3f world, boolean drives, double rate, boolean stabilized) {
         float[] want = angles(worldFrame().conjugate().transform(new Vector3f(world)));
         Seat seat = weapon == null ? null : seats.get(weapon);
+        if (seat == null) seat = weaponSeat();
         Vector3f axis = seat == null ? null : seat.axis();
         float[] rest = axis == null ? new float[]{heading, 0} : angles(set(seat.slot()).transform(frame().conjugate().transform(axis)));
         int i = turret ? 0 : 1;
@@ -491,8 +504,10 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
         return sector.full() ? angle : middle + Mth.wrapDegrees(angle - middle);
     }
 
+    /** The limits are the weapon's elevation, so a weapon the settings have tipped moves them the other way. */
     private Sector pitchDrive() {
-        return new Sector((float) setting(Setting.PITCH_MIN), (float) setting(Setting.PITCH_MAX),
+        float tipped = tipped();
+        return new Sector((float) setting(Setting.PITCH_MIN) - tipped, (float) setting(Setting.PITCH_MAX) - tipped,
                 Math.min(laidPitchRate, (float) setting(Setting.PITCH_RATE)), (float) setting(Setting.PITCH_ACCEL));
     }
 
