@@ -23,8 +23,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.crafting.RecipeSerializer;
-import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -109,9 +107,6 @@ public final class Atgm {
     public static final DeferredHolder<DataComponentType<?>, DataComponentType<TorpedoBuild>> BUILD =
             MARegistries.DATA_COMPONENTS.registerComponentType("torpedo_build",
                     b -> b.persistent(TorpedoBuild.CODEC).networkSynchronized(TorpedoBuild.STREAM_CODEC));
-    static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<TorpedoAssemblyRecipe>> ASSEMBLY =
-            MARegistries.RECIPE_SERIALIZERS.register("torpedo_assembly",
-                    () -> new SimpleCraftingRecipeSerializer<>(TorpedoAssemblyRecipe::new));
 
     public static final List<DeferredItem<Item>> PARTS = List.of(
             MARegistries.ITEMS.registerSimpleItem("atgm_warhead"),

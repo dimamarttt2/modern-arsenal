@@ -122,6 +122,22 @@ def torpedo_modules():
     shaped("torpedo_engine_electric", [" S ", "IRI", " P "], k | {"R": "#c:storage_blocks/redstone"})
 
 
+def torpedo_assembly():
+    """A recipe for each build of the modular torpedo: plain shapeless ones, which every recipe viewer shows."""
+    for head, acoustic in (("straight", False), ("acoustic", True)):
+        for fuse in ("contact", "magnetic", "remote"):
+            for engine in ("gas", "electric"):
+                for charge, fuel in ((c, f) for c in (1, 2, 3) for f in (1, 2, 3) if c + f <= 4):
+                    parts = [f"head_{head}", f"fuse_{fuse}", f"engine_{engine}"] + ["charge"] * charge + ["fuel"] * fuel
+                    build = {"acoustic": acoustic, "fuse": fuse, "electric": engine == "electric",
+                             "charge": charge, "fuel": fuel, "depth": 3}
+                    write(DATA / f"recipe/torpedo/{head}_{fuse}_{engine}_{charge}_{fuel}.json", {
+                        "type": "minecraft:crafting_shapeless", "category": "misc", "group": "modernarsenal:torpedo",
+                        "ingredients": [item(MA + "torpedo_" + p) for p in parts],
+                        "result": {"id": MA + "torpedo_modular", "count": 1,
+                                   "components": {MA + "torpedo_build": build}}})
+
+
 def navy():
     shaped("radar_search", ["BBB", "NTN", "CSC"], {"B": BRASS, "N": COPPER, "T": TUBE, "C": CASING, "S": "create:shaft"})
     shaped("radar_track", ["NNN", "TPT", "ACA"], {"N": COPPER, "T": TUBE, "P": PRECISION, "A": ARMOR, "C": CASING})
@@ -142,4 +158,5 @@ if __name__ == "__main__":
     machine_guns()
     navy()
     torpedo_modules()
+    torpedo_assembly()
     atgm()

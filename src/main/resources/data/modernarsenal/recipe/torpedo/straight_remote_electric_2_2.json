@@ -1,0 +1,42 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "group": "modernarsenal:torpedo",
+  "ingredients": [
+    {
+      "item": "modernarsenal:torpedo_head_straight"
+    },
+    {
+      "item": "modernarsenal:torpedo_fuse_remote"
+    },
+    {
+      "item": "modernarsenal:torpedo_engine_electric"
+    },
+    {
+      "item": "modernarsenal:torpedo_charge"
+    },
+    {
+      "item": "modernarsenal:torpedo_charge"
+    },
+    {
+      "item": "modernarsenal:torpedo_fuel"
+    },
+    {
+      "item": "modernarsenal:torpedo_fuel"
+    }
+  ],
+  "result": {
+    "id": "modernarsenal:torpedo_modular",
+    "count": 1,
+    "components": {
+      "modernarsenal:torpedo_build": {
+        "acoustic": false,
+        "fuse": "remote",
+        "electric": true,
+        "charge": 2,
+        "fuel": 2,
+        "depth": 3
+      }
+    }
+  }
+}
