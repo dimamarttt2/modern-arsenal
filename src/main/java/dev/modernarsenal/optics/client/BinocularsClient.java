@@ -9,14 +9,16 @@ import org.lwjgl.glfw.GLFW;
 import net.minecraft.client.KeyMapping;
 import dev.modernarsenal.optics.item.BinocularsLinks;
 import dev.modernarsenal.optics.binoculars.BinocularsEditPacket;
+import dev.modernarsenal.optics.binoculars.BinocularsWeaponsPacket;
+import dev.modernarsenal.optics.loader.WeaponsView;
 import dev.modernarsenal.optics.net.DesignatePacket;
-import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.util.Mth;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.HolderLookup;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
@@ -33,11 +35,13 @@ import net.neoforged.neoforge.client.gui.VanillaGuiLayers;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.network.PacketDistributor;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /** Looking through binoculars (held, or toggled by the use button): the wheel zooms 2x to 128x, the mouse slows with it, the attack button lases, held it clears. */
-final class BinocularsClient {
+public final class BinocularsClient {
 
     private static final ResourceLocation LAYER = ModernArsenal.id("binoculars");
     private static final ResourceLocation SCOPE = ModernArsenal.id("textures/misc/binoculars_scope.png");
@@ -47,6 +51,8 @@ final class BinocularsClient {
     private static final float ZOOM_STEP = 1.25F;
     private static final int CLEAR_TICKS = 10;
 
+    /** The weapons of the ticked channels by their index, as the server last sent them. */
+    private static Map<Integer, WeaponsView> views = Map.of();
     private static int held;
     /** The magnification the wheel asks for, and the one shown (last tick and this one), easing to it from 1 on raising the binoculars. */
     private static float zoom = 8;
@@ -85,30 +91,33 @@ final class BinocularsClient {
         return toggled || heldRaw || player.isUsingItem() && player.getUseItem().is(OpticsRegistries.BINOCULARS.get());
     }
 
-    /** The channel linked as number {@code index}, null when it is something else or not loaded here. */
-    static OpticsModuleBlockEntity module(int index) {
-        Minecraft mc = Minecraft.getInstance();
-        BinocularsLinks links = mc.player == null ? null : Binoculars.held(mc.player).map(Binoculars::links).orElse(null);
-        if (links == null || index < 0 || index >= links.links().size()) return null;
-        BinocularsLinks.Link link = links.links().get(index);
-        return link.on() && link.pos().dimension().equals(mc.level.dimension())
-                && mc.level.getBlockEntity(link.pos().pos()) instanceof OpticsModuleBlockEntity module ? module : null;
+    public static void accept(BinocularsWeaponsPacket packet, HolderLookup.Provider registries) {
+        Map<Integer, WeaponsView> next = new HashMap<>();
+        packet.channels().forEach((i, tag) -> next.put(i, WeaponsView.load(tag, registries)));
+        views = next;
+    }
+
+    /** The weapons of the channel linked as number {@code index}, null when it is something else or out of the server's reach. */
+    static WeaponsView view(int index) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        BinocularsLinks links = player == null ? null : Binoculars.held(player).map(Binoculars::links).orElse(null);
+        return links != null && index >= 0 && index < links.links().size() && links.links().get(index).on() ? views.get(index) : null;
     }
 
     /** The channel the digits load while the binoculars are in a hand: the first ticked one with a loading arm, -1 for none. */
     private static int loading() {
         if (SightSession.active()) return -1;
         for (int i = 0; i < BinocularsLinks.MAX_LINKS; i++) {
-            OpticsModuleBlockEntity module = module(i);
-            if (module != null && module.hasLoaders()) return i;
+            WeaponsView view = view(i);
+            if (view != null && view.loaders()) return i;
         }
         return -1;
     }
 
     /** Digits load rounds, they do not turn the hotbar or work the chair. */
     static boolean digitsTaken() {
-        OpticsModuleBlockEntity module = module(loading());
-        return module != null && (!module.loader().boxes().isEmpty() || module.loader().pending() > 0);
+        WeaponsView view = view(loading());
+        return view != null && (!view.loader().boxes().isEmpty() || view.loader().pending() > 0);
     }
 
     /** Binoculars and a controller together: the binoculars read their buttons themselves. */
@@ -244,10 +253,10 @@ final class BinocularsClient {
     /** The channel's weapons and rounds, as in its sight. */
     private static void weapons(GuiGraphics graphics, int w, int h) {
         int loading = loading();
-        OpticsModuleBlockEntity module = module(loading);
-        if (module == null) return;
+        WeaponsView view = view(loading);
+        if (view == null) return;
         int key = Binoculars.links(Binoculars.held(Minecraft.getInstance().player).orElseThrow()).links().get(loading).cycleKey();
-        SightOverlay.weaponList(graphics, w, h, module, key == BinocularsLinks.NO_KEY ? null
+        SightOverlay.weaponList(graphics, w, h, view, key == BinocularsLinks.NO_KEY ? null
                 : InputConstants.Type.KEYSYM.getOrCreate(key).getDisplayName().getString());
     }
 

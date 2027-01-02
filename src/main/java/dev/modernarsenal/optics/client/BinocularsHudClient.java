@@ -2,8 +2,8 @@ package dev.modernarsenal.optics.client;
 
 import dev.modernarsenal.ModernArsenal;
 import dev.modernarsenal.optics.binoculars.BinocularsHudPacket;
-import dev.modernarsenal.optics.block.OpticsModuleBlockEntity;
 import dev.modernarsenal.optics.loader.LoadedRound;
+import dev.modernarsenal.optics.loader.WeaponsView;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
@@ -57,9 +57,10 @@ public final class BinocularsHudClient {
     }
 
     /** What the weapon is loaded with, a launcher with its loaded tubes; empty when nothing is known. */
-    private static String loaded(OpticsModuleBlockEntity module, int weapon) {
-        LoadedRound round = module.loader().loaded(weapon);
-        String text = module.launcherRounds(weapon) < 0 ? "" : "  " + module.launcherRounds(weapon) + "/" + module.launcherTubes(weapon);
+    private static String loaded(WeaponsView view, int weapon) {
+        LoadedRound round = view.loader().loaded(weapon);
+        WeaponsView.Weapon w = weapon < view.count() ? view.weapons().get(weapon) : null;
+        String text = w == null || w.rounds() < 0 ? "" : "  " + w.rounds() + "/" + w.tubes();
         if (round == null) return text;
         return text + "  [" + ChatFormatting.stripFormatting(round.name().getString()) + (round.item().getCount() > 1 ? " ×" + round.item().getCount() : "") + "]";
     }
@@ -75,7 +76,7 @@ public final class BinocularsHudClient {
             graphics.drawString(font, Component.translatable(c.aiming() ? "item.modernarsenal.binoculars.hud_channel"
                     : "item.modernarsenal.binoculars.hud_idle", c.number()), x, y, 0xFFFFFF);
             y += 10;
-            OpticsModuleBlockEntity module = BinocularsClient.module(c.number() - 1);
+            WeaponsView view = BinocularsClient.view(c.number() - 1);
             for (int i = 0; i < c.weapons().size(); i++) {
                 BinocularsHudPacket.Weapon w = c.weapons().get(i);
                 MutableComponent line = Component.literal(w.selected() ? "▶ " : "  ")
@@ -85,7 +86,7 @@ public final class BinocularsHudClient {
                         .append("  ").append(Component.translatable("item.modernarsenal.binoculars.hud_local",
                                 pair(w.local()), pair(w.localNeed())));
                 if (!Float.isNaN(w.error())) line.append(String.format(Locale.ROOT, "  Δ%.2f°", w.error()));
-                if (module != null) line.append(loaded(module, i));
+                if (view != null) line.append(loaded(view, i));
                 graphics.drawString(font, line, x, y, colour(w.error()));
                 y += 10;
             }

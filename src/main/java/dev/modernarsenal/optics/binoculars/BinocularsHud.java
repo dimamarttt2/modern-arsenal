@@ -9,19 +9,19 @@ import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.network.PacketDistributor;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
 
 /**
@@ -32,7 +32,8 @@ import java.util.UUID;
 public final class BinocularsHud {
 
     private static final int PERIOD = 5;
-    private static final Set<UUID> SHOWN = new HashSet<>();
+    /** Who is shown the HUD, and the weapons last sent to them: those go again only when changed. */
+    private static final Map<UUID, Map<Integer, CompoundTag>> SHOWN = new HashMap<>();
     /** Solvers of the weapons the station does not lay for: each keeps its last solution. */
     private static final Map<GlobalPos, GunLayer.Solver> SOLVERS = new HashMap<>();
 
@@ -42,15 +43,22 @@ public final class BinocularsHud {
         for (ServerPlayer player : event.getServer().getPlayerList().getPlayers()) {
             BinocularsLinks links = Binoculars.held(player).map(Binoculars::links).orElse(null);
             if (links == null) {
-                if (SHOWN.remove(player.getUUID())) PacketDistributor.sendToPlayer(player, new BinocularsHudPacket(List.of()));
+                if (SHOWN.remove(player.getUUID()) != null) PacketDistributor.sendToPlayer(player, new BinocularsHudPacket(List.of()));
                 continue;
             }
-            SHOWN.add(player.getUUID());
-            PacketDistributor.sendToPlayer(player, new BinocularsHudPacket(channels(player, links)));
+            Map<Integer, CompoundTag> weapons = new HashMap<>();
+            PacketDistributor.sendToPlayer(player, new BinocularsHudPacket(channels(player, links, weapons)));
+            if (!weapons.equals(SHOWN.put(player.getUUID(), weapons))) {
+                PacketDistributor.sendToPlayer(player, new BinocularsWeaponsPacket(weapons));
+            }
         }
     }
 
-    private static List<BinocularsHudPacket.Channel> channels(ServerPlayer player, BinocularsLinks links) {
+    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent event) {
+        SHOWN.remove(event.getEntity().getUUID());
+    }
+
+    private static List<BinocularsHudPacket.Channel> channels(ServerPlayer player, BinocularsLinks links, Map<Integer, CompoundTag> views) {
         List<BinocularsHudPacket.Channel> out = new ArrayList<>();
         ServerLevel level = player.serverLevel();
         for (int i = 0; i < links.links().size(); i++) {
@@ -64,6 +72,7 @@ public final class BinocularsHud {
                     .orElse(SightBlockEntity.Aim.IDLE);
             SubLevel hull = sight.map(s -> Sable.HELPER.getContaining(level, s.getBlockPos())).orElse(null);
             module.watchLoader();
+            views.put(i, module.saveWeaponsView());
             List<BlockPos> weapons = module.weapons();
             List<BinocularsHudPacket.Weapon> list = new ArrayList<>();
             for (int j = 0; j < weapons.size(); j++) {

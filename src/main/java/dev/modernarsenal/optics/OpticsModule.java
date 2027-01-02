@@ -11,9 +11,11 @@ import dev.modernarsenal.core.module.MAModule;
 import dev.modernarsenal.optics.binoculars.BinocularsEditPacket;
 import dev.modernarsenal.optics.binoculars.BinocularsHud;
 import dev.modernarsenal.optics.binoculars.BinocularsHudPacket;
+import dev.modernarsenal.optics.binoculars.BinocularsWeaponsPacket;
 import dev.modernarsenal.optics.binoculars.BinocularsLua;
 import dev.modernarsenal.optics.binoculars.BinocularsMenuPacket;
 import dev.modernarsenal.optics.binoculars.BinocularsRangePacket;
+import dev.modernarsenal.optics.client.BinocularsClient;
 import dev.modernarsenal.optics.client.BinocularsHudClient;
 import dev.modernarsenal.optics.client.BinocularsRangeClient;
 import dev.modernarsenal.optics.fcs.Fcs;
@@ -70,8 +72,10 @@ public final class OpticsModule implements MAModule {
                 .playToServer(BinocularsEditPacket.TYPE, BinocularsEditPacket.CODEC, BinocularsEditPacket::handle)
                 .playToClient(BinocularsMenuPacket.TYPE, BinocularsMenuPacket.CODEC, (p, ctx) -> BinocularsScreen.show(p))
                 .playToClient(BinocularsHudPacket.TYPE, BinocularsHudPacket.CODEC, (p, ctx) -> BinocularsHudClient.accept(p))
+                .playToClient(BinocularsWeaponsPacket.TYPE, BinocularsWeaponsPacket.CODEC, (p, ctx) -> BinocularsClient.accept(p, ctx.player().registryAccess()))
                 .playToClient(BinocularsRangePacket.TYPE, BinocularsRangePacket.CODEC, (p, ctx) -> BinocularsRangeClient.accept(p)));
         NeoForge.EVENT_BUS.addListener(BinocularsHud::tick);
+        NeoForge.EVENT_BUS.addListener(BinocularsHud::onLogout);
         NeoForge.EVENT_BUS.addListener(TurretDrive::onServerTick);
         AtgmLaunchers.init(modBus);
         RoundStats.init();

@@ -14,6 +14,7 @@ import dev.modernarsenal.optics.loader.LoadProgress;
 import dev.modernarsenal.optics.loader.LoadedRound;
 import dev.modernarsenal.optics.loader.LoaderView;
 import dev.modernarsenal.optics.loader.RoundStats;
+import dev.modernarsenal.optics.loader.WeaponsView;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.Pose3dc;
 import dev.ryanhcode.sable.sublevel.ClientSubLevel;
@@ -185,7 +186,7 @@ public final class SightOverlay {
         }
         graphics.drawString(font, zoom, w - font.width(zoom) - 6, 6, TEXT);
         moduleList(graphics, h, module.orElse(null));
-        if (m != null) weaponList(graphics, w, h, m, OpticsClient.WEAPON.getTranslatedKeyMessage().getString());
+        if (m != null) weaponList(graphics, w, h, m.weaponsView(), OpticsClient.WEAPON.getTranslatedKeyMessage().getString());
         if (m != null && m.lock() != null) drawLock(graphics, w, h, m.lock(), delta.getGameTimeDeltaPartialTick(false));
         if (m != null && m.alert() != null) LaserWarning.render(graphics, w, h, m.alert());
         SystemWheel.render(graphics, w, h, m);
@@ -405,10 +406,10 @@ public final class SightOverlay {
      * switch key ({@code key}, null for none) above; a missile launcher with its loaded tubes. Shown with two cannons or more, or with a launcher.
      * The one to load next, when it is another, has a bright edge towards its rounds.
      */
-    static void weaponList(GuiGraphics g, int w, int h, OpticsModuleBlockEntity m, String key) {
-        int count = m.cannonCount();
+    static void weaponList(GuiGraphics g, int w, int h, WeaponsView m, String key) {
+        int count = m.count();
         LoaderView loader = m.loader();
-        if (count == 0 || count < 2 && m.launcherRounds(0) < 0 && loader.boxes().isEmpty()
+        if (count == 0 || count < 2 && m.weapons().getFirst().rounds() < 0 && loader.boxes().isEmpty()
                 && loader.supplies().isEmpty() && loader.pending() == 0 && loader.loaded(0) == null) return;
         Font font = Minecraft.getInstance().font;
         String[] names = new String[count];
@@ -417,25 +418,25 @@ public final class SightOverlay {
         int room = LOADED_ITEM + kinds + 4;
         int width = 0;
         for (int i = 0; i < count; i++) {
-            int rounds = m.launcherRounds(i);
-            names[i] = !m.weaponName(i).isEmpty() ? m.weaponName(i) : rounds >= 0
-                    ? Component.translatable(m.launcherTubes(i) == 1 ? "optics.modernarsenal.weapon_tube" : "optics.modernarsenal.weapon_tubes").getString()
+            int rounds = m.weapons().get(i).rounds();
+            names[i] = !m.weapons().get(i).name().isEmpty() ? m.weapons().get(i).name() : rounds >= 0
+                    ? Component.translatable(m.weapons().get(i).tubes() == 1 ? "optics.modernarsenal.weapon_tube" : "optics.modernarsenal.weapon_tubes").getString()
                     : Component.translatable("optics.modernarsenal.weapon_default", i + 1).getString();
-            if (rounds >= 0) names[i] += " · " + rounds + "/" + m.launcherTubes(i);
+            if (rounds >= 0) names[i] += " · " + rounds + "/" + m.weapons().get(i).tubes();
             width = Math.max(width, font.width(names[i]) + (loader.loaded(i) == null ? 0 : room));
         }
-        int loading = loader.weapon() < 0 || loader.weapon() >= count ? m.weapon() : loader.weapon();
+        int loading = loader.weapon() < 0 || loader.weapon() >= count ? m.chosen() : loader.weapon();
         float row = font.lineHeight + 6;
         float x1 = w - ICON_LEFT * h;
         float x0 = x1 - width - 10;
         float y1 = h - BOTTOM * h;
         for (int i = 0; i < count; i++) {
-            boolean on = i == m.weapon();
+            boolean on = i == m.chosen();
             float y0 = y1 - row;
             rect(g, x0, y0, x1, y1, on ? 0xFFF0F0F0 : 0x80000000);
             g.drawString(font, names[i], (int) x0 + 5, (int) y0 + 4, on ? 0xFF101010 : 0xA0F0F0F0, false);
             if (loader.loaded(i) != null) loaded(g, font, loader.loaded(i), x1 - room, y0, on);
-            int battery = m.batteryState(i);
+            int battery = m.weapons().get(i).battery();
             if (battery > 0) rect(g, x1 - 3, y0, x1, y1, BATTERY_COLORS[battery - 1]);
             if (i != loading) {
                 y1 = y0 - 2;
@@ -447,8 +448,8 @@ public final class SightOverlay {
         }
         int ready = 0, members = 0;
         for (int i = 0; i < count; i++) {
-            if (m.batteryState(i) > 0) members++;
-            if (m.batteryState(i) == 2) ready++;
+            if (m.weapons().get(i).battery() > 0) members++;
+            if (m.weapons().get(i).battery() == 2) ready++;
         }
         if (members > 0) {
             String tally = ready + "/" + members;

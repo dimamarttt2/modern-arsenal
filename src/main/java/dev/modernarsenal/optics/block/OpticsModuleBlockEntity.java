@@ -84,6 +84,7 @@ import dev.modernarsenal.optics.GunLimits;
 import dev.modernarsenal.optics.loader.LoaderView;
 import dev.modernarsenal.optics.loader.Loaders;
 import dev.modernarsenal.optics.loader.RoundOrder;
+import dev.modernarsenal.optics.loader.WeaponsView;
 import java.util.HashSet;
 import java.util.Set;
 import java.util.UUID;
@@ -1762,6 +1763,24 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
     /** Client: the channel's loading arms. */
     public LoaderView loader() {
         return loaderView;
+    }
+
+    /** Client: the weapons as the sight lists them. */
+    public WeaponsView weaponsView() {
+        return new WeaponsView(weapon(), listedWeapons(), hasLoaders(), loaderView);
+    }
+
+    /** Server: the same, saved, for a client that may not have this block loaded. */
+    public CompoundTag saveWeaponsView() {
+        return WeaponsView.save(weapon(), listedWeapons(), hasLoaders(), loader);
+    }
+
+    private List<WeaponsView.Weapon> listedWeapons() {
+        List<WeaponsView.Weapon> list = new ArrayList<>();
+        for (int i = 0; i < cannonCount; i++) {
+            list.add(new WeaponsView.Weapon(weaponName(i), launcherRounds(i), launcherTubes(i), batteryState(i)));
+        }
+        return list;
     }
 
     private void updateLimits() {
