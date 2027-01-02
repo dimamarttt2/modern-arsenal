@@ -74,7 +74,8 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
         WEAPON_RIGHT("weapon"), WEAPON_UP("weapon"), WEAPON_AHEAD("weapon"),
         WEAPON_YAW("weapon", 0, -180, 180, "°"), WEAPON_PITCH("weapon", 0, -180, 180, "°"), WEAPON_ROLL("weapon", 0, -180, 180, "°"),
         OPTICS_RIGHT("optics"), OPTICS_UP("optics"), OPTICS_AHEAD("optics"),
-        OPTICS_YAW("optics", 0, -180, 180, "°"), OPTICS_PITCH("optics", 0, -180, 180, "°"), OPTICS_ROLL("optics", 0, -180, 180, "°");
+        OPTICS_YAW("optics", 0, -180, 180, "°"), OPTICS_PITCH("optics", 0, -180, 180, "°"), OPTICS_ROLL("optics", 0, -180, 180, "°"),
+        FIRE_RATE("weapon", 300, 10, 300, "rpm");
 
         final String group;
         final String id = name().toLowerCase(Locale.ROOT);
@@ -247,6 +248,16 @@ public final class Mount implements NetworkBlockEntitySupport.Hooks {
 
     private double setting(Setting s) {
         return settings[s.ordinal()];
+    }
+
+    /** Rounds a minute at each redstone strength a CBC autocannon knows, from 1 up. */
+    private static final int[] AUTOCANNON_RATES = {10, 15, 20, 25, 30, 40, 50, 60, 80, 100, 120, 150, 200, 240, 300};
+
+    /** The highest of those steps within the limit set. */
+    public int fireRateStep() {
+        int step = 1;
+        while (step < AUTOCANNON_RATES.length && AUTOCANNON_RATES[step] <= setting(Setting.FIRE_RATE)) step++;
+        return step;
     }
 
     // --- pose ---

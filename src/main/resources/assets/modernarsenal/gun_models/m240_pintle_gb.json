@@ -1,3 +1,10 @@
 {
-  "parent": "m240_mount"
+  "parent": "m240_mount",
+  "parts": [
+    {"from": [-10, 68, 30], "to": [10, 95, 70], "color": "dark"},
+    {"from": [0, 120, -40], "to": [0, 120, 130], "color": "black", "sides": 8, "r": 28},
+    {"from": [0, 120, -75], "to": [0, 120, -40], "color": "black", "sides": 8, "r": 36},
+    {"from": [-24, 96, -73], "to": [24, 144, -76], "color": "lens"},
+    {"from": [-30, -185, -40], "to": [30, -50, 110], "color": "wood"}
+  ]
 }

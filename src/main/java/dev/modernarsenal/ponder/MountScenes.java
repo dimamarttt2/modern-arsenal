@@ -206,6 +206,9 @@ final class MountScenes {
         scene.overlay().showText(80).attachKeyFrame().pointAt(side).placeNearTarget()
                 .text("To load it with a Mechanical Arm, choose the mount as the target of the arm");
         scene.idle(90);
+        scene.overlay().showText(90).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("An autocannon may be slowed down: the weapon page of the settings sets the most rounds a minute it fires");
+        scene.idle(100);
         scene.markAsFinished();
     }
 

@@ -6,6 +6,7 @@ import dev.modernarsenal.solid.Pose;
 import dev.modernarsenal.solid.Solid;
 import dev.modernarsenal.solid.Solids;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -33,6 +34,11 @@ final class MountSolids {
     private static final List<AABB> CRADLE = List.of(box(4.4, 6.4, 4.6, 11.6, 9.6, 9.8), box(7.2, 7.4, 3.4, 8.8, 8.6, 4.6));
 
     private static final Map<BlockState, List<AABB>> SHAPES = new ConcurrentHashMap<>();
+
+    /** What the block is with nothing said about it: its stock base. */
+    static VoxelShape foot(boolean full) {
+        return Solid.shape(Solid.voxels(List.of(new Solid(full ? BASE : FEET, new Quaternionf(), Vec3.ZERO))).get(BlockPos.ZERO));
+    }
 
     private static AABB box(double x0, double y0, double z0, double x1, double y1, double z1) {
         return new AABB(x0 / 16, y0 / 16, z0 / 16, x1 / 16, y1 / 16, z1 / 16);

@@ -1,3 +1,10 @@
 {
-  "parent": "mg3_mount"
+  "parent": "mg3_mount",
+  "parts": [
+    {"from": [-14, 62, 20], "to": [14, 78, 110], "color": "dark"},
+    {"from": [-28, 78, 25], "to": [28, 142, 100], "color": "black"},
+    {"from": [-20, 88, 22], "to": [20, 134, 25], "color": "lens"},
+    {"from": [-30, -175, 20], "to": [30, -45, 150], "color": "gunmetal"},
+    {"from": [-34, -50, 15], "to": [34, -40, 155], "color": "dark"}
+  ]
 }

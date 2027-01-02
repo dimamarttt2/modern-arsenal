@@ -85,8 +85,9 @@ public class MountBlock extends WorkspaceBlock {
     public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         boolean modelled = state.getValue(COLLISION_MODE) == WorkspaceCollisionMode.NONE
                 && !(context instanceof EntityCollisionContext entity && entity.getEntity() instanceof Projectile);
-        return modelled && level.getBlockEntity(pos) instanceof MountBlockEntity mount ? mount.solid().shape()
-                : super.getCollisionShape(state, level, pos, context);
+        if (!modelled) return super.getCollisionShape(state, level, pos, context);
+        // Sable asks with no block entity for the mass: empty there, and a body of mounts alone is thrown away
+        return level.getBlockEntity(pos) instanceof MountBlockEntity mount ? mount.solid().shape() : MountSolids.foot(full);
     }
 
     /** Its renderer draws it all. */
