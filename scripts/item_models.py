@@ -365,6 +365,54 @@ def torpedo_acoustic():
     return torpedo("tpk_green", "rubber", "yellow")
 
 
+def torpedo_modular():
+    """Assembled from modules: the grey of bare sections, a red charge ring; the straight head's brass nose."""
+    return torpedo("haze", "brass", "red")
+
+
+def torpedo_modular_acoustic():
+    return torpedo("haze", "rubber", "red")
+
+
+def joint(z0, z1):
+    """The bolted rings a torpedo's sections meet by."""
+    return cyl(8, 8, z0 - 1, z0, 4.4, "steel_dk") + cyl(8, 8, z1, z1 + 1, 4.4, "steel_dk")
+
+
+def torpedo_head(nose):
+    """The head section: a blunt nose, round in steps."""
+    els = cyl(8, 8, 3, 10, 4, "haze") + cyl(8, 8, 2, 3, 4.4, "steel_dk")
+    for z0, z1, r in ((10, 11.6, 3.6), (11.6, 13, 2.9), (13, 14, 1.9)):
+        els += cyl(8, 8, z0, z1, r, nose)
+    return els
+
+
+def torpedo_section(band):
+    """A middle section with the colour of what is in it: red charge, blue fuel."""
+    return joint(3, 13) + cyl(8, 8, 3, 13, 4, "haze") + cyl(8, 8, 5, 11, 4.2, band)
+
+
+def torpedo_engine(band):
+    """The tail: a cone, four fins and two propellers."""
+    els = cyl(8, 8, 8, 13, 4, "haze") + cyl(8, 8, 13, 14, 4.4, "steel_dk") + cyl(8, 8, 9.5, 11, 4.2, band)
+    for z0, z1, r, c in ((6, 8, 3.2, "haze"), (4, 6, 2.4, "haze_dk"), (1.5, 4, 0.8, "brass")):
+        els += cyl(8, 8, z0, z1, r, c)
+    return els + wings(5, 8, 9, 0.6, "steel_dk", (0, 90)) + wings(3.2, 3.9, 6.4, 1.2, "brass", (0, 90)) \
+        + wings(1.8, 2.5, 6, 1.2, "brass")
+
+
+def torpedo_fuse(top):
+    """An exploder: a threaded plug with its booster and what sets it off on top."""
+    els = cyl(8, 8, 3, 4.5, 2.4, "brass") + cyl(8, 8, 4.5, 9, 3.4, "steel_md") + cyl(8, 8, 9, 10, 3.8, "steel_dk")
+    if top == "contact":
+        return els + cyl(8, 8, 10, 13, 0.8, "steel") + wings(12.4, 13.2, 7, 0.8, "steel", (0, 90))
+    if top == "magnetic":
+        return els + cyl(8, 8, 10, 13, 2, "black") + cyl(8, 8, 10.6, 11.4, 2.6, "copper") \
+            + cyl(8, 8, 12, 12.8, 2.6, "copper")
+    return els + cyl(8, 8, 10, 11, 2, "black") + [box([7.6, 7.6, 11], [8.4, 8.4, 15], "steel"),
+                                                  box([7.2, 7.2, 14.6], [8.8, 8.8, 15.4], "red")]
+
+
 def disc(y0, y1, h, c, cx=8, cz=8):
     """An eight-sided upright disc of half-size h."""
     a = h * math.tan(math.radians(22.5))
@@ -815,6 +863,15 @@ PART_ITEMS = {
     "atgm_warhead": atgm_warhead,
     "atgm_motor": atgm_motor,
     "atgm_guidance": atgm_guidance,
+    "torpedo_head_straight": lambda: torpedo_head("brass"),
+    "torpedo_head_acoustic": lambda: torpedo_head("rubber"),
+    "torpedo_fuse_contact": lambda: torpedo_fuse("contact"),
+    "torpedo_fuse_magnetic": lambda: torpedo_fuse("magnetic"),
+    "torpedo_fuse_remote": lambda: torpedo_fuse("remote"),
+    "torpedo_charge": lambda: torpedo_section("red"),
+    "torpedo_fuel": lambda: torpedo_section("blue"),
+    "torpedo_engine_gas": lambda: torpedo_engine("he"),
+    "torpedo_engine_electric": lambda: torpedo_engine("cyan"),
 }
 
 
@@ -1002,6 +1059,10 @@ MODELS = {
     "entity/atgm_missile_torpedo_acoustic": (torpedo_acoustic, None),
     "item/torpedo_straight": (torpedo_straight, DISPLAY_LONG),
     "item/torpedo_acoustic": (torpedo_acoustic, DISPLAY_LONG),
+    "entity/atgm_missile_torpedo_modular": (torpedo_modular, None),
+    "entity/atgm_missile_torpedo_modular_acoustic": (torpedo_modular_acoustic, None),
+    "item/torpedo_modular": (torpedo_modular, DISPLAY_LONG),
+    "item/torpedo_modular_acoustic": (torpedo_modular_acoustic, DISPLAY_LONG),
     "block/torpedo_tube": (torpedo_tube, DISPLAY_TUBE),
     "block/torpedo_tube_loaded": (lambda: torpedo_tube() + torpedo_cover(), DISPLAY_TUBE),
     "block/sonar": (sonar, DISPLAY_SIGHT),
@@ -1057,6 +1118,10 @@ BLOCKSTATES = {
 } | {f"atgm_tube_{k}": facing_parts([(f"atgm_tube_{k}", {"ammo": "0"}), (f"atgm_tube_{k}_loaded", {"ammo": "1"})])
      for k in SINGLES}
 
+
+# Item models another one stands in for, by a property of the stack (AtgmClient).
+OVERRIDES = {"item/torpedo_modular": [
+    {"predicate": {"modernarsenal:acoustic": 1}, "model": "modernarsenal:item/torpedo_modular_acoustic"}]}
 
 FACES = ("north", "south", "west", "east", "up", "down")
 
@@ -1137,7 +1202,8 @@ ASSEMBLIES = [
     ["item/tool/optics_adjuster", "item/tool/optics_adjuster_dial"],
     ["item/tool/optics_connector", "item/tool/optics_connector_jaw_l", "item/tool/optics_connector_jaw_r"],
     ["block/radar_search", "block/radar_search_antenna"],
-] + [[f"entity/atgm_missile_{k}"] for k in ("kornet", "konkurs", "tow2a", "ataka", "spike", "spike_er", "torpedo_straight", "torpedo_acoustic")]
+] + [[f"entity/atgm_missile_{k}"] for k in ("kornet", "konkurs", "tow2a", "ataka", "spike", "spike_er", "torpedo_straight", "torpedo_acoustic",
+                                                "torpedo_modular", "torpedo_modular_acoustic")]
 
 
 def built():
@@ -1180,6 +1246,8 @@ def write_models():
         if disp:
             data["display"] = disp
             data["gui_light"] = "side"
+        if name in OVERRIDES:
+            data["overrides"] = OVERRIDES[name]
         path = os.path.join(ASSETS, f"models/{name}.json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
         with open(path, "w", encoding="utf-8") as f:

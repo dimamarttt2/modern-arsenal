@@ -49,6 +49,15 @@ public final class AtgmScript {
                 .map(AtgmMissile.class::cast).min(Comparator.comparingInt(m -> m.tickCount));
     }
 
+    /** Sets off every remote-fused torpedo in the water that left one of {@code mounts}; false when there was none. */
+    public static boolean detonate(ServerLevel level, Collection<BlockPos> mounts) {
+        boolean any = false;
+        for (UUID id : java.util.List.copyOf(LAUNCHERS.keySet())) {
+            if (from(level, id, mounts) && level.getEntity(id) instanceof Torpedo torpedo) any |= torpedo.command(level);
+        }
+        return any;
+    }
+
     static void gone(UUID missile) {
         ORDERS.remove(missile);
         LAUNCHERS.remove(missile);

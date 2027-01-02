@@ -108,6 +108,20 @@ def atgm():
                 "result": {"id": MA + b, "count": 1}})
 
 
+def torpedo_modules():
+    explosive = {"I": IRON, "E": EXPLOSIVE}
+    shaped("torpedo_head_straight", ["IRI", "ITI"], {"I": IRON, "R": REDSTONE, "T": TUBE})
+    shaped("torpedo_head_acoustic", ["INI", "IGI"], {"I": IRON, "N": "minecraft:note_block", "G": GUIDANCE})
+    shaped("torpedo_fuse_contact", ["NEN", " N "], {"N": IRON_NUGGET, "E": EXPLOSIVE})
+    shaped("torpedo_fuse_magnetic", ["NCN", " E "], {"N": IRON_NUGGET, "C": "minecraft:compass", "E": EXPLOSIVE})
+    shaped("torpedo_fuse_remote", ["NLN", " E "], {"N": IRON_NUGGET, "L": "create:redstone_link", "E": EXPLOSIVE})
+    shaped("torpedo_charge", ["IEI", "IEI"], explosive)
+    shaped("torpedo_fuel", ["IPI", "IBI"], {"I": IRON, "P": POWDER, "B": "minecraft:blaze_powder"})
+    k = {"I": IRON, "S": "create:shaft", "P": "create:propeller"}
+    shaped("torpedo_engine_gas", [" S ", "IBI", " P "], k | {"B": "minecraft:blaze_powder"})
+    shaped("torpedo_engine_electric", [" S ", "IRI", " P "], k | {"R": "#c:storage_blocks/redstone"})
+
+
 def navy():
     shaped("radar_search", ["BBB", "NTN", "CSC"], {"B": BRASS, "N": COPPER, "T": TUBE, "C": CASING, "S": "create:shaft"})
     shaped("radar_track", ["NNN", "TPT", "ACA"], {"N": COPPER, "T": TUBE, "P": PRECISION, "A": ARMOR, "C": CASING})
@@ -127,4 +141,5 @@ if __name__ == "__main__":
     optics()
     machine_guns()
     navy()
+    torpedo_modules()
     atgm()

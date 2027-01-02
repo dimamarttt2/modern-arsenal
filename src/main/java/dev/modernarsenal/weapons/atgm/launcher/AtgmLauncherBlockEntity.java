@@ -360,6 +360,11 @@ public class AtgmLauncherBlockEntity extends OffsetBlockEntity implements Assemb
         return true;
     }
 
+    /** Sets off the remote-fused torpedoes this group has in the water. */
+    public boolean detonate() {
+        return level instanceof ServerLevel server && AtgmScript.detonate(server, groupPositions());
+    }
+
     /** A missile is loaded and the launch cooldown is over. */
     public boolean ready() {
         return level != null && level.getGameTime() >= nextLaunch && loaded() > 0;

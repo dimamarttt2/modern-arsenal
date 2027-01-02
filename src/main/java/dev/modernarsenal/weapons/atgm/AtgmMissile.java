@@ -147,6 +147,11 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
         return Optional.ofNullable(typeId);
     }
 
+    /** Its kind, as its round was built. */
+    Optional<AtgmType> type() {
+        return typeId == null ? Optional.empty() : Atgm.type(typeId).map(t -> t.of(getItem()));
+    }
+
     @Override
     public ItemStack getItem() {
         return entityData.get(ROUND);
@@ -159,7 +164,7 @@ public class AtgmMissile extends Projectile implements ItemSupplier {
             if (playback != null) show(playback.next());
             return;
         }
-        AtgmType type = typeId == null ? null : Atgm.type(typeId).orElse(null);
+        AtgmType type = type().orElse(null);
         if (type == null) {
             discard();
             return;

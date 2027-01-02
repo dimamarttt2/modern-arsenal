@@ -144,7 +144,7 @@ public class SonarBlockEntity extends PoweredSensor {
             if (distance < range && Water.open(level, at, hull)) hear(hull.body().getUniqueId(), kind(hull), hull.mark(), at, 1 - distance / range);
         }
         for (Torpedo torpedo : torpedoes(level, at, TORPEDO_NOISE * hearing)) {
-            double range = TORPEDO_NOISE * hearing, distance = torpedo.position().distanceTo(at);
+            double range = TORPEDO_NOISE * hearing * torpedo.noise(), distance = torpedo.position().distanceTo(at);
             if (distance < range && Water.open(level, at, torpedo.position())) {
                 hear(torpedo.getUUID(), kind(torpedo), torpedo.position(), at, 1 - distance / range);
             }

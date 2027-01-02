@@ -10,17 +10,20 @@ import dev.modernarsenal.synaxis.BlockPlantPort;
 
 import java.util.List;
 
-/** An ATGM mount on the bus: {@code fire} launches one missile each time it turns on; counts are of its whole group. */
+/**
+ * An ATGM mount on the bus: {@code fire} launches one missile each time it turns on, {@code detonate} sets off its
+ * remote-fused torpedoes; counts are of its whole group.
+ */
 final class LauncherPort extends BlockPlantPort<AtgmLauncherBlockEntity> {
 
     private static final ComponentTypeId TYPE = ComponentTypeId.of("modernarsenal:plant/atgm_launcher");
     private static final ComponentSchema SCHEMA = ComponentSchema.of(
-            List.of(PortDef.input("fire", SignalType.BOOLEAN)),
+            List.of(PortDef.input("fire", SignalType.BOOLEAN), PortDef.input("detonate", SignalType.BOOLEAN)),
             List.of(PortDef.output("loaded", SignalType.REAL), PortDef.output("tubes", SignalType.REAL),
                     PortDef.output("ready", SignalType.BOOLEAN)));
 
     private static final class Memory {
-        private boolean fire;
+        private boolean fire, detonate;
     }
 
     LauncherPort(AtgmLauncherBlockEntity mount, EndpointId endpoint) {
@@ -45,9 +48,14 @@ final class LauncherPort extends BlockPlantPort<AtgmLauncherBlockEntity> {
     @Override
     public void applyInput(String name, SignalValue value) {
         Memory memory = memory(Memory::new);
-        boolean fire = bool(value);
-        if (fire && !memory.fire) blockEntity.fire();
-        memory.fire = fire;
+        boolean on = bool(value);
+        if (name.equals("detonate")) {
+            if (on && !memory.detonate) blockEntity.detonate();
+            memory.detonate = on;
+        } else {
+            if (on && !memory.fire) blockEntity.fire();
+            memory.fire = on;
+        }
     }
 
     @Override

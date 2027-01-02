@@ -146,9 +146,9 @@ public class AtgmTubeBlock extends OffsetBlock {
 
     @Override
     protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.isShiftKeyDown() || !(level.getBlockEntity(pos) instanceof AtgmLauncherBlockEntity launcher)) {
-            return InteractionResult.PASS;
-        }
+        if (!(level.getBlockEntity(pos) instanceof AtgmLauncherBlockEntity launcher)) return InteractionResult.PASS;
+        // an empty hand without sneaking sends the command to a remote torpedo
+        if (!player.isShiftKeyDown()) return launcher.detonate() ? InteractionResult.SUCCESS : InteractionResult.PASS;
         if (!level.isClientSide) {
             ItemStack out = launcher.unload();
             if (!out.isEmpty() && !player.getInventory().add(out)) player.drop(out, false);

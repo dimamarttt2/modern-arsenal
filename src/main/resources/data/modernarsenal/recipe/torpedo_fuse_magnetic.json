@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "N": {
+      "tag": "c:nuggets/iron"
+    },
+    "C": {
+      "item": "minecraft:compass"
+    },
+    "E": {
+      "tag": "modernarsenal:era/explosive_sheet"
+    }
+  },
+  "pattern": [
+    "NCN",
+    " E "
+  ],
+  "result": {
+    "id": "modernarsenal:torpedo_fuse_magnetic",
+    "count": 1
+  }
+}

@@ -62,7 +62,25 @@ public final class Torpedo extends AtgmMissile {
     @Override
     public void tick() {
         super.tick();
-        if (level().isClientSide && getItem().is(Atgm.STRAIGHT_TORPEDO.get()) && Water.at(level(), position())) wake();
+        if (level().isClientSide && gas() && Water.at(level(), position())) wake();
+    }
+
+    private boolean gas() {
+        return getItem().is(Atgm.STRAIGHT_TORPEDO.get())
+                || getItem().is(Atgm.MODULAR_TORPEDO.get()) && !TorpedoItem.build(getItem()).electric();
+    }
+
+    /** How far a sonar hears it run, as a share of a gas torpedo. */
+    public double noise() {
+        return type().map(t -> t.torpedo().noise()).orElse(1.0);
+    }
+
+    /** Goes off where it is, if its fuse takes commands and it is armed. */
+    boolean command(ServerLevel level) {
+        AtgmType type = type().orElse(null);
+        if (type == null || !type.torpedo().remote() || flown() <= type.torpedo().arm()) return false;
+        detonate(level, type, position(), "on command");
+        return true;
     }
 
     /** The bubbles of a gas engine: behind it and on the surface over it. An electric one leaves none. */
@@ -181,7 +199,7 @@ public final class Torpedo extends AtgmMissile {
             }
             return true;
         }
-        if (!armed || !Water.at(level, to)) return false;
+        if (!armed || kind.fuse() <= 0 || !Water.at(level, to)) return false;
         BlockHitResult keel = level.clip(new ClipContext(to, to.add(0, kind.fuse(), 0), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
         SubLevel hull = keel.getType() == HitResult.Type.MISS ? null : Sable.HELPER.getContaining(level, keel.getBlockPos());
         if (hull == null || Hulls.joined(hull, own)) return false;

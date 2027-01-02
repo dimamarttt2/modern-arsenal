@@ -81,6 +81,45 @@ final class NavyScenes {
         scene.markAsFinished();
     }
 
+    static void torpedoAssembly(SceneBuilder scene, SceneBuildingUtil util) {
+        scene.title("torpedo_assembly", "Modular torpedoes");
+        scene.configureBasePlate(0, 0, 7);
+        scene.scaleSceneView(0.9F);
+        scene.showBasePlate();
+        scene.idle(10);
+
+        BlockPos tube = util.grid().at(3, 2, 4);
+        Vec3 side = util.vector().blockSurface(tube, Direction.WEST), top = util.vector().topOf(tube);
+        scene.world().showSection(util.select().fromTo(0, 1, 0, 6, 1, 2), Direction.UP);
+        scene.world().showSection(util.select().fromTo(2, 1, 3, 4, 2, 6), Direction.DOWN);
+        scene.idle(20);
+        scene.overlay().showControls(top, Pointing.DOWN, 100).withItem(Atgm.MODULAR_TORPEDO.toStack());
+        scene.overlay().showText(100).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("A modular torpedo is assembled in a crafting grid: one head, one fuse, one engine and the sections between them");
+        scene.idle(110);
+        scene.overlay().showControls(top, Pointing.DOWN, 100).withItem(Atgm.HEAD_ACOUSTIC.toStack());
+        scene.overlay().showText(100).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("The head chooses how it finds a ship: straight on the course of the sight, or by the noise of the hull");
+        scene.idle(110);
+        scene.overlay().showControls(top, Pointing.DOWN, 100).withItem(Atgm.CHARGE.toStack());
+        scene.overlay().showText(100).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("Charge and fuel sections share four places. More charge opens a bigger hole, more fuel carries it farther");
+        scene.idle(110);
+        scene.overlay().showControls(top, Pointing.DOWN, 100).withItem(Atgm.ENGINE_ELECTRIC.toStack());
+        scene.overlay().showText(100).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("A steam-gas engine is faster and goes farther, but bubbles give it away. An electric one is quiet");
+        scene.idle(110);
+        scene.overlay().showControls(top, Pointing.DOWN, 100).withItem(Atgm.MODULAR_TORPEDO.toStack());
+        scene.overlay().showText(100).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("Use the torpedo in the air to set how deep it runs, sneak to set it shallower");
+        scene.idle(110);
+        scene.overlay().showControls(top, Pointing.DOWN, 100).withItem(Atgm.FUSE_REMOTE.toStack());
+        scene.overlay().showText(100).attachKeyFrame().pointAt(side).placeNearTarget()
+                .text("With a remote fuse, right-click the tube with an empty hand to set the torpedo off");
+        scene.idle(110);
+        scene.markAsFinished();
+    }
+
     static void sonar(SceneBuilder scene, SceneBuildingUtil util) {
         scene.title("sonar", "Listening and pinging with a sonar");
         scene.configureBasePlate(0, 0, 7);

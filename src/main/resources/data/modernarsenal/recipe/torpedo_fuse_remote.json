@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "N": {
+      "tag": "c:nuggets/iron"
+    },
+    "L": {
+      "item": "create:redstone_link"
+    },
+    "E": {
+      "tag": "modernarsenal:era/explosive_sheet"
+    }
+  },
+  "pattern": [
+    "NLN",
+    " E "
+  ],
+  "result": {
+    "id": "modernarsenal:torpedo_fuse_remote",
+    "count": 1
+  }
+}

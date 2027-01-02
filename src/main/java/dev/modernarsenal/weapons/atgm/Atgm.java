@@ -11,6 +11,7 @@ import dev.modernarsenal.registry.MARegistries;
 import dev.modernarsenal.registry.TabSection;
 import dev.modernarsenal.weapons.atgm.client.AtgmClient;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponentType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -22,6 +23,8 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.crafting.RecipeSerializer;
+import net.minecraft.world.item.crafting.SimpleCraftingRecipeSerializer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.IEventBus;
@@ -88,6 +91,28 @@ public final class Atgm {
     public static final DeferredItem<Item> STRAIGHT_TORPEDO = MARegistries.ITEMS.registerSimpleItem("torpedo_straight", new Item.Properties().stacksTo(1));
     public static final DeferredItem<Item> ACOUSTIC_TORPEDO = MARegistries.ITEMS.registerSimpleItem("torpedo_acoustic", new Item.Properties().stacksTo(1));
 
+    /** The modules a modular torpedo is assembled from, and the torpedo they make. */
+    public static final DeferredItem<Item> HEAD_STRAIGHT = MARegistries.ITEMS.registerSimpleItem("torpedo_head_straight");
+    public static final DeferredItem<Item> HEAD_ACOUSTIC = MARegistries.ITEMS.registerSimpleItem("torpedo_head_acoustic");
+    public static final DeferredItem<Item> FUSE_CONTACT = MARegistries.ITEMS.registerSimpleItem("torpedo_fuse_contact");
+    public static final DeferredItem<Item> FUSE_MAGNETIC = MARegistries.ITEMS.registerSimpleItem("torpedo_fuse_magnetic");
+    public static final DeferredItem<Item> FUSE_REMOTE = MARegistries.ITEMS.registerSimpleItem("torpedo_fuse_remote");
+    public static final DeferredItem<Item> CHARGE = MARegistries.ITEMS.registerSimpleItem("torpedo_charge");
+    public static final DeferredItem<Item> FUEL = MARegistries.ITEMS.registerSimpleItem("torpedo_fuel");
+    public static final DeferredItem<Item> ENGINE_GAS = MARegistries.ITEMS.registerSimpleItem("torpedo_engine_gas");
+    public static final DeferredItem<Item> ENGINE_ELECTRIC = MARegistries.ITEMS.registerSimpleItem("torpedo_engine_electric");
+    public static final DeferredItem<Item> MODULAR_TORPEDO = MARegistries.ITEMS.registerItem("torpedo_modular",
+            TorpedoItem::new, new Item.Properties().stacksTo(1));
+    private static final List<DeferredItem<Item>> MODULES = List.of(HEAD_STRAIGHT, HEAD_ACOUSTIC, FUSE_CONTACT, FUSE_MAGNETIC,
+            FUSE_REMOTE, CHARGE, FUEL, ENGINE_GAS, ENGINE_ELECTRIC);
+
+    public static final DeferredHolder<DataComponentType<?>, DataComponentType<TorpedoBuild>> BUILD =
+            MARegistries.DATA_COMPONENTS.registerComponentType("torpedo_build",
+                    b -> b.persistent(TorpedoBuild.CODEC).networkSynchronized(TorpedoBuild.STREAM_CODEC));
+    static final DeferredHolder<RecipeSerializer<?>, RecipeSerializer<TorpedoAssemblyRecipe>> ASSEMBLY =
+            MARegistries.RECIPE_SERIALIZERS.register("torpedo_assembly",
+                    () -> new SimpleCraftingRecipeSerializer<>(TorpedoAssemblyRecipe::new));
+
     public static final List<DeferredItem<Item>> PARTS = List.of(
             MARegistries.ITEMS.registerSimpleItem("atgm_warhead"),
             MARegistries.ITEMS.registerSimpleItem("atgm_motor"),
@@ -116,7 +141,8 @@ public final class Atgm {
     public static void init(IEventBus modBus) {
         ENTITIES.register(modBus);
         ROUNDS.forEach(TabSection.ATGM.items::add);
-        TabSection.ATGM.items.addAll(List.of(STRAIGHT_TORPEDO, ACOUSTIC_TORPEDO));
+        TabSection.ATGM.items.addAll(List.of(STRAIGHT_TORPEDO, ACOUSTIC_TORPEDO, MODULAR_TORPEDO));
+        TabSection.ATGM.items.addAll(MODULES);
         EraShots.ownHook(AtgmMissile.class);
         EraShots.ownHook(Torpedo.class);
         NeoForge.EVENT_BUS.addListener((AddReloadListenerEvent e) -> e.addListener(new Types()));
@@ -152,7 +178,8 @@ public final class Atgm {
 
     /** The missile an item is, empty when it is none. */
     public static Optional<AtgmType> typeOf(ItemStack round) {
-        return round.isEmpty() ? Optional.empty() : Optional.ofNullable(byAmmo.get(BuiltInRegistries.ITEM.getKey(round.getItem())));
+        return round.isEmpty() ? Optional.empty()
+                : Optional.ofNullable(byAmmo.get(BuiltInRegistries.ITEM.getKey(round.getItem()))).map(t -> t.of(round));
     }
 
     /**

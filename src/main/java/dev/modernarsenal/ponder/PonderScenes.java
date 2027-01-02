@@ -55,7 +55,11 @@ public final class PonderScenes implements PonderPlugin {
                 .addStoryBoard("atgm/tubes", WeaponScenes::tubes);
         helper.forComponents(ModernArsenal.id("torpedo_tube"), Atgm.STRAIGHT_TORPEDO.getId(), Atgm.ACOUSTIC_TORPEDO.getId())
                 .addStoryBoard("navy/torpedo_tube", NavyScenes::torpedoTube)
-                .addStoryBoard("atgm/linking", WeaponScenes::linkTube);
+                .addStoryBoard("atgm/linking", WeaponScenes::linkTube)
+                .addStoryBoard("navy/torpedo_tube", NavyScenes::torpedoAssembly);
+        helper.forComponents(Stream.of(Atgm.MODULAR_TORPEDO, Atgm.HEAD_STRAIGHT, Atgm.HEAD_ACOUSTIC, Atgm.FUSE_CONTACT,
+                        Atgm.FUSE_MAGNETIC, Atgm.FUSE_REMOTE, Atgm.CHARGE, Atgm.FUEL, Atgm.ENGINE_GAS, Atgm.ENGINE_ELECTRIC)
+                .map(DeferredHolder::getId).toList()).addStoryBoard("navy/torpedo_tube", NavyScenes::torpedoAssembly);
         helper.forComponents(Navy.SONAR_ITEM.getId()).addStoryBoard("navy/sonar", NavyScenes::sonar);
         helper.forComponents(Navy.MONITOR.getId(), Navy.SONAR_ITEM.getId(), Navy.RADAR_SEARCH.getId(), Navy.RADAR_TRACK.getId(), Navy.RADAR_WARNER.getId())
                 .addStoryBoard("navy/monitor", NavyScenes::monitor);

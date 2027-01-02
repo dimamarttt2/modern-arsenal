@@ -1,0 +1,20 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "E": {
+      "tag": "modernarsenal:era/explosive_sheet"
+    }
+  },
+  "pattern": [
+    "IEI",
+    "IEI"
+  ],
+  "result": {
+    "id": "modernarsenal:torpedo_charge",
+    "count": 1
+  }
+}

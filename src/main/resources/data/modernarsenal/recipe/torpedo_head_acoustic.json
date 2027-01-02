@@ -1,0 +1,23 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "key": {
+    "I": {
+      "tag": "c:plates/iron"
+    },
+    "N": {
+      "item": "minecraft:note_block"
+    },
+    "G": {
+      "item": "modernarsenal:atgm_guidance"
+    }
+  },
+  "pattern": [
+    "INI",
+    "IGI"
+  ],
+  "result": {
+    "id": "modernarsenal:torpedo_head_acoustic",
+    "count": 1
+  }
+}
