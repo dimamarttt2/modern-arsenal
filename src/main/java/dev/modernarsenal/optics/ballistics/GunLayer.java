@@ -259,6 +259,20 @@ public final class GunLayer {
         return model;
     }
 
+    /** How far the shot at hand carries over level ground, blocks; 0 while it is not known. */
+    public int reach(ServerLevel level) {
+        Ballistics.ShotModel model = model(level);
+        if (model == null) return 0;
+        if (model != ranged) {
+            ranged = model;
+            range = (int) Ballistics.farthest(model, pivot(level), shot().speed());
+        }
+        return range;
+    }
+
+    private Ballistics.ShotModel ranged;
+    private int range;
+
     /** The muzzle in the world now, null before the shot is known. */
     public Vec3 muzzle(ServerLevel level) {
         Shot shot = shot();

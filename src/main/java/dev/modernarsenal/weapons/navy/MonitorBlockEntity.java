@@ -603,10 +603,10 @@ public final class MonitorBlockEntity extends SightBlockEntity {
                 String block = level.isLoaded(weapons.get(w)) ? level.getBlockState(weapons.get(w)).getBlock().getDescriptionId() : "";
                 boolean along = channel.firesAlong(w);
                 shown.add(new MonitorView.Weapon(channel.weaponName(w), block, channel.launcherRounds(w), along || channel.fires(w),
-                        cannon ? MonitorView.Role.CANNON : along ? MonitorView.Role.ALONG : MonitorView.Role.OTHER, channel.readiness(w)));
+                        cannon ? MonitorView.Role.CANNON : along ? MonitorView.Role.ALONG : MonitorView.Role.OTHER, channel.readiness(w), channel.reach(w)));
             }
             if (channel.ownGun().isPresent()) {
-                shown.add(new MonitorView.Weapon("", channel.getBlockState().getBlock().getDescriptionId(), -1, true, MonitorView.Role.BUILT_IN, channel.ownReadiness()));
+                shown.add(new MonitorView.Weapon("", channel.getBlockState().getBlock().getDescriptionId(), -1, true, MonitorView.Role.BUILT_IN, channel.ownReadiness(), 0));
             }
             all.add(new MonitorView.Arms(i, channel.getBlockPos(), channel.title(), channel.armed(), channel.battery(), cannons > 1, channel.busy(), channel.drives(), channel.batteryInterval(), shown));
         }

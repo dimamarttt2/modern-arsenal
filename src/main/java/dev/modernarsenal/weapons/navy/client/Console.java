@@ -322,7 +322,8 @@ final class Console {
                 g.fill(x, y, x + wide, y + high, on ? GRID : PANE);
                 if (!arms.busy() && row.at(px, py)) g.renderOutline(x, y, wide, high, TEXT);
                 if (w.fires()) g.fill(x, y, x + 2, y + high, arms.armed() ? WARN : DIM);
-                Component state = w.state() == null ? Component.empty() : Component.translatable(KEY + "state." + w.state().name().toLowerCase(Locale.ROOT));
+                Component state = w.state() == null ? Component.empty() : w.reach() > 0 ? Component.translatable(KEY + "state.past", w.reach())
+                        : Component.translatable(KEY + "state." + w.state().name().toLowerCase(Locale.ROOT));
                 int used = font.width(state);
                 int colour = w.state() == Readiness.READY ? FRIEND : WARN;
                 g.drawString(font, state, x + wide - used - 2, y + (high - 7) / 2, colour, false);

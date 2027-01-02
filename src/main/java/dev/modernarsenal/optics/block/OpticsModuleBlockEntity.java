@@ -1137,6 +1137,13 @@ public class OpticsModuleBlockEntity extends OffsetBlockEntity implements Contro
 
     /** Of the gun this channel is built into. */
     @Nullable
+    /** For a weapon whose point is too far, how far its shell does carry, blocks; 0 otherwise. */
+    public int reach(int weapon) {
+        if (readiness(weapon) != Readiness.FAR || !(level instanceof ServerLevel server)) return 0;
+        BlockPos at = weapons().get(weapon);
+        return level.getBlockEntity(at) instanceof AtgmLauncherBlockEntity ? 0 : GunLayer.of(server, at).reach(server);
+    }
+
     public Readiness ownReadiness() {
         return gunStates.get(worldPosition);
     }

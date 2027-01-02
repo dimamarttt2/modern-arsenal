@@ -14,6 +14,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.util.SimpleBitStorage;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.MapColor;
@@ -26,11 +28,14 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.OptionalInt;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
 
 /**
  * The land as the channels of a monitor have seen it: map colour, height and what saw it, by cells of the world,
@@ -48,12 +53,12 @@ final class Terrain extends SavedData {
     private static final int MOST_LOOKS = 256;
     private static final int MOST = 16384, STEP = 1 << CELL;
     /** Places for a chunk looked at in a tick, loaded or not; chunks being read from the save at once. */
-    private static final int PLACES = 8192, READS = 192;
+    private static final int PLACES = 8192, READS = 192, LAID_AT_ONCE = 4;
     /** A lens moved this far or turned past this cosine looks at new land. */
     private static final double MOVED = 32, TURNED = Math.cos(Math.toRadians(10));
     /** The same for the looks, which follow more closely, and not more often than every so many ticks. */
     private static final double SWEPT_BY = 8, SWUNG = Math.cos(Math.toRadians(3));
-    private static final int DRESS_EVERY = 5, RESTART_EVERY = 200;
+    private static final int DRESS_EVERY = 5, RESTART_EVERY = 200, RETRY_EVERY = 200;
     private static final int BEARINGS = 180;
 
     /** A chunk's columns, loaded or saved; coordinates within the chunk, heights of the highest block. */
@@ -99,6 +104,12 @@ final class Terrain extends SavedData {
     /** Chunks asked of the save, and how many of them have not answered. */
     private final Set<Long> asked = new HashSet<>();
     private int reading;
+    /** Those that gave nothing to paint, to be asked again: not laid yet then, or the lens gone by. */
+    private final Set<Long> missed = new HashSet<>();
+    private long retriedAt;
+    /** Chunks the save holds only the start of, their land still to be laid, and how many are being laid. */
+    private final Set<Long> unlaid = new LinkedHashSet<>();
+    private int laying;
 
     static Terrain of(ServerLevel level, UUID map) {
         return level.getDataStorage().computeIfAbsent(new Factory<>(Terrain::new, (tag, registries) -> load(tag)), "modernarsenal_map_" + map);
@@ -161,6 +172,14 @@ final class Terrain extends SavedData {
             ring = 0;
             place = -1;
         }
+        if (level.getGameTime() - retriedAt >= RETRY_EVERY) {
+            retriedAt = level.getGameTime();
+            asked.removeAll(missed);
+            missed.clear();
+        }
+        for (var next = unlaid.iterator(); saved && laying < LAID_AT_ONCE && next.hasNext(); next.remove()) {
+            lay(level, new ChunkPos(next.next()), cameras);
+        }
         Vec3 middle = cameras.getFirst().eye();
         int most = (int) Math.ceil(range / 16), again = chunks / 4;
         // unwatched, only what is loaded is painted, and that can be found at leisure
@@ -190,7 +209,7 @@ final class Terrain extends SavedData {
                 // what is on the map already is only freshened, a few chunks at a time
                 if (height(x * 16 + 8, z * 16 + 8).isEmpty()) chunks--;
                 else if (again-- <= 0) continue;
-                paint(level, x, z, columns(chunk), cameras);
+                paint(level, x, z, columns(chunk, Heightmap.Types.WORLD_SURFACE, Heightmap.Types.OCEAN_FLOOR), cameras);
             } else if (saved && !asked.contains(ChunkPos.asLong(x, z))) {
                 // the walk waits here, or the chunks would fill in by scraps of far rings
                 if (reading >= READS) {
@@ -272,22 +291,38 @@ final class Terrain extends SavedData {
         reading++;
         level.getChunkSource().chunkMap.read(new ChunkPos(x, z))
                 // unpacked off the server's thread: the palettes of many chunks a tick stall it
-                .thenApplyAsync(tag -> tag.map(t -> columns(level, t)), Util.backgroundExecutor())
+                .thenApplyAsync(tag -> tag.map(t -> Optional.ofNullable(columns(level, t))), Util.backgroundExecutor())
                 .whenCompleteAsync((found, error) -> {
                     reading--;
-                    if (error == null) found.ifPresent(columns -> paint(level, x, z, columns, cameras));
+                    if (error == null && found.isPresent() && found.get().isEmpty()) unlaid.add(ChunkPos.asLong(x, z));
+                    else if (error != null || found.isEmpty() || !paint(level, x, z, found.get().get(), cameras)) missed.add(ChunkPos.asLong(x, z));
                 }, level.getServer());
     }
 
-    private static Columns columns(LevelChunk chunk) {
+    /** Lays the land of a chunk the world only began, as far as its surface, and paints it. */
+    private void lay(ServerLevel level, ChunkPos at, List<Lens> cameras) {
+        laying++;
+        // asked from another thread, the chunk source does not hold the server's until the chunk is made
+        CompletableFuture.supplyAsync(() -> level.getChunkSource().getChunkFuture(at.x, at.z, ChunkStatus.CARVERS, true), Util.backgroundExecutor())
+                .thenCompose(future -> future)
+                .whenCompleteAsync((result, error) -> {
+                    laying--;
+                    ChunkAccess chunk = error == null ? result.orElse(null) : null;
+                    if (chunk == null || !paint(level, at.x, at.z, columns(chunk, Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG), cameras)) {
+                        missed.add(at.toLong());
+                    }
+                }, level.getServer());
+    }
+
+    private static Columns columns(ChunkAccess chunk, Heightmap.Types surface, Heightmap.Types floor) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         return new Columns() {
             public int top(int x, int z) {
-                return chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
+                return chunk.getHeight(surface, x, z);
             }
 
             public int floor(int x, int z) {
-                return chunk.getHeight(Heightmap.Types.OCEAN_FLOOR, x, z);
+                return chunk.getHeight(floor, x, z);
             }
 
             public BlockState block(int x, int y, int z) {
@@ -342,12 +377,12 @@ final class Terrain extends SavedData {
     }
 
     /** As on a map: lit by the slope to the north, water by its depth. */
-    private void paint(ServerLevel level, int chunkX, int chunkZ, Columns columns, List<Lens> cameras) {
+    private boolean paint(ServerLevel level, int chunkX, int chunkZ, Columns columns, List<Lens> cameras) {
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
         // whole: a chunk read from the save is not read again for the columns past a sector's edge
         Lens day = lensAt(cameras, DAY, chunkX * 16 + 8, chunkZ * 16 + 8);
         Lens thermal = lensAt(cameras, THERMAL, chunkX * 16 + 8, chunkZ * 16 + 8);
-        if (day == null && thermal == null) return;
+        if (day == null && thermal == null) return false;
         int seen = (day == null ? 0 : DAY) | (thermal == null ? 0 : THERMAL);
         byte dayLook = look(day == null ? "" : day.day()), heatLook = look(thermal == null ? "" : thermal.heat());
         for (int dx = 0; dx < 16; dx += STEP) for (int dz = 0; dz < 16; dz += STEP) {
@@ -369,6 +404,7 @@ final class Terrain extends SavedData {
             put(x >> CELL, z >> CELL, colour.getPackedId(rise > 0 ? MapColor.Brightness.HIGH : rise < 0 ? MapColor.Brightness.LOW : MapColor.Brightness.NORMAL),
                     (short) y, sight, dayLook, heatLook);
         }
+        return true;
     }
 
     private static int index(int x, int z) {
@@ -411,6 +447,8 @@ final class Terrain extends SavedData {
     void wipe() {
         tiles.clear();
         asked.clear();
+        missed.clear();
+        unlaid.clear();
         forget();
         ring = 0;
         place = -1;

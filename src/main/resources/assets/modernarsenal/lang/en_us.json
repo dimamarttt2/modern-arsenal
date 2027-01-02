@@ -168,6 +168,7 @@
   "screen.modernarsenal.monitor.state.empty": "empty",
   "screen.modernarsenal.monitor.state.untracked": "no track",
   "screen.modernarsenal.monitor.state.far": "too far",
+  "screen.modernarsenal.monitor.state.past": "past %s m",
   "screen.modernarsenal.monitor.state.blocked": "blocked",
   "screen.modernarsenal.monitor.state.unarmed": "none",
   "screen.modernarsenal.monitor.hint.arms": "The weapons, or the marks",

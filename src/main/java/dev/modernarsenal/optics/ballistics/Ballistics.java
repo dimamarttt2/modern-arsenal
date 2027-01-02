@@ -153,6 +153,23 @@ public final class Ballistics {
         return Optional.ofNullable(solution);
     }
 
+    /** The farthest a shell fired from {@code muzzle} comes back down to the muzzle's height, blocks, as {@link #solve} can lay it. */
+    public static double farthest(ShotModel model, Vec3 muzzle, double speed) {
+        double best = 0;
+        for (int elevation = 1; elevation <= 60; elevation++) {
+            double up = Math.toRadians(elevation);
+            Vec3 pos = muzzle, vel = new Vec3(Math.cos(up) * speed, Math.sin(up) * speed, 0);
+            for (int t = 0; t < MAX_TICKS && vel.x > 0 && !spent(vel) && model.alive(vel); t++) {
+                Vec3 accel = model.accel(t, pos, vel), next = pos.add(model.move(vel, accel));
+                if (next.y < muzzle.y && vel.y < 0) break;
+                pos = next;
+                vel = vel.add(accel);
+            }
+            best = Math.max(best, pos.x - muzzle.x);
+        }
+        return best;
+    }
+
     /**
      * The point of the flight {@code range} away from {@code eye}, where the shell crosses that distance going out;
      * null when it comes down before.

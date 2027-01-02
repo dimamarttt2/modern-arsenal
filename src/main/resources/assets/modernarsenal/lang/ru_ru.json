@@ -168,6 +168,7 @@
   "screen.modernarsenal.monitor.state.empty": "пусто",
   "screen.modernarsenal.monitor.state.untracked": "нет РЛС",
   "screen.modernarsenal.monitor.state.far": "далеко",
+  "screen.modernarsenal.monitor.state.past": "дальше %s м",
   "screen.modernarsenal.monitor.state.blocked": "закрыто",
   "screen.modernarsenal.monitor.state.unarmed": "нет",
   "screen.modernarsenal.monitor.hint.arms": "Орудия или цели",

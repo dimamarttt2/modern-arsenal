@@ -58,7 +58,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
     public enum Role { CANNON, ALONG, BUILT_IN, OTHER }
 
     /** {@code name} given by the player or empty, {@code block} the key of the block's, {@code rounds} -1 when not a launcher, {@code state} null while it has nothing to do. */
-    public record Weapon(String name, String block, int rounds, boolean fires, Role role, @Nullable Readiness state) {}
+    public record Weapon(String name, String block, int rounds, boolean fires, Role role, @Nullable Readiness state, int reach) {}
 
     /** How many weapons the trigger fires. */
     public int guns() {
@@ -86,7 +86,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
         view.ground.write(buf);
         buf.writeCollection(view.arms, (b, a) -> {
             b.writeVarInt(a.channel).writeBlockPos(a.module).writeUtf(a.title).writeBoolean(a.armed).writeBoolean(a.battery).writeBoolean(a.several).writeBoolean(a.busy).writeBoolean(a.drives).writeVarInt(a.interval);
-            b.writeCollection(a.weapons, (c, w) -> c.writeUtf(w.name).writeUtf(w.block).writeVarInt(w.rounds).writeVarInt(said(w.state)).writeBoolean(w.fires).writeEnum(w.role));
+            b.writeCollection(a.weapons, (c, w) -> c.writeUtf(w.name).writeUtf(w.block).writeVarInt(w.rounds).writeVarInt(said(w.state)).writeBoolean(w.fires).writeEnum(w.role).writeVarInt(w.reach));
         });
         buf.writeCollection(view.sources, (b, s) -> b.writeEnum(s.station).writeVarInt(s.pause).writeBoolean(s.on).writeFloat(s.azimuth).writeBoolean(s.auto).writeVarInt(s.fault == null ? 0 : s.fault.ordinal() + 1));
         buf.writeCollection(view.marks, (b, m) -> {
@@ -100,7 +100,7 @@ public record MonitorView(BlockPos pos, float heading, float range, boolean fitt
                     String name = c.readUtf(), block = c.readUtf();
                     int rounds = c.readVarInt();
                     Readiness state = waits(c.readVarInt());
-                    return new Weapon(name, block, rounds, c.readBoolean(), c.readEnum(Role.class), state);
+                    return new Weapon(name, block, rounds, c.readBoolean(), c.readEnum(Role.class), state, c.readVarInt());
                 }))), buf.readList(b -> {
                 Station station = b.readEnum(Station.class);
                 int pause = b.readVarInt();
